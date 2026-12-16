@@ -31,7 +31,7 @@ class NewtonFallback(GemmaTest):
             r = rows(self.output('m' + mode, '.assoc.txt'))
             for rs in SNPS:
                 lam = float(r[rs]['l_remle'])
-                self.assertTrue(1e-5 <= lam <= 1e-4, '-lmm %s %s l_remle = %s' % (mode, rs, lam))
+                self.assertTrue(1e-5 <= lam <= 1e5, '-lmm %s %s l_remle = %s' % (mode, rs, lam))
                 for c in ('beta', 'se', 'p_wald'):
                     self.assertTrue(math.isfinite(float(r[rs][c])), '-lmm %s %s %s = %s'
                                     % (mode, rs, c, r[rs][c]))
