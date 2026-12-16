@@ -2,7 +2,7 @@
 require 'minitest/autorun'
 require 'lib/test-helpers'
 
-class TestQuick < MiniTest::Test
+class TestQuick < Minitest::Test
 
   include TestHelpers
 
