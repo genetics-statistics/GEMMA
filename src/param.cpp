@@ -1052,19 +1052,19 @@ void PARAM::CheckData(void) {
   np_miss = 0;
   for (size_t i = 0; i < indicator_pheno.size(); i++) {
     if (indicator_cvt.size() != 0) {
-      if (indicator_cvt[i] == 0) {
+      if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) { // N2: no read past the end
         continue;
       }
     }
 
     if (indicator_gxe.size() != 0) {
-      if (indicator_gxe[i] == 0) {
+      if (i >= indicator_gxe.size() || indicator_gxe[i] == 0) { // N2: no read past the end
         continue;
       }
     }
 
     if (indicator_weight.size() != 0) {
-      if (indicator_weight[i] == 0) {
+      if (i >= indicator_weight.size() || indicator_weight[i] == 0) { // N2: no read past the end
         continue;
       }
     }
@@ -2008,21 +2008,27 @@ void PARAM::ProcessCvtPhen() {
   // Remove individuals with missing covariates.
   if ((indicator_cvt).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_cvt[i];
+      // a shorter file: rows beyond its end count as missing (N2: was read past the
+      // end); CheckData then reports the row-count mismatch unless -nind trims them
+      indicator_idv[i] *= (i < indicator_cvt.size()) ? indicator_cvt[i] : 0;
     }
   }
 
   // Remove individuals with missing gxe variables.
   if ((indicator_gxe).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_gxe[i];
+      // a shorter file: rows beyond its end count as missing (N2: was read past the
+      // end); CheckData then reports the row-count mismatch unless -nind trims them
+      indicator_idv[i] *= (i < indicator_gxe.size()) ? indicator_gxe[i] : 0;
     }
   }
 
   // Remove individuals with missing residual weights.
   if ((indicator_weight).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_weight[i];
+      // a shorter file: rows beyond its end count as missing (N2: was read past the
+      // end); CheckData then reports the row-count mismatch unless -nind trims them
+      indicator_idv[i] *= (i < indicator_weight.size()) ? indicator_weight[i] : 0;
     }
   }
 
