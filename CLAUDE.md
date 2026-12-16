@@ -33,6 +33,20 @@ current handoff defines the scope and the stopping point of a session.
 8. **Repository settings** (2026-12-16): ruleset on `master`: PR required (0 approvals),
    squash merges only, no force pushes or deletions. Required status checks are added by
    Xiang once the new CI has run.
+9. **BSLMM and threads** (2026-12-16, v02): MCMC output depends on floating-point results
+   through the accept/reject step, so BSLMM cases (`-bslmm 1/2/3`) are compared exactly
+   at 1 BLAS thread only; at more threads they run (crash check) but are not compared.
+   For users: BSLMM results are reproducible with the same `-seed` and the same number
+   of BLAS threads.
+10. **mvLMM and threads** (2026-12-16, v02): at more than 1 thread, mvLMM association
+    columns use relative tolerance 1e-5 (per-SNP optimiser convergence precision).
+    1-thread comparisons are unchanged.
+11. **Printed precision** (2026-12-16, v02): a numeric value also passes if it differs
+    from the reference by at most one unit in the last printed digit of the reference
+    token (`6.345426e-01`: 1e-7), at every thread count.
+12. **Uninitialised log values** (2026-12-16, v02) are fixed in 1.0: `ns_test` prints 0
+    in `-vc` runs without genotypes; the BSLMM null-model `vg`/`ve` lines print `nan`
+    (lines kept). Their keys then leave the `ignore` column of `test/golden/cases.tsv`.
 
 ## Codebase map (commit ce5e778)
 
@@ -64,14 +78,20 @@ the v0.98.5 code (commit ce5e778). No PR that changes `src/` merges unless
 `make golden-check` passes.
 
 **Tolerance.** Rows and row order must match exactly; string and integer columns must
-match exactly. Numeric columns: `|new − ref| ≤ 1e-10 + 1e-6·|ref|`. `nan` must match
+match exactly. Numeric columns: `|new − ref| ≤ 1e-10 + 1e-6·|ref|`, or at most one unit
+in the last printed digit of the reference token (decision 11; not applied to
+integer-form tokens or to scientific tokens with a zero mantissa). `nan` must match
 `nan`. Columns are compared by name, and a missing or renamed column is a hard failure,
-never a skip. BSLMM with a fixed `-seed` must give identical output as long as the
-sequence of random-number calls is unchanged; any change that alters RNG consumption
-needs Xiang's approval and a documented looser comparison of posterior summaries. If the
-1-thread vs multi-thread BLAS comparison in Phase 0 shows differences above this
-tolerance on unmodified code, report the numbers to Xiang; never loosen the tolerance
-on your own.
+never a skip. BSLMM with a fixed `-seed` must give identical output at 1 BLAS thread as
+long as the sequence of random-number calls is unchanged; any change that alters RNG
+consumption needs Xiang's approval and a documented looser comparison of posterior
+summaries. Thread rules (decisions 9 and 10) live in `test/golden/thread_rules.tsv`
+(by mode, not by case): at more than 1 BLAS thread, BSLMM cases and the cases that read
+their outputs run without comparison, and mvLMM `*.assoc.txt` use relative tolerance
+1e-5. Log files are compared on their numeric lines except the build, version, BLAS,
+date and timing keys (exact list `LOG_IGNORE_KEYS` in `test/golden/compare.py`). Any
+other difference above tolerance, including a new thread-count dependence, is reported
+to Xiang; never loosen the tolerance on your own.
 
 **Threads must not change results.** Per-SNP parallel loops give output identical to
 the single-threaded run, in the same row order. Parallel reductions (e.g. kinship) use a

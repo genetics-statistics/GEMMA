@@ -13,7 +13,7 @@ labels and closes.
 | Category | Count | Issues |
 |---|---:|---|
 | A. Bug: silent wrong results (P0) | 5 | #311, #310, #309, #308, #280 |
-| B. Bug: crash, failure or robustness (P1) | 11 | #287, #275, #274, #273, #261, #255, #241, #184, #145, #141, #120 |
+| B. Bug: crash, failure or robustness (P1) | 12 | #287, #275, #274, #273, #261, #255, #241, #184, #145, #141, #120, N1 |
 | C. Needs reproduction or investigation | 6 | #301, #298, #267, #254, #190, #94 |
 | D. Performance (P1) | 4 | #288, #265, #243, #127 |
 | E. Usability: error messages, validation, filter reporting (P2) | 12 | #306, #282, #279, #278, #276, #266, #262, #252, #249, #234, #175, #72 |
@@ -104,6 +104,7 @@ P3 = nice to have. Phase refers to `ROADMAP.md`.
 | 120 | BSLMM: 32-bit integer overflow in `cblas_dgemm` | B | P1 | 1 | Chunk large products so every BLAS dimension fits int32; test |
 | 94 | `Calcab()` never invoked | C | P2 | 1 | Determine whether `param0->ab` is used uninitialised (would be a bug) or is dead code. Needs Xiang |
 | 72 | Check matrix properties (5 of 7 done) | E | P2 | 2 | Add remaining checks (related pairs, MAF problems) as warnings |
+| N1 | BXD `-lmm 1`/`-lmm 4` with covariates aborts in GSL `beta_inc` ("too many iterations", GSL 2.9); found by the golden harness, no GitHub issue | B | P1 | 1 | Check GSL-version dependence (2.7 vs 2.9); find the SNP and F statistic / df; GSL error handler (#275) writes `nan` for that SNP; promote `lmm1_bxd_cov`, `lmm4_bxd_cov` to golden cases |
 | 34 | Dominance effects | H | P3 | post-1.0 | Reply: recode genotypes as a workaround; keep open as post-1.0 |
 
 ## 3. Notes on bugs and investigations
@@ -128,6 +129,13 @@ coding clearly for `.fam` versus `-p` phenotype files.
 **#94 (`Calcab`).** If `ab` is read anywhere in `CalcLambda` or the likelihood code without
 being set, this is a correctness bug affecting results. If it is never read, remove the
 dead code. Report findings to Xiang before changing anything.
+
+**N1 (BXD `-lmm 1/4` abort).** Items numbered N*n* were found during the 1.0 work and
+have no GitHub issue. N1: `-lmm 1` and `-lmm 4` on BXD with `BXD_covariates2.txt` and
+`-maf 0.1` stop in GSL's incomplete beta function (`gsl_sf_beta_inc`, "too many
+iterations") with GSL 2.9; `-lmm 2/3/9` on the same data run. The p-value of the Wald
+(and score) F test is computed with `gsl_cdf_fdist_Q`, which calls `beta_inc`. Golden
+cases `lmm1_bxd_cov`, `lmm4_bxd_cov` are `xfail` until fixed (together with #275).
 
 **#269 (PR).** External contribution from 2023 that changes the mvLMM likelihood. Claude
 Code should summarise the math change, rebase it, run the golden tests and report.
