@@ -284,7 +284,8 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
   mapRS2chr.clear();
   mapRS2bp.clear();
 
-  ifstream infile(file_anno.c_str(), ifstream::in);
+  // igzstream also reads uncompressed files (#190: gzipped -a files failed)
+  igzstream infile(file_anno.c_str(), igzstream::in);
   if (!infile) {
     cout << "error opening annotation file: " << file_anno << endl;
     return false;
@@ -293,6 +294,8 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
   string line;
 
   while (!safeGetline(infile, line).eof()) {
+    if (isBlankLine(line))
+      continue; // e.g. a trailing empty line gave "Bad RS format" (#190)
     const char *ch_ptr = strtok((char *)line.c_str(), " ,\t");
     enforce_str(ch_ptr, line + " Bad RS format");
     const string rs = ch_ptr;
