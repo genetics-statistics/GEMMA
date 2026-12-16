@@ -171,12 +171,12 @@ def col_diff(rtoks, ntoks):
             return math.inf, math.inf, len(rtoks)
     pairs = [(a, b) for a, b in pairs if not (a == NA and b == NA)]
     for a, b in pairs:
-        try:
-            r, n = to_float(a), to_float(b)
-        except ValueError:
-            mabs = mrel = math.inf
-            nbad += 1
+        if not (is_number(a) and is_number(b)):  # NA or text inside a list: exact
+            if a != b:
+                mabs = mrel = math.inf
+                nbad += 1
             continue
+        r, n = to_float(a), to_float(b)
         if not close(r, n):
             nbad += 1
         if math.isnan(r) or math.isnan(n) or math.isinf(r) or math.isinf(n):
