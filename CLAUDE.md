@@ -22,6 +22,17 @@ current handoff defines the scope and the stopping point of a session.
 4. **README.** Remove the "development has moved to PanGEMMA" note. GEMMA is maintained here.
 5. **Scope of 1.0.** Bug fixes, speed, CI, documentation, plus: multithreading; VCF/BCF,
    BGEN and PLINK 2 (pgen) input; built-in LOCO; thin R and Python wrappers.
+6. **Golden references** (2026-12-16): at most 20 MB gzipped in the repo. Association,
+   BSLMM, VC and filtered log files in full; kinship and eigenvector matrices as a
+   deterministic summary (dimensions, trace, sum, Frobenius norm, max |entry|, fixed
+   row/column subsample) or on `-nind`/`-snps` subsets. Eigenvalues compared directly;
+   eigenvectors only after fixing each column's sign (or via U·diag(D)·Uᵀ).
+7. **Tooling** (2026-12-16): Catch2 v2.13.10 single header vendored in `contrib/` (no
+   download in CI, so offline package builds work). The old stale/support bots are not
+   activated (deleted); questions go to GitHub Discussions (enabled).
+8. **Repository settings** (2026-12-16): ruleset on `master`: PR required (0 approvals),
+   squash merges only, no force pushes or deletions. Required status checks are added by
+   Xiang once the new CI has run.
 
 ## Codebase map (commit ce5e778)
 

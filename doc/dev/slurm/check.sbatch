@@ -28,7 +28,7 @@ step() {  # step <name> <dir> <cmd...>
 }
 
 note "tag=$TAG sha=$SHA host=$(hostname) cpus=${SLURM_CPUS_PER_TASK:-?}"
-note "cxx=$($CXX --version | head -1)"
+note "cxx=$(${CXX:-g++} --version | head -1)"
 note "gsl=$(gsl-config --version 2>/dev/null) ruby=$(ruby --version) openblas=$(ls $CONDA_PREFIX/lib/libopenblas*.so* 2>/dev/null | head -1)"
 
 S=$RUNDIR/src
@@ -42,10 +42,13 @@ step unittests "$S" make unittests EXTRA_FLAGS="'-Wl,-rpath,$CONDA_PREFIX/lib'"
 # Workarounds, recorded separately so the as-is result stays visible:
 #  - catch2/catch.hpp is not in the conda env: shim it to the vendored Catch 1.9.7
 #  - minitest >= 5.19 dropped the MiniTest alias unless MT_COMPAT is set
+#    (only trees from before the vendored Catch2 v2.13.10, i.e. master at ce5e778)
+if [ -f "$S/contrib/catch-1.9.7/catch.hpp" ]; then
 mkdir -p "$RUNDIR/shim/catch2"
 ln -sf "$S/contrib/catch-1.9.7/catch.hpp" "$RUNDIR/shim/catch2/catch.hpp"
 step unittests_shim "$S" CPATH="$RUNDIR/shim:\$CPATH" make unittests EXTRA_FLAGS="'-Wl,-rpath,$CONDA_PREFIX/lib'"
 step devtests_compat "$S" "rm -f output/*; MT_COMPAT=1 ruby -Eutf-8 -Itest ./test/dev_tests.rb -v"
+fi
 
 if [ "${CI_REPRO:-0}" = 1 ]; then
   rm -rf "$RUNDIR/src_ci" && mkdir -p "$RUNDIR/src_ci"

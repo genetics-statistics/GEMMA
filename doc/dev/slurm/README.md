@@ -8,7 +8,8 @@ frozen copy in `runs/<tag>/` (scripts copied there, sources from `git archive <s
 | `env_setup.sh` | sourced by jobs: activates `envs/gemma-dev`, clears conda's `CPPFLAGS`/`CXXFLAGS`, sets include/library paths, 1 BLAS thread by default |
 | `env.sbatch` | creates `envs/gemma-dev` from `environment.yml` and writes the `conda env export` |
 | `check.sbatch` | `make`, `make check`, `make unittests` on a frozen tree; `CI_REPRO=1` also runs the old CI recipe (`make debug; make check`) |
-| `golden.sbatch` | generates golden references from a frozen binary and validates the harness (self-compare, 4 threads, perturbation, missing column, BSLMM seed, demo values) |
+| `golden.sbatch` | generates golden references from a frozen binary and validates the harness (self-compare, 4 threads + per-column `thread_diff.csv`, perturbation, missing column, eigenvector sign flip, kinship perturbation, BSLMM seed, demo values, size of `expected/`) |
+| `ci_check.sbatch` | the CI recipe on a frozen tree: `make`, `make check` with 1 and 4 BLAS threads; `GOLDEN=1` adds `make golden-check` with 1 and 4 threads |
 | `status.sbatch` | dependency job: writes `STATUS_<tag>.txt` with `sacct` state, runtime, memory and the job's `SUMMARY_*.txt` |
 
 Example:
