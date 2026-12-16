@@ -217,8 +217,9 @@ static: $(OUTPUT)
 
 debug profile: $(OUTPUT)
 
-./src/version.h: ./VERSION
-	$(shell bash $(VGEN) $(GUIX_PROFILE) > src/version.h)
+# src/version.h is generated from VERSION at build time (not tracked in git)
+./src/version.h: ./VERSION $(VGEN)
+	bash $(VGEN) "$(GUIX_PROFILE)" > $@
 
 $(OUTPUT): $(OBJS)
 	$(CPP) $(CPPFLAGS) $(OBJS) $(LIBS) -o $(OUTPUT)
@@ -271,6 +272,7 @@ clean:
 	rm -vf $(SRC_DIR)/*~
 	rm -vf $(TEST_SRC_DIR)/*.o
 	rm -vf $(OUTPUT)
+	rm -vf ./src/version.h
 	rm -vf ./bin/unittests-gemma
 
 DIST_COMMON = *.md LICENSE VERSION Makefile
