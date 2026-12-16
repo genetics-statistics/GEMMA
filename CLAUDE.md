@@ -103,8 +103,6 @@ items land (in the PR that lands them).
 
 ### Layout
 
-| What | Path |
-|---|---|
 Everything for this project lives under one folder, and sessions start there, so the YCRC
 module (which only exposes the working directory) can see all of it.
 
