@@ -13,3 +13,5 @@ doc/manual.out
 doc/manual.toc
 contrib/
 test/golden/output/
+test/golden/output/
+__pycache__/

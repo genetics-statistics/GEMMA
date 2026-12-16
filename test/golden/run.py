@@ -11,7 +11,10 @@ OUTDIR/_logs/.  Results are written incrementally to OUTDIR/results.csv.
 Case status: pass, FAIL (differs from reference), error (non-zero exit),
 xfail (expected failure still fails), XPASS (expected failure now succeeds: promote it
 to a real golden case), skipped (a case it depends on did not succeed).
-Exit status is 0 only if every case is pass or xfail.
+Exit status is 0 only if every case is pass, xfail or XPASS (XPASS is fatal with
+--strict-xfail; it is not by default because some expected failures depend on the GSL
+version, see README).
+Kinship and eigenvector matrices are stored in expected/ as summaries (compare.py).
 """
 import argparse
 import csv
@@ -25,6 +28,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import compare  # noqa: E402
 
@@ -60,14 +64,25 @@ def run_case(gemma, args, case_out, log_prefix, env):
     return p.returncode, time.time() - t0, ru.ru_maxrss
 
 
+def write_gz(path, data):
+    """Deterministic gzip (no file name, mtime 0): regenerated references are byte-stable."""
+    with open(path, 'wb') as raw, \
+            gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0) as gz:
+        gz.write(data)
+
+
 def save_expected(case_out, exp_dir):
     if os.path.isdir(exp_dir):
         shutil.rmtree(exp_dir)
     os.makedirs(exp_dir)
     for name in sorted(os.listdir(case_out)):
-        with open(os.path.join(case_out, name), 'rb') as fi, \
-                gzip.GzipFile(os.path.join(exp_dir, name + '.gz'), 'wb', mtime=0) as fo:
-            shutil.copyfileobj(fi, fo)
+        src = os.path.join(case_out, name)
+        if compare.summarised(name):
+            write_gz(os.path.join(exp_dir, name + compare.SUMMARY_SUFFIX + '.gz'),
+                     compare.summary_text(src).encode())
+        else:
+            with open(src, 'rb') as f:
+                write_gz(os.path.join(exp_dir, name + '.gz'), f.read())
 
 
 def main():
@@ -80,6 +95,8 @@ def main():
     ap.add_argument('--example', default=os.path.join(HERE, '..', '..', 'example'))
     ap.add_argument('--threads', type=int, default=1)
     ap.add_argument('--only', default='')
+    ap.add_argument('--strict-xfail', action='store_true',
+                    help='treat XPASS as a failure')
     ap.add_argument('--update', action='store_true',
                     help='write outputs of passing cases to --expected instead of comparing')
     a = ap.parse_args()
@@ -106,6 +123,7 @@ def main():
                     'peak_rss_kb', 'status', 'note'])
         for c in cases:
             cid = c['id']
+            ignore = tuple(k.strip() for k in (c.get('ignore') or '').split(';') if k.strip())
             argstr = c['args'].replace('{ex}', example).replace('{data}', data) \
                               .replace('{out}', out)
             case_out = os.path.join(out, cid)
@@ -136,7 +154,7 @@ def main():
                         status, note = 'FAIL', 'no reference in expected/'
                     else:
                         errors = []
-                        compare.compare_dirs(exp_dir, case_out, errors)
+                        compare.compare_dirs(exp_dir, case_out, errors, ignore=ignore)
                         status = 'FAIL' if errors else 'pass'
                         note = '; '.join(errors[:3])
                         if errors:
@@ -149,7 +167,11 @@ def main():
 
     print('summary: ' + ' '.join('%s=%d' % kv for kv in sorted(counts.items())))
     print('results: ' + res_path)
-    bad = sum(v for k, v in counts.items() if k not in ('pass', 'xfail'))
+    ok = ('pass', 'xfail') if a.strict_xfail else ('pass', 'xfail', 'XPASS')
+    if counts.get('XPASS'):
+        print('note: XPASS cases succeed although they fail on v0.98.5 with the reference '
+              'toolchain; see README')
+    bad = sum(v for k, v in counts.items() if k not in ok)
     return 1 if bad else 0
 
 
