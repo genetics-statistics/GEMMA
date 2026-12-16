@@ -22,10 +22,12 @@ Large matrices are stored as a deterministic summary (REF named <file>.summary.t
     norm, the 5 columns with the largest eigenvalues on 8 fixed rows after fixing each
     column's sign (largest-|entry| element positive), and U diag(D) U^T on the 8 x 8 grid.
 The NEW matrix is summarised the same way and the summaries are compared as a table.
+Two raw eigenU files are likewise compared through their summaries.
 
 Usage:
   compare.py REF NEW                 compare two files or two directories
-  compare.py --diff REF NEW          print max abs/rel difference per column (CSV)
+  compare.py --diff REF NEW          per column: max abs/rel difference and number of
+                                     values outside the tolerance (CSV)
   compare.py --summary MATRIX        print the summary of a matrix file
 Exit status: 0 if everything matches, 1 otherwise.
 """
@@ -159,30 +161,33 @@ def tokens_match(a, b):
 
 
 def col_diff(rtoks, ntoks):
-    """(max abs diff, max rel diff) over a numeric column; nan pairs ignored."""
+    """(max abs diff, max rel diff, values outside tolerance) over a numeric column."""
     mabs = mrel = 0.0
+    nbad = 0
     pairs = zip(rtoks, ntoks)
     if any(',' in t for t in rtoks):
         pairs = list_pairs(rtoks, ntoks)
         if pairs is None:
-            return math.inf, math.inf
+            return math.inf, math.inf, len(rtoks)
     pairs = [(a, b) for a, b in pairs if not (a == NA and b == NA)]
     for a, b in pairs:
         try:
             r, n = to_float(a), to_float(b)
         except ValueError:
-            return math.inf, math.inf
-        if math.isnan(r) and math.isnan(n):
+            mabs = mrel = math.inf
+            nbad += 1
             continue
+        if not close(r, n):
+            nbad += 1
         if math.isnan(r) or math.isnan(n) or math.isinf(r) or math.isinf(n):
-            if r != n:
-                return math.inf, math.inf
+            if not close(r, n):
+                mabs = mrel = math.inf
             continue
         d = abs(n - r)
         mabs = max(mabs, d)
         if d > 0:
             mrel = max(mrel, d / abs(r) if r != 0 else math.inf)
-    return mabs, mrel
+    return mabs, mrel, nbad
 
 
 SUMMARY_SUFFIX = '.summary.tsv'
@@ -288,6 +293,10 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=()):
         if strip_gz(ref).endswith(SUMMARY_SUFFIX) and not \
                 strip_gz(new).endswith(SUMMARY_SUFFIX):
             ncols, nrows = summary_columns(matrix_summary(new))
+        elif EIGENU_RE.search(strip_gz(ref)):
+            # two raw eigenvector files: compare sign-fixed summaries, never raw columns
+            rcols, rrows = summary_columns(matrix_summary(ref))
+            ncols, nrows = summary_columns(matrix_summary(new))
         else:
             ncols, nrows = columns(new, ignore)
     except (Mismatch, ValueError) as e:
@@ -311,8 +320,7 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=()):
             continue
         kind = column_kind(rtoks)
         if diffs is not None and kind != 'str':
-            mabs, mrel = col_diff(rtoks, ntoks)
-            diffs.append((label, c, mabs, mrel))
+            diffs.append((label, c) + col_diff(rtoks, ntoks))
         bad = []
         for i, (a, b) in enumerate(zip(rtoks, ntoks)):
             if kind == 'num':
@@ -389,9 +397,9 @@ def main():
     else:
         compare_files(a.ref, a.new, errors, diffs, ignore=ignore)
     if a.diff:
-        print('file,column,max_abs_diff,max_rel_diff')
-        for f, c, mabs, mrel in diffs:
-            print('%s,%s,%.3e,%.3e' % (f, c, mabs, mrel))
+        print('file,column,max_abs_diff,max_rel_diff,n_outside_tolerance')
+        for f, c, mabs, mrel, nbad in diffs:
+            print('%s,"%s",%.3e,%.3e,%d' % (f, c, mabs, mrel, nbad))
     for e in errors:
         print('FAIL ' + e, file=sys.stderr)
     return 1 if errors else 0
