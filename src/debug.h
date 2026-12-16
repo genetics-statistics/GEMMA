@@ -24,6 +24,7 @@
 #include <assert.h>
 #include <iostream>
 #include <csignal>
+#include <string>
 
 #include "gsl/gsl_matrix.h"
 
@@ -52,6 +53,22 @@ bool is_strict_mode();
 bool is_quiet_mode();
 bool is_issue(uint issue);
 bool is_legacy_mode();
+
+// Numerical failures in per-SNP tests (#275, #274). Inside a GslSnpScope a GSL
+// error is counted and the computation continues (GSL returns an error status
+// or nan, and the SNP's results become nan); anywhere else GEMMA stops.
+void gsl_snp_scope_begin();
+void gsl_snp_scope_end();
+bool in_gsl_snp_scope();
+void gsl_snp_record_error(const char *reason, const char *file, int line);
+size_t gsl_snp_error_count();
+std::string gsl_snp_first_error();
+void count_failed_snp();
+size_t failed_snp_count();
+struct GslSnpScope {
+  GslSnpScope() { gsl_snp_scope_begin(); }
+  ~GslSnpScope() { gsl_snp_scope_end(); }
+};
 
 void enable_segfpe();
 void disable_segfpe();
