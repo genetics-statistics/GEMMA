@@ -524,6 +524,13 @@ void PARAM::CheckParam(void) {
          << "-calccov is specified correctly." << endl;
     error = true;
   }
+  if (a_mode == M_LMM9 && p_column.size() > 1) {
+    // there is no multivariate version of -lmm 9 (#255)
+    cout << "error! -lmm 9 is not available with more than one phenotype "
+         << "(multivariate LMM, -n with " << p_column.size() << " columns); "
+         << "use -lmm 1, 2, 3 or 4." << endl;
+    error = true;
+  }
   if (miss_level > 1) {
     cout << "error! missing level needs to be between 0 and 1. "
          << "current value = " << miss_level << endl;
