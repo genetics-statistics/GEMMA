@@ -183,7 +183,7 @@ endif
 
 profile: LIBS += -Wl,--no-as-needed -lprofiler -Wl,--as-needed
 
-.PHONY: all test
+.PHONY: all test golden-check
 
 OUTPUT = $(BIN_DIR)/gemma
 
@@ -256,6 +256,11 @@ lengthy-check: all
 	grep -q 'success rate: 100%' lengthy_test.log
 
 check: fast-check
+
+# Golden-output regression tests (test/golden/README.md); GOLDEN_THREADS sets BLAS threads
+GOLDEN_THREADS ?= 1
+golden-check: all
+	python3 test/golden/run.py --gemma $(OUTPUT) --out test/golden/output --threads $(GOLDEN_THREADS)
 
 clean:
 	rm -vf $(SRC_DIR)/*.o
