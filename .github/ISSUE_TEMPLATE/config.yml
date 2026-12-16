@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and support
+    url: https://github.com/genetics-statistics/GEMMA/discussions
+    about: Ask questions about installing or using GEMMA in GitHub Discussions.

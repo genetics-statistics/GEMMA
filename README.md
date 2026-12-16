@@ -3,10 +3,11 @@ Nat. Genet., 2016)](cfw.gif)
 
 # GEMMA: Genome-wide Efficient Mixed Model Association
 
-[![Github-CI](https://github.com/genetics-statistics/GEMMA/actions/workflows/c-cpp.yml/badge.svg)](https://github.com/genetics-statistics/GEMMA/actions/workflows/c-cpp.yml) [![Anaconda-Server Badge](
+[![CI](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml/badge.svg)](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml) [![Anaconda-Server Badge](
 https://anaconda.org/bioconda/gemma/badges/platforms.svg)](https://anaconda.org/bioconda/gemma) [![DL](https://anaconda.org/bioconda/gemma/badges/downloads.svg)](https://anaconda.org/bioconda/gemma) [![BrewBadge](https://img.shields.io/badge/%F0%9F%8D%BAbrew-gemma--0.98-brightgreen.svg)](https://github.com/brewsci/homebrew-bio) [![GuixBadge](https://img.shields.io/badge/gnuguix-gemma-brightgreen.svg)](https://packages.guix.gnu.org/packages/gemma/) [![DebianBadge](https://badges.debian.net/badges/debian/testing/gemma/version.svg)](https://packages.debian.org/search?keywords=gemma&searchon=names&suite=all&section=all)
 
-NOTE: December 2024 main software development has moved to [PanGEMMA](https://git.genenetwork.org/pangemma/about/)!
+GEMMA is actively maintained in this repository. GEMMA 1.0 is in development:
+faster, multithreaded, with new input formats and backward-compatible results.
 
 GEMMA is a software toolkit for fast application of linear mixed
 models (LMMs) and related models to genome-wide association studies
@@ -16,9 +17,9 @@ Check out [RELEASE-NOTES.md](RELEASE-NOTES.md) to see what's new in
 each GEMMA release.
 
 Please post suspected bugs to
-[Github issues](https://github.com/genetics-statistics/GEMMA/issues). For
-questions or other discussion, please post to the
-[GEMMA Google Group](https://groups.google.com/group/gemma-discussion). We
+[GitHub issues](https://github.com/genetics-statistics/GEMMA/issues). For
+questions, installation help or other discussion, please use
+[GitHub Discussions](https://github.com/genetics-statistics/GEMMA/discussions). We
 also encourage contributions, for example, by forking the repository,
 making your changes to the code, and issuing a pull request.
 
@@ -29,8 +30,7 @@ version
 [here](http://git.genenetwork.org/guix-bioinformatics/guix-bioinformatics)
 as it is the version we use every day on http://genenetwork.org. For
 installation instructions see also [INSTALL.md](INSTALL.md).  We use
-continous integration builds on Travis-CI for Linux (amd64 & arm64)
-and MacOS (amd64). GEMMA builds on multiple architectures, see the
+continuous integration builds on GitHub Actions for Linux and macOS (arm64). GEMMA builds on multiple architectures, see the
 [Debian build farm](https://buildd.debian.org/status/package.php?p=gemma).
 
 *(The above image depicts physiological and behavioral trait
@@ -244,14 +244,16 @@ spreadsheets for use in GEMMA.
 
 For bugs GEMMA has an
 [issue tracker](https://github.com/genetics-statistics/GEMMA/issues)
-on github. For general support GEMMA has a mailing list at
-[gemma-discussion](https://groups.google.com/forum/#!forum/gemma-discussion)
+on GitHub. For questions and general support use
+[GitHub Discussions](https://github.com/genetics-statistics/GEMMA/discussions). The archive of
+the former [gemma-discussion](https://groups.google.com/forum/#!forum/gemma-discussion)
+Google Group remains available for searching older questions.
 
-Before posting an issue search the issue tracker and mailing list
+Before posting an issue search the issue tracker and Discussions
 first. It is likely someone may have encountered something
 similiar. Also try running the latest version of GEMMA to make sure it
 has not been fixed already. Support/installation questions should be
-aimed at the mailing list - it is the best resource to get answers.
+posted to GitHub Discussions - it is the best resource to get answers.
 
 The issue tracker is specifically meant for development issues around
 the software itself. When reporting an issue include the output of the
@@ -261,10 +263,10 @@ program and the contents of the .log.txt file in the output directory.
 
 1. [X] I have found an issue with GEMMA
 2. [ ] I have searched for it on the [issue tracker](https://github.com/genetics-statistics/GEMMA/issues?q=is%3Aissue) (incl. closed issues)
-3. [ ] I have searched for it on the [mailing list](https://groups.google.com/forum/#!forum/gemma-discussion)
+3. [ ] I have searched for it on [GitHub Discussions](https://github.com/genetics-statistics/GEMMA/discussions)
 4. [ ] I have tried the latest [release](https://github.com/genetics-statistics/GEMMA/releases) of GEMMA
 5. [ ] I have read and agreed to below code of conduct
-6. [ ] If it is a support/install question I have posted it to the [mailing list](https://groups.google.com/forum/#!forum/gemma-discussion)
+6. [ ] If it is a support/install question I have posted it to [GitHub Discussions](https://github.com/genetics-statistics/GEMMA/discussions)
 7. [ ] If it is software development related I have posted a new issue on the [issue tracker](https://github.com/genetics-statistics/GEMMA/issues) or added to an existing one
 8. [ ] In the message I have included the output of my GEMMA run
 9. [ ] In the message I have included the relevant .log.txt file in the output directory

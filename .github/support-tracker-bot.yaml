@@ -1,3 +1,4 @@
+# NOTE: this file is not in .github/workflows/, so GitHub Actions does not run it.
 name: "Close support issues"
 on:
   schedule:
@@ -10,11 +11,11 @@ jobs:
       - uses: actions/stale@v3
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-          stale-issue-message: 'This issue is marked stale because it has been open 30 days with no activity. Remove stale label or comment or this will be closed in 5 days'
+          stale-issue-message: 'This issue is marked stale because it has been open 30 days with no activity. Remove stale label or comment or this will be closed in 5 days. For questions and support please use GitHub Discussions: https://github.com/genetics-statistics/GEMMA/discussions'
           close-issue-message: 'This issue was closed for lack of activity. Feel free to re-open if someone feels like working on it.'
           days-before-stale: 30
           days-before-close: 5
-          only-labels: "Track bugs here. Please use google groups instead,Support: use google groups instead"
+          only-labels: "Support: use GitHub Discussions instead"
           exempt-issue-labels: "bug,testing,please test,build,enhancement,help wanted,in progress"
           debug-only: false
           operations-per-run: 100 	

@@ -1,3 +1,4 @@
+# NOTE: this file is not in .github/workflows/, so GitHub Actions does not run it.
 name: "Close stale issues"
 on:
   schedule:
