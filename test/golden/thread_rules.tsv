@@ -1,0 +1,3 @@
+mode	min_threads	files	rule	reason
+bslmm	2	*	run-only	MCMC accept/reject depends on floating-point results: compared at 1 BLAS thread only (Xiang, decision 1, 2026-12-16)
+mvlmm	2	*.assoc.txt	rtol=1e-5	per-SNP optimiser convergence precision (Xiang, decision 2, 2026-12-16)
