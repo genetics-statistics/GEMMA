@@ -1,0 +1,203 @@
+# GEMMA 1.0 roadmap
+
+Phases run in order; items within a phase can run in parallel. Issue numbers refer to
+`ISSUE_TRIAGE.md`. Items marked **[X]** need a decision or approval from Xiang; everything
+else Claude Code does on its own and submits (or queues) as PRs.
+
+Work is delivered through the Bouchet handoff/return cycle. Each handoff covers one phase
+(Phase 3 and 4 in parts), ends with `return_gemma_<version>.zip`, and the next handoff is
+written after that return has been reviewed:
+
+| Handoff | Scope |
+|---|---|
+| v01 | Bouchet setup + Phase 0 |
+| v02 | Phase 1 (correctness) |
+| v03 | Phase 2 (usability) |
+| v04 | Phase 3 dev-mode benchmarks and profiling (stop for approval) |
+| v05 | Phase 3 optimisation and full benchmarks |
+| v06–v08 | Phase 4 features (threads + reader interface; formats + LOCO; wrappers and smaller features) |
+| v09 | Phase 5 docs and issue closure; Phase 6 release preparation |
+
+## Phase 0: Foundations
+
+Goal: a safety net that catches any change in results, and CI that works.
+
+- [ ] **[X] One-time GitHub settings:** enable Discussions; add branch protection on
+      `master` requiring CI to pass. (Two clicks each in repo Settings.)
+- [ ] Bouchet setup: clone over HTTPS into `claude_work/gemma/GEMMA`; test push access
+      (`git push --dry-run origin HEAD`, `gh auth status`; otherwise use `pr-queue/` +
+      `doc/dev/push_prs.sh`); create the conda environment from `environment.yml` in a
+      Slurm job; write `doc/dev/slurm/build.sbatch`, `check.sbatch` and `golden.sbatch`;
+      confirm `make` and `make check` on the unmodified code (record any failures).
+- [ ] GitHub labels `needs-xiang`, `post-1.0`: created by `push_prs.sh` on first use, or
+      directly if `gh` works in the module.
+- [ ] Review PR #307 (macOS arm64 build; closes #287) and recommend it to Xiang for merging.
+- [ ] Fix CI, which is failing on `master`. New workflow matrix: Ubuntu gcc, Ubuntu clang,
+      Ubuntu aarch64, macOS arm64 (Homebrew deps). `actions/checkout@v4`.
+- [ ] Add a sanitizer job (ASan + UBSan) on the fast tests.
+- [ ] Remove `.travis.yml` and Travis references in `INSTALL.md`.
+- [ ] Interim README edit: remove the PanGEMMA note; say GEMMA is actively maintained and
+      1.0 is in development; point questions to Discussions (#291). Update issue
+      templates and the support bots in `.github/`, which still point to Google Groups.
+- [ ] **Golden-output harness** (`test/golden/`):
+  - Build the reference binary from commit ce5e778 (v0.98.5 code), on Bouchet in the
+    conda environment and in the CI container; report the largest difference between the
+    two sets of outputs (different OpenBLAS builds).
+  - Modes that already fail on v0.98.5 (e.g. `-gxe` with BIMBAM input, #241) are recorded
+    as expected failures and become real golden cases after their fix.
+  - Command matrix covering every mode on the example data:
+    - kinship: `-gk 1`, `-gk 2` (BIMBAM and PLINK); `-eigen`
+    - linear model: `-lm 1–4`
+    - LMM: `-lmm 1, 2, 3, 4, 9` (BIMBAM and PLINK, with and without `-c`), `-loco`, `-gxe`, `-notsnp`
+    - mvLMM: `-n 1 2` and 3 traits, `-lmm 1–4`
+    - BSLMM: `-bslmm 1, 2, 3` with fixed `-seed` and short chains; `-predict 1`
+    - variance components: `-vc` (HE, REML), `-mk`, summary-statistics MQS
+    - filter variations: `-maf`, `-miss`, `-r2`, `-hwe`
+  - Store expected outputs in the repo (small) and write `compare.py`, which applies the
+    tolerance in `CLAUDE.md` column by column.
+  - Add `make golden-check` and a CI job that runs it with 1 and 4 threads (the thread
+    run becomes meaningful in Phase 3).
+- [ ] Move to `-std=c++17` (golden tests must still pass).
+
+**Done when:** CI is green on all platforms and the golden harness passes against the
+reference binary.
+
+## Phase 1: Correctness
+
+Goal: no silent wrong answers, no crashes on valid or slightly malformed input.
+Every item: failing test first, then fix.
+
+Silent wrong results (P0):
+- [ ] #311 CRLF line endings: strip `\r` in every text reader (genotype, phenotype,
+      covariate, annotation, kinship, SNP list).
+- [ ] #310 missing trailing newline drops the last line (all text readers).
+- [ ] **[X]** #308 + #280 `-bfile` carry-over of previous SNP's results; write `nan`
+      on failed fits; make BIMBAM consistent (deliberate output change).
+- [ ] **[X]** #309 `safe_sqrt` of negative variance (deliberate output change).
+- [ ] #241 + #261 `-gxe` BIMBAM typo (`file_gene` → `file_geno`).
+
+Crashes and robustness (P1):
+- [ ] #275 + #274 custom GSL error handler; per-SNP failures become `nan` plus a warning
+      count; failure in the null model gives an actionable message.
+- [ ] #273 + #184 `nan` in `-lmm 2` (use the attached reproduction from #273).
+- [ ] #255 reject `-lmm 9` with mvLMM with a clear message.
+- [ ] #141 empty columns segfault.
+- [ ] #120 chunk large BLAS products so every dimension fits int32.
+
+Investigations (report findings in the PR or `PROJECT_STATUS.md` before fixing):
+- [ ] #301 p-value gaps at extreme significance.
+- [ ] #267 linkage groups dropped (non-numeric chromosome names).
+- [ ] #298 binary 0/1 coding in `.fam`.
+- [ ] #254 BSLMM `-predict` SNP matching.
+- [ ] #190 annotation "Bad RS format" (likely line endings).
+- [ ] **[X]** #94 `Calcab()` never called: is `ab` used uninitialised?
+
+**Done when:** every item above has a regression test, and each deliberate output change
+is listed in `test/golden/CHANGES.md` and approved by Xiang.
+
+## Phase 2: Usability and validation
+
+- [ ] Rewrite error messages: every failure says what went wrong, where (file, line,
+      column, token), why, and how to fix it (#262, #279, #282, #141). Non-zero exit codes.
+- [ ] Pre-flight checks (one module):
+  - covariate rank via pivoted QR, naming collinear columns (#306, #276, #175, #270);
+  - phenotype checks (constant, all missing, suspicious binary coding);
+  - mvLMM checks: number of traits vs n, phenotype correlation, Vg/Ve conditioning (#252, #249);
+  - finish the K checks: related pairs, MAF problems (#72);
+  - report of sample-ID matching.
+- [ ] Filter report in stdout and the log: total SNPs, then the number removed by each
+      filter (MAF, missingness, HWE, r², monomorphic), and per-chromosome counts
+      (#278, #266, #234, #267). Document how to disable each filter.
+- [ ] Effect allele: documented explicitly; warning when `allele1` has frequency > 0.5;
+      no change to default coding (#240, #235, #248).
+- [ ] End-of-run summary of warnings (e.g. "12 SNPs had failed fits; see log").
+- [ ] Log file records: full command, version, build info, threads, BLAS, time per stage.
+- [ ] Help text reorganised by analysis. Add `--help` and `--version` as aliases
+      (existing flags unchanged).
+
+## Phase 3: Performance
+
+Goal: substantially faster on realistic data, with identical results.
+
+- [ ] Benchmark harness: `test/bench/simulate.py` (n ∈ {1k, 5k, 20k}, p ∈ {100k, 1M},
+      traits ∈ {1, 2, 5}) and `make bench` reporting time per stage and peak memory.
+      Record v0.98.5 baseline in `doc/dev/BENCHMARKS.md`. Simulated data only, generated
+      with a fixed seed into the project folder's `data/bench/`. Dev mode first: run the
+      smallest size, report `sacct` runtime and memory, and stop for Xiang's approval
+      before the large sizes (arrays on `day`, throttled `%8`, frozen binaries).
+- [ ] Profile first (the Makefile has a gperftools `profile` target; also `perf`). Rank
+      hotspots and optimise the biggest first.
+- [ ] Candidates, to be confirmed by profiling:
+  1. **Input parsing:** fast tokeniser (`std::from_chars`); PLINK `.bed` decoding through
+     a lookup table; avoid re-reading the genotype file between the filtering and
+     analysis passes.
+  2. **Kinship** (#265, #127): blocked accumulation with `dsyrk`, parallel decoding, and a
+     fast buffered writer with a progress message; optional binary/gz output.
+  3. **LMM per-SNP loop:** batch the Uᵀx products with dgemm, then parallelise the
+     per-SNP λ optimisation over SNPs with OpenMP (per-thread workspaces, ordered output).
+  4. **mvLMM** (#243, #288): per-SNP parallelism; profile iteration counts. Any change
+     to optimiser settings or starting values is **[X]**.
+  5. **Eigendecomposition:** check which LAPACK routine is used; `dsyevd`/`dsyevr` if faster.
+  6. **BSLMM:** optimise inner loops only; RNG sequence must stay identical.
+  7. **VC:** profile and optimise hotspots.
+- [ ] Single-threaded runtime is never slower than v0.98.5 on any benchmark.
+- [ ] Publish before/after tables in `doc/dev/BENCHMARKS.md`.
+
+## Phase 4: New features
+
+- [ ] **Threads:** `-threads N` flag. Default honours `OMP_NUM_THREADS`, otherwise 1.
+      Document the interaction with OpenBLAS threads.
+- [ ] **Genotype reader interface** (pure refactor; golden tests unchanged): BIMBAM and
+      PLINK behind one streaming interface, so new formats plug in.
+- [ ] **[X]** Approve the CLI design for the new formats (one short design note from
+      Claude Code covering flags, sample-ID alignment with phenotype files, and dosage vs
+      hard-call handling).
+- [ ] **VCF/BCF** via htslib (optional build flag); uses DS if present, else GT.
+- [ ] **BGEN** v1.2/1.3 (vendored reader with a GPL-compatible licence).
+- [ ] **PLINK 2 pgen** via pgenlib (LGPL-3, GPL-compatible).
+- [ ] **[X]** **Built-in LOCO** for all formats in one run: per-chromosome partial
+      kinship sums give K₋c = (S − S_c)/(p − p_c), consistent with the `-gk` definitions;
+      eigendecompose per chromosome; one output file. Fixes #145. Xiang approves the
+      design note first.
+- [ ] **[X]** #292 accept positive semi-definite K (λK + I stays positive definite);
+      optional Z mapping file for replicate samples.
+- [ ] #209 covariance matrix of VC estimates (new output file).
+- [ ] #163 `-qnorm` rank-based inverse-normal transform (off by default).
+- [ ] #156 per-environment MAF filter for `-gxe` (off by default).
+- [ ] **[X]** PR #269: Claude Code summarises the math, rebases and tests it; Xiang decides.
+- [ ] **R and Python wrappers** (`wrappers/R`, `wrappers/python`): locate the `gemma`
+      binary, build the command from function arguments, run it, return data frames.
+      Functions: kinship, lmm, mvlmm, bslmm, vc. Tests on example data. **[X]** package names.
+
+## Phase 5: Documentation and issue closure
+
+- [ ] Update `doc/manual.tex` for 1.0: new flags, output-column reference for every mode,
+      input-format reference, filters.
+- [ ] Documentation website (GitHub Pages): quick start, installation, input formats,
+      output columns, FAQ built from the support issues, migration notes for 0.98 → 1.0.
+- [ ] `CITATION.cff`.
+- [ ] **[X]** Approve the reply batch in `ISSUE_TRIAGE.md` section 4; then Claude Code
+      verifies, posts, labels and closes.
+- [ ] Replace README with the 1.0 version (`README-v1.0-draft.md`), keeping only
+      features that actually shipped.
+
+## Phase 6: Release 1.0
+
+- [ ] `VERSION` → 1.0.0; finalise `RELEASE-NOTES.md`, including the list of deliberate
+      output changes.
+- [ ] Release workflow: static Linux x86_64/aarch64 and macOS arm64/x86_64 binaries,
+      Docker image on ghcr.io, SHA-256 checksums.
+- [ ] **[X]** Tag and publish the release.
+- [ ] Bioconda recipe PR; Homebrew (brewsci/bio) formula PR; notify Debian and Guix packagers.
+- [ ] Zenodo DOI through the GitHub integration.
+
+## Decisions waiting for Xiang (summary)
+
+| When | Decision |
+|---|---|
+| Phase 0 | Enable Discussions and branch protection; optionally turn on low-risk auto-merge in `CLAUDE.md` |
+| Phase 1 | Approve deliberate output changes (#308, #309); review #94 findings |
+| Phase 3 | Any mvLMM optimiser change |
+| Phase 4 | New-format CLI design; LOCO design; #292; PR #269; wrapper package names |
+| Phase 5 | Reply batch for support issues |
+| Phase 6 | Tag the release |
