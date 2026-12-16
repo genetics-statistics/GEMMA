@@ -10,7 +10,7 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   ignore).
   `{ex}` = `example/`, `{data}` = `test/golden/data/`, `{out}` = the run's output root;
   a case that reads `{out}/<id>/...` depends on case `<id>` and is skipped if it failed.
-  `expect = xfail` marks modes that fail on v0.98.5 (e.g. BIMBAM `-gxe`, #241); once fixed,
+  `expect = xfail` marks modes that fail on v0.98.5 (e.g. BXD `-lmm 1/4`, N1); once fixed,
   such a case reports `XPASS` and must be promoted to a real golden case. XPASS does not
   fail the run unless `run.py --strict-xfail` is given, because `lmm1_bxd_cov` and
   `lmm4_bxd_cov` fail on v0.98.5 inside GSL (`beta_inc`: "too many iterations", seen with
