@@ -137,6 +137,20 @@ iterations") with GSL 2.9; `-lmm 2/3/9` on the same data run. The p-value of the
 (and score) F test is computed with `gsl_cdf_fdist_Q`, which calls `beta_inc`. Golden
 cases `lmm1_bxd_cov`, `lmm4_bxd_cov` are `xfail` until fixed (together with #275).
 
+**v02 findings (2026-12-16, details in the v02 report).**
+- N1 / #273: root cause is the Newton refinement in `CalcLambda` cycling next to
+  l_min = 1e-5; the whole fit is then returned as nan (GSL 2.9 aborts on the nan
+  statistic, GSL 2.7 writes nan). Fixes: no test at λ = nan (#308 branch), Brent
+  fallback (#273 branch, needs Xiang).
+- #301: GEMMA's p-values equal the exact tail probabilities of its statistics
+  (|Δlog10 p| ≤ 4.3e-5 down to 1e-263); no precision, formatting or λ-bound cause found.
+- #267: not reproduced (non-numeric chromosome names are kept); likely filters.
+- #298: GEMMA reads 0 in `.fam` as a value; PLINK turns 0 into missing for
+  case/control traits. Documentation item.
+- #254: no NA phenotype → nobody to predict (fixed: clear error).
+- #190: blank line in the `-a` file (fixed: skipped; gzip supported).
+- #94: `ab` is never read (all `e_mode` = 0): dead code.
+
 **#269 (PR).** External contribution from 2023 that changes the mvLMM likelihood. Claude
 Code should summarise the math change, rebase it, run the golden tests and report.
 Whether to accept it is Xiang's decision.
