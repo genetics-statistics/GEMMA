@@ -46,7 +46,10 @@ bool has_inf(const gsl_matrix *m);
 bool is_integer(const std::string & s);
 
 double safe_log(const double d);
+// negative arguments of safe_sqrt above -SAFE_SQRT_ROUNDOFF count as round-off (#309)
+const double SAFE_SQRT_ROUNDOFF = 0.001;
 double safe_sqrt(const double d);
+size_t safe_sqrt_negative_count();
 
 double VectorVar(const gsl_vector *v);
 void CenterMatrix(gsl_matrix *G);

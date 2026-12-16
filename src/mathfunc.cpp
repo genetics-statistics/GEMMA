@@ -119,14 +119,25 @@ double safe_log(const double d) {
   return log(d);
 }
 
+// Square root that tolerates round-off: a negative argument down to
+// -SAFE_SQRT_ROUNDOFF is taken as a true zero and gives sqrt(|d|); below
+// that the result is nan and the event is counted, so that WriteLog can
+// warn (#309; the test was written fabs(d < 0.001), which took the root
+// of |d| for every negative d).
+static size_t safe_sqrt_n_negative = 0;
+
+size_t safe_sqrt_negative_count() { return safe_sqrt_n_negative; }
+
 double safe_sqrt(const double d) {
   double d1 = d;
-  if (fabs(d < 0.001))
+  if (fabs(d) < SAFE_SQRT_ROUNDOFF)
     d1 = fabs(d);
   if (!is_legacy_mode() && (is_check_mode() || is_debug_mode()))
     enforce_msg(d1 >= 0.0, (std::string("Trying to take the sqrt of ") + std::to_string(d)).c_str());
-  if (d1 < 0.0 )
+  if (d1 < 0.0) {
+    safe_sqrt_n_negative++;
     return nan("");
+  }
   return sqrt(d1);
 }
 

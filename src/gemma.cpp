@@ -22,6 +22,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <sstream>
 #include <iostream>
 #include <string>
 #include <sys/stat.h>
@@ -3541,6 +3542,18 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
             << (double)cPar.n_accept /
                    (double)((cPar.w_step + cPar.s_step) * cPar.n_mh)
             << endl;
+  }
+
+  if (safe_sqrt_negative_count() > 0) {
+    // no "=" in this line, so log readers that parse "key = value" skip it
+    std::ostringstream msg;
+    msg << "square root of a negative value (below -" << SAFE_SQRT_ROUNDOFF
+        << ") in " << safe_sqrt_negative_count()
+        << " place(s): written as nan, e.g. a standard error whose variance"
+        << " estimate is negative (#309)";
+    outfile << "##" << endl;
+    outfile << "## WARNING: " << msg.str() << endl;
+    cerr << "**** WARNING: " << msg.str() << endl;
   }
 
   outfile << "##" << endl;
