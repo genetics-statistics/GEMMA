@@ -26,9 +26,6 @@ jobs:
             cxx: clang++
     env:
       CXX: ${{ matrix.cxx }}
-      # Catch2 v2 single header for the unit tests: Ubuntu 24.04 and Homebrew ship
-      # Catch2 v3, which no longer provides catch2/catch.hpp.
-      CATCH2_URL: https://github.com/catchorg/Catch2/releases/download/v2.13.10/catch.hpp
     steps:
     - uses: actions/checkout@v4
 
@@ -48,12 +45,6 @@ jobs:
         echo "CPATH=$OB/include:$BREW/include" >> "$GITHUB_ENV"
         echo "LIBRARY_PATH=$OB/lib:$BREW/lib" >> "$GITHUB_ENV"
         echo "DYLD_FALLBACK_LIBRARY_PATH=$OB/lib:$BREW/lib" >> "$GITHUB_ENV"
-
-    - name: Catch2 v2 header
-      run: |
-        mkdir -p "$RUNNER_TEMP/catch/catch2"
-        curl -fsSL "$CATCH2_URL" -o "$RUNNER_TEMP/catch/catch2/catch.hpp"
-        echo "CPATH=$RUNNER_TEMP/catch${CPATH:+:$CPATH}" >> "$GITHUB_ENV"
 
     - name: Toolchain versions
       run: |
@@ -78,6 +69,57 @@ jobs:
       if: hashFiles('test/golden/run.py') != ''
       run: make golden-check GOLDEN_THREADS=1
 
+    - name: Keep golden outputs on failure
+      if: failure() && hashFiles('test/golden/run.py') != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: golden-output-${{ github.job }}-${{ matrix.name }}
+        path: test/golden/output
+        if-no-files-found: ignore
+
+  # Golden tests with 4 BLAS threads. Kept as a separate job so that it can stay out of
+  # the required status checks while the 1- vs 4-thread differences of unmodified 0.98.5
+  # (probit BSLMM, -bslmm 3) await a decision (doc/dev, REPORT_v01).
+  golden-4threads:
+    name: golden-4threads (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu-gcc
+            os: ubuntu-24.04
+            cxx: g++
+          - name: ubuntu-clang
+            os: ubuntu-24.04
+            cxx: clang++
+          - name: macos-arm64-clang
+            os: macos-14
+            cxx: clang++
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies (Ubuntu)
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libopenblas-dev libgsl-dev zlib1g-dev python3 clang
+
+    - name: Install dependencies (macOS, Homebrew)
+      if: runner.os == 'macOS'
+      run: |
+        brew install gsl openblas
+        BREW=$(brew --prefix)
+        OB=$(brew --prefix openblas)
+        echo "CPATH=$OB/include:$BREW/include" >> "$GITHUB_ENV"
+        echo "LIBRARY_PATH=$OB/lib:$BREW/lib" >> "$GITHUB_ENV"
+        echo "DYLD_FALLBACK_LIBRARY_PATH=$OB/lib:$BREW/lib" >> "$GITHUB_ENV"
+
+    - name: make
+      run: make -j4
+
     - name: make golden-check (4 threads)
       if: hashFiles('test/golden/run.py') != ''
       run: make golden-check GOLDEN_THREADS=4
@@ -86,6 +128,6 @@ jobs:
       if: failure() && hashFiles('test/golden/run.py') != ''
       uses: actions/upload-artifact@v4
       with:
-        name: golden-output-${{ matrix.name }}
+        name: golden-output-${{ github.job }}-${{ matrix.name }}
         path: test/golden/output
         if-no-files-found: ignore

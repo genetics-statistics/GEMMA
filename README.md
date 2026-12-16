@@ -216,9 +216,10 @@ framework included in GEMMA are distributed under the
 either version 2.1 of the License, or (at your option) any later
 revision.
 
-The source code for the included [Catch](http://catch-lib.net) unit
-testing framework is distributed under the
-[Boost Software Licence version 1](https://github.com/philsquared/Catch/blob/master/LICENSE.txt).
+The included [Catch2](https://github.com/catchorg/Catch2) v2.13.10
+single-header unit testing framework (`contrib/catch2-2.13.10/`) is
+distributed under the
+[Boost Software Licence version 1.0](contrib/catch2-2.13.10/LICENSE.txt).
 
 ## Optimizing performance
 

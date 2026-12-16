@@ -227,6 +227,10 @@ $(OBJS): $(HDR)
 
 .SUFFIXES : .cpp .c .o $(SUFFIXES)
 
+# Vendored Catch2 v2 single header (Boost licence); no system Catch2 needed
+CATCH_INCLUDE_PATH = ./contrib/catch2-2.13.10
+$(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.o: CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
+
 ./bin/unittests-gemma: $(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.o $(OBJS)
 	$(CPP) $(CPPFLAGS) $(TEST_SRC_DIR)/unittests-main.o  $(TEST_SRC_DIR)/unittests-math.o $(filter-out src/main.o, $(OBJS)) $(LIBS) -o ./bin/unittests-gemma
 
