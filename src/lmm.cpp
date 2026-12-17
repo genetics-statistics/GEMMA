@@ -2122,6 +2122,28 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
         }
       } while (status == GSL_CONTINUE && iter2 < max_iter && l > l_min && l < l_max);
 
+      if (status != GSL_SUCCESS) {
+        // Newton did not reach its tolerance, e.g. it cycles or steps out of
+        // range next to l_min (#273, N1). Refine Brent's root in this bracket to
+        // the same relative tolerance (1e-5) and use it, instead of discarding
+        // the whole fit. Only reached where v0.98.5 returned nan.
+        gsl_root_fsolver_set((gsl_root_fsolver*)s_f, &F, lambda_lh[i].first,
+                             lambda_lh[i].second);
+        uint iter3 = 0;
+        do {
+          iter3++;
+          status = gsl_root_fsolver_iterate((gsl_root_fsolver*)s_f);
+          if (status != GSL_SUCCESS)
+            break;
+          status = gsl_root_test_interval(gsl_root_fsolver_x_lower(s_f),
+                                          gsl_root_fsolver_x_upper(s_f), 0, 1e-5);
+        } while (status == GSL_CONTINUE && iter3 < max_iter);
+        if (status == GSL_SUCCESS)
+          l_temp = gsl_root_fsolver_root(s_f);
+        else
+          debug_msg("Brent refinement did not converge");
+      }
+
       // cleanup
       gsl_set_error_handler(handler);
 
