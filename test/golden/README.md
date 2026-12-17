@@ -10,16 +10,14 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   ignore).
   `{ex}` = `example/`, `{data}` = `test/golden/data/`, `{out}` = the run's output root;
   a case that reads `{out}/<id>/...` depends on case `<id>` and is skipped if it failed.
-  `expect = xfail` marks modes that fail on v0.98.5 (e.g. BIMBAM `-gxe`, #241); once fixed,
+  `expect = xfail` marks modes that fail on v0.98.5 (e.g. BXD `-lmm 1/4`, N1); once fixed,
   such a case reports `XPASS` and must be promoted to a real golden case. XPASS does not
   fail the run unless `run.py --strict-xfail` is given, because `lmm1_bxd_cov` and
   `lmm4_bxd_cov` fail on v0.98.5 inside GSL (`beta_inc`: "too many iterations", seen with
   GSL 2.9) and may pass with another GSL version.
-  `ignore` lists `;`-separated log keys that v0.98.5 never initialises, so their values
-  are memory garbage and differ between runs: `number of analyzed SNPs/var` in `-vc`
-  runs without genotypes (`ns_test`), and `vg`/`ve estimate in the null model` in BSLMM
-  logs (`vg_remle_null`, `ve_remle_null`). They are dropped from both sides; nothing else
-  is skipped.
+  `ignore` lists `;`-separated log keys dropped from both sides (for values that are
+  not defined by the run); it is empty since the uninitialised log values of v0.98.5
+  were fixed (`CHANGES.md`).
 - `expected/<id>/`: gzipped reference outputs, one directory per case. Association,
   BSLMM, VC, prediction and log files are stored in full. Kinship matrices (`*.cXX.txt`,
   `*.sXX.txt`) and eigenvectors (`*.eigenU.txt`) are stored as a deterministic summary
@@ -50,6 +48,11 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
     read BSLMM outputs (`-predict`) are run-only as well.
   - `mvlmm`: `*.assoc.txt` columns use relative tolerance 1e-5 (the per-SNP optimiser's
     convergence precision).
+  - `lmm`, `gxe`: the `l_mle` and `l_remle` columns of `*.assoc.txt` use relative
+    tolerance 1e-3 (decision 1, v04). Where the likelihood is flat in λ (λ ≈ 2.7e-4 in
+    `lmm2_bxd_cov`), the optimum moves by up to 1e-4 relative with the BLAS thread count
+    while `logl_H1` and the p-values do not. All other columns keep 1e-6.
+  A `files` glob of the form `*.assoc.txt:l_mle,l_remle` limits a rule to those columns.
   1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
 - `test_compare.py`: unit tests for the comparator and thread rules (run first by
   `make golden-check`).

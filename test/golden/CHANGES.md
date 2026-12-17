@@ -3,3 +3,94 @@
 Each entry: case ids, issue number, what changed and why, Xiang's approval (PR link).
 
 (none yet)
+
+## All cases that read genotypes: SNP filter report added to the logs (#278, #266, #234, #267)
+
+- Files: 47 `*.log.txt` references (every case that reads a genotype file); v04: the
+  same lines for `mvlmm1_hlc_3tr`, which replaced `mvlmm1_mouse_3tr` (decision 2), and for
+  the logs of `lmm1_bxd_cov`, `lmm4_bxd_cov` (fix/308-280, fix/273) and `lmm1_mouse_gxe`
+  (fix/241), which this branch now contains (merge plan v04).
+- Additive only: after `## number of analyzed SNPs/var = N`, the new lines
+  `## SNPs removed by each filter ...`, one `##   <filter> = count` line per active
+  filter, `##   analyzed after filtering = N`, and one `##   chr <name> = total, -snps,
+  -miss, -maf, monomorphic, -hwe, -r2, analyzed` line per chromosome. No existing line
+  changed (checked line by line); the inserted lines were taken from the
+  feat/filter-report build (9b4a57a, runs/v03_fr) and spliced into the v0.98.5
+  references (runs/v03_scripts/splice_log_lines.py).
+- Additive log lines: no `needs-xiang` (HANDOFF v03).
+## lmm1_bxd_cov, lmm4_bxd_cov: xfail -> pass (N1, #308)
+
+- Files: `lmm1_bxd_cov.assoc.txt`, `lmm4_bxd_cov.assoc.txt` and their logs (new
+  references; all columns).
+- Before (v0.98.5 with GSL 2.9): abort in GSL `beta_inc` ("too many iterations") at
+  rs50259190, whose REML fit fails (lambda nan), because the Wald F statistic computed
+  at lambda = nan is nan. With GSL 2.7 the same binary finishes and writes nan for
+  rs50259190 and rs33872015.
+- After: both SNPs have `beta`, `se`, `l_remle`, `p_wald` (and with `-lmm 1`
+  `logl_H1`) = nan, e.g. `-lmm 4` rs50259190: `beta nan  se nan  logl_H1 -4.313733e+01
+  l_remle nan  l_mle 3.294502e-02  p_wald nan  p_lrt 7.404031e-01  p_score 7.454299e-01`.
+- Check: the new references agree with v0.98.5 (ce5e778) built against GSL 2.7 in
+  every row and column within the golden tolerance (`compare.py`, 0 differences;
+  runs/v02_n1b). Reference made with the fixed build (10ecb3b).
+- Approval: pending (PR fix/308-280-failed-fit-nan, needs-xiang).
+
+## lmm1_bxd_cov, lmm4_bxd_cov: 2 rows nan -> fit (#273, N1)
+
+- Files: `lmm1_bxd_cov.assoc.txt`, `lmm4_bxd_cov.assoc.txt`; rows rs50259190 and
+  rs33872015 only (every other row and both logs unchanged).
+- Before: the REML fit of both SNPs failed because the Newton refinement in
+  `CalcLambda` cycled next to l_min = 1e-5, so `beta`, `se`, `l_remle`, `p_wald` (and
+  with `-lmm 1` `logl_H1`) were nan.
+- After: Brent's bracketed root is refined instead of discarded. `-lmm 4` rs50259190:
+  `beta -3.989870e-02  se 1.197469e-01  l_remle 1.477904e-05  p_wald 7.400958e-01`
+  (p_lrt 7.404031e-01, p_score 7.454299e-01 unchanged); rs33872015: `beta
+  5.507966e-02  se 1.252704e-01  l_remle 1.515828e-04  p_wald 6.616690e-01` (p_lrt
+  6.563288e-01). The Wald p-values agree with the LRT and score tests of the same SNPs.
+- Reference rows taken from the fix/273-newton-fallback build (6c8ea0b, runs/v03_gen273);
+  the rest of each file compared with that build's output: 0 differences.
+- Approval: Xiang, decision 1 of HANDOFF v03 (2026-12-17); PR fix/273-newton-fallback.
+## lmm1_mouse_gxe: xfail -> pass (#241, #261)
+
+- Files: `lmm1_mouse_gxe.assoc.txt`, `lmm1_mouse_gxe.log.txt` (new references; all columns).
+- Before (v0.98.5): no output; the run stops with "Parsing input file '' failed in
+  function AnalyzeBimbamGXE" because the BIMBAM `-gxe` path opened the `-ge` file name.
+- After: 1000 rows, e.g. `rs13475722  beta -7.880415e-03  se 1.471535e-01
+  l_remle 9.791909e+00  p_wald 9.573358e-01`; no `nan`.
+- Reference made with the fixed build (e8a1187) because v0.98.5 cannot run this case;
+  `test/regression/test_241_gxe_bimbam.py` checks that BIMBAM and PLINK input give the
+  same p-values.
+- Approval: pending (PR fix/241-gxe-bimbam).
+## Uninitialised log values (decision 4, 2026-12-16)
+
+- Cases and files: `vc1_bxd`, `vc2_bxd`, `vc1_bxd_mk` (`*.log.txt`, key `number of
+  analyzed SNPs/var`); `bslmm1_mouse`, `bslmm2_mouse`, `bslmm3_mouse`, `bslmm1_mouse_k`
+  (`*.log.txt`, keys `vg estimate in the null model`, `ve estimate in the null model`).
+- Before (v0.98.5): uninitialised memory, e.g. `number of analyzed SNPs/var =
+  7093013486256942639`, `vg estimate in the null model = 1.26481e-321`; these keys were
+  in the `ignore` column of `cases.tsv`.
+- After: `number of analyzed SNPs/var = 0` (`-vc` without genotypes) and `vg/ve estimate
+  in the null model = nan` (BSLMM does not fit this null model); the `ignore` column is
+  now empty, so nothing is skipped. All other outputs of these cases are identical.
+- Also `number of total SNPs/var` (`ns_total`) in the same `-vc` runs: uninitialised in
+  v0.98.5 as well, but 0 on Bouchet by chance, so the references already hold `0`; Ubuntu
+  CI printed 2676586395008836901 and 8588208794388821362 (v04). Now initialised to 0;
+  references unchanged.
+- Approval: Xiang's decision 4 (HANDOFF v02); PR fix/uninit-log-values.
+## mvLMM 3-trait case replaced (decision 2, v04, 2026-12-17)
+
+- Removed: `mvlmm1_mouse_3tr` (`mouse_hs1940`, `-nind 400 -n 1 4 6`). Only 118 of the
+  400 individuals have all three phenotypes, phenotype 4 is a 0/1 split of phenotype 1,
+  and the ML null fit is degenerate: the ML estimate of Ve is singular (smallest
+  eigenvalue of its correlation matrix -2.2e-6; se(Ve) 1e-13 to 1e-16) and the "MLE
+  log-likelihood in the null model" was +1.01892e+07 on Bouchet but -4.364e+07 on Ubuntu
+  CI, with betas differing by up to 1.4e-3 and `Vbeta_2_3` by 3%. It is not a stable
+  reference. The input is kept as a regression test for the new degenerate-fit warning
+  (`test/regression/test_mvlmm_fit_checks.py`, branch feat/mvlmm-fit-checks).
+- Added: `mvlmm1_hlc_3tr` (`-bfile HLC -p HLC.simu.pheno.txt -snps HLC_snps.txt -n 4 6 14
+  -k kin_hlc_gk2.sXX.txt -lmm 1`): three continuous simulated traits, all 427
+  individuals analysed, 1387 SNPs. Null fit: REMLE / MLE log-likelihood -1986.53 /
+  -1988.28; smallest eigenvalue of the correlation matrix of Vg 0.647 and of Ve 0.512
+  (REML and ML). The mouse data have no third continuous trait (phenotypes 2 and 3 are
+  copies of phenotype 1, 4 and 5 are binary). References generated with v0.98.5
+  (ce5e778, `run.py --update --only kin_hlc_gk2,mvlmm1_hlc_3tr`).
+- Approval: Xiang's decision 2 (HANDOFF v04); PR test/golden-lambda-mvlmm.
