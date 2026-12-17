@@ -40,11 +40,14 @@ class ShortFiles(GemmaTest):
         self.assertEqual(self.output('short', '.assoc.txt'), self.output('full', '.assoc.txt'))
 
     def test_gxe_covers_nind_individuals(self):
-        args = self.base() + ['-k', 'output/k.cXX.txt', '-nind', '20', '-lmm', '1']
-        self.gemma(args + ['-gxe', 'e_full.txt'], 'gfull')
-        self.gemma(args + ['-gxe', 'e_short.txt'], 'gshort')
-        self.assertEqual(self.output('gshort', '.assoc.txt'),
-                         self.output('gfull', '.assoc.txt'))
+        # as in the golden case lmm1_mouse_gxe: the -gxe file has exactly -nind rows (a
+        # longer -gxe file is rejected with -nind, as in v0.98.5)
+        self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-nind', '20', '-gk', '1'], 'k20')
+        self.gemma(self.base() + ['-k', 'output/k20.cXX.txt', '-nind', '20', '-gxe',
+                                  'e_short.txt', '-lmm', '1'], 'gshort')
+        rows = self.output('gshort', '.assoc.txt').splitlines()
+        self.assertEqual(len(rows), 1 + 12)
+        self.assertEqual(self.log_value('gshort', 'number of analyzed individuals'), '20')
 
     def stops(self, extra, out, fname):
         p = self.gemma(self.base() + extra, out, check=False)
