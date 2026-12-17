@@ -19,11 +19,12 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
 
 ## All cases that read genotypes: allele1 frequency count added to the logs (#240, #235, #248)
 
-- Files: the same 47 `*.log.txt` references.
+- Files: the same 47 `*.log.txt` references, and `mvlmm1_hlc_3tr` (v04).
 - Additive only: one line `## analyzed SNPs with allele1 frequency above 0.5 = N` after
   `##   analyzed after filtering`. No existing line changed; spliced from the
   feat/effect-allele build (a75802e, runs/v03_ea).
 - Additive log line: no `needs-xiang` (HANDOFF v03).
+
 ## lmm1_bxd_cov, lmm4_bxd_cov: xfail -> pass (N1, #308)
 
 - Files: `lmm1_bxd_cov.assoc.txt`, `lmm4_bxd_cov.assoc.txt` and their logs (new
