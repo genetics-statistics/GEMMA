@@ -998,6 +998,28 @@ void PARAM::CheckParam(void) {
 
 void PARAM::CheckData(void) {
 
+  // N3: every analysed individual needs a row in each -c, -gxe and -widv file (rows
+  // are matched to individuals by position); a shorter file is fine if it covers all
+  // of them (e.g. all -nind individuals)
+  const std::pair<const vector<int> *, std::string> row_files[] = {
+      {&indicator_cvt, "covariate file (-c) '" + file_cvt + "'"},
+      {&indicator_gxe, "-gxe file '" + file_gxe + "'"},
+      {&indicator_weight, "weight file (-widv) '" + file_weight + "'"}};
+  for (const auto &rf : row_files) {
+    if (rf.first->empty())
+      continue;
+    for (size_t i = rf.first->size(); i < indicator_idv.size(); i++)
+      if (indicator_idv[i]) {
+        cerr << "ERROR: the " << rf.second << " has " << rf.first->size()
+             << " rows, but the phenotype file has " << indicator_pheno.size()
+             << " rows and individual " << i + 1 << " (row " << i + 1
+             << ") is analysed. Rows are matched to individuals by position: give "
+             << "one row per individual of the phenotype file (NA for missing)."
+             << endl;
+        exit(EXIT_FAILURE);
+      }
+  }
+
   if ((a_mode == 66 || a_mode == 67) && (v_pve.size() != n_vc)) {
     cout << "error! the number of pve estimates does not equal to "
          << "the number of categories in the cat file:" << v_pve.size() << " "
@@ -1059,19 +1081,19 @@ void PARAM::CheckData(void) {
   np_miss = 0;
   for (size_t i = 0; i < indicator_pheno.size(); i++) {
     if (indicator_cvt.size() != 0) {
-      if (indicator_cvt[i] == 0) {
+      if (i < indicator_cvt.size() && indicator_cvt[i] == 0) { // N2: no read past the end
         continue;
       }
     }
 
     if (indicator_gxe.size() != 0) {
-      if (indicator_gxe[i] == 0) {
+      if (i < indicator_gxe.size() && indicator_gxe[i] == 0) { // N2: no read past the end
         continue;
       }
     }
 
     if (indicator_weight.size() != 0) {
-      if (indicator_weight[i] == 0) {
+      if (i < indicator_weight.size() && indicator_weight[i] == 0) { // N2: no read past the end
         continue;
       }
     }
@@ -1950,8 +1972,10 @@ void PARAM::CheckCvt() {
 
   gsl_matrix *W = gsl_matrix_alloc(ni_test, n_cvt);
 
+  // rows past the end of a shorter covariate file are not read (N3); CheckData
+  // stops if an analysed individual has no row
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_cvt[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
       continue;
     }
     for (size_t j = 0; j < n_cvt; ++j) {
@@ -1964,9 +1988,10 @@ void PARAM::CheckCvt() {
   double v_min, v_max;
   set<size_t> set_remove;
 
-  // Check if any columns is an intercept.
+  // Check if any columns is an intercept (on the rows that were filled).
+  gsl_matrix_view W_read = gsl_matrix_submatrix(W, 0, 0, ci_test > 0 ? ci_test : 1, n_cvt);
   for (size_t i = 0; i < W->size2; i++) {
-    gsl_vector_view w_col = gsl_matrix_column(W, i);
+    gsl_vector_view w_col = gsl_matrix_column(&W_read.matrix, i);
     gsl_vector_minmax(&w_col.vector, &v_min, &v_max);
     if (v_min == v_max) {
       flag_ipt = 1;
@@ -1981,7 +2006,7 @@ void PARAM::CheckCvt() {
   } else if (flag_ipt == 0) {
     info_msg("no intercept term is found in the cvt file: a column of 1s is added");
     for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-      if (indicator_idv[i] == 0 || indicator_cvt[i] == 0) {
+      if (indicator_idv[i] == 0 || i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
         continue;
       }
       cvt[i].push_back(1.0);
@@ -2015,21 +2040,33 @@ void PARAM::ProcessCvtPhen() {
   // Remove individuals with missing covariates.
   if ((indicator_cvt).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_cvt[i];
+      // rows beyond the end of a shorter file are not read (N2: were read past the
+      // end) and leave the individual as it is; CheckData reports a row-count
+      // mismatch unless -nind trims those rows later
+      if (i < indicator_cvt.size())
+        indicator_idv[i] *= indicator_cvt[i];
     }
   }
 
   // Remove individuals with missing gxe variables.
   if ((indicator_gxe).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_gxe[i];
+      // rows beyond the end of a shorter file are not read (N2: were read past the
+      // end) and leave the individual as it is; CheckData reports a row-count
+      // mismatch unless -nind trims those rows later
+      if (i < indicator_gxe.size())
+        indicator_idv[i] *= indicator_gxe[i];
     }
   }
 
   // Remove individuals with missing residual weights.
   if ((indicator_weight).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_weight[i];
+      // rows beyond the end of a shorter file are not read (N2: were read past the
+      // end) and leave the individual as it is; CheckData reports a row-count
+      // mismatch unless -nind trims those rows later
+      if (i < indicator_weight.size())
+        indicator_idv[i] *= indicator_weight[i];
     }
   }
 
@@ -2107,8 +2144,11 @@ void PARAM::ProcessCvtPhen() {
 void PARAM::CopyCvt(gsl_matrix *W) {
   size_t ci_test = 0;
 
+  // rows past the end of a shorter covariate file are not read and their W rows
+  // stay 0 (N3); CheckData stops if such an individual is analysed
+  gsl_matrix_set_zero(W);
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_cvt[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
       continue;
     }
     for (size_t j = 0; j < n_cvt; ++j) {
@@ -2124,7 +2164,7 @@ void PARAM::CopyGxe(gsl_vector *env) {
   size_t ci_test = 0;
 
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_gxe[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_gxe.size() || indicator_gxe[i] == 0) {
       continue;
     }
     gsl_vector_set(env, ci_test, gxe[i]);
@@ -2138,7 +2178,7 @@ void PARAM::CopyWeight(gsl_vector *w) {
   size_t ci_test = 0;
 
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_weight[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_weight.size() || indicator_weight[i] == 0) {
       continue;
     }
     gsl_vector_set(w, ci_test, weight[i]);
@@ -2159,7 +2199,7 @@ void PARAM::CopyCvtPhen(gsl_matrix *W, gsl_vector *y, size_t flag) {
         continue;
       }
     } else {
-      if (indicator_cvt[i] == 0) {
+      if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) { // N3
         continue;
       }
     }
@@ -2186,7 +2226,7 @@ void PARAM::CopyCvtPhen(gsl_matrix *W, gsl_matrix *Y, size_t flag) {
         continue;
       }
     } else {
-      if (indicator_cvt[i] == 0) {
+      if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) { // N3
         continue;
       }
     }
