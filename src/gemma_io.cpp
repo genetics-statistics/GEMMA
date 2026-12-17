@@ -155,6 +155,30 @@ std::istream &safeGetline(std::istream &is, std::string &t) {
   }
 }
 
+// A BIMBAM genotype token must be NA or a finite number. Otherwise GEMMA stops
+// with the SNP, the individual and the token (exit status 1): "NaN" used to be
+// read as a genotype and a short line gave a misleading message (#141).
+static void check_bimbam_genotype(const char *tok, const string &rs, int i,
+                                  int n, const char *file) {
+  if (tok == NULL) {
+    cerr << "ERROR: too few genotypes for SNP " << rs << " in " << file
+         << ": found " << i << ", expected " << n
+         << " (one per individual in the phenotype file)" << endl;
+    exit(EXIT_FAILURE);
+  }
+  if (strcmp(tok, "NA") == 0)
+    return;
+  char *end;
+  double g = strtod(tok, &end);
+  if (end == tok || *end != '\0' || !std::isfinite(g)) {
+    cerr << "ERROR: invalid genotype '" << tok << "' for SNP " << rs
+         << ", individual " << i + 1 << " in " << file
+         << ": genotypes must be numbers (0 to 2) or NA for a missing value"
+         << endl;
+    exit(EXIT_FAILURE);
+  }
+}
+
 // Read SNP file. A single column of SNP names.
 bool ReadFile_snps(const string file_snps, set<string> &setSnps) {
   debug_msg("enter ReadFile_snps");
@@ -757,7 +781,8 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     gsl_vector_set_zero(genotype_miss);
     auto infilen = file_geno.c_str();
     for (int i = 0; i < ni_total; ++i) {
-      ch_ptr = strtok_safe2(NULL, " ,\t",(string("To many individuals/strains/genometypes in pheno file for ")+infilen).c_str());
+      ch_ptr = strtok(NULL, " ,\t");
+      check_bimbam_genotype(ch_ptr, rs, i, ni_total, infilen);
       if (indicator_idv[i] == 0)
         continue;
 
