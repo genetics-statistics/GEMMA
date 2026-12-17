@@ -72,8 +72,9 @@ class Routing(GemmaTest):
         self.write('g.txt', '\n'.join(lines) + '\n')
         self.write('p.txt', pheno)
         p = self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '2', '-maf', '0'], 'k2')
-        self.assertIn('minor allele frequency below 0.01', self.summary(p))
-        self.assertTrue(any('minor allele frequency' in ln for ln in self.log_warnings('k2')))
+        self.assertIn('are included in the standardized relatedness matrix', self.summary(p))
+        self.assertTrue(any('standardized relatedness matrix' in ln
+                            for ln in self.log_warnings('k2')))
 
     def test_275_null_model_warning(self):
         # failed REML null fit with -lmm 2 (decision 3, v03); if the REML fit succeeds
