@@ -1661,6 +1661,15 @@ void GEMMA::BatchRun(PARAM &cPar) {
   if (cPar.a_mode == 41 || cPar.a_mode == 42) {
     gsl_vector *y_prdt;
 
+    if (cPar.ni_total == cPar.ni_test) {
+      // nobody to predict: every SNP used to be reported as missing for all
+      // individuals and every prediction was NA (#254)
+      cerr << "**** FAILED: -predict found no individuals to predict. It predicts "
+           << "the phenotypes of the individuals whose value is NA in the "
+           << "phenotype file (-p), and every one of the " << cPar.ni_total
+           << " individuals has a value." << endl;
+      exit(EXIT_FAILURE);
+    }
     y_prdt = gsl_vector_safe_alloc(cPar.ni_total - cPar.ni_test);
 
     // set to zero
