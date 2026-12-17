@@ -360,11 +360,18 @@ def columns(path, ignore=(), dropped=None):
     return {h: [row[i] for row in body] for i, h in enumerate(header)}, len(body)
 
 
-def rtol_for(name, rtol_rules=()):
-    """Relative tolerance for output file `name`: the first matching (glob, rtol) rule."""
+def rtol_for(name, rtol_rules=(), column=None):
+    """Relative tolerance for `column` of output file `name`: the first matching rule.
+
+    A rule is (pattern, rtol); pattern is a file glob, or "glob:col1,col2" to apply the
+    rule to the named columns only (it never matches when `column` is None)."""
     for pattern, rtol in rtol_rules:
-        if fnmatch.fnmatch(name, pattern):
-            return rtol
+        glob, _, cols = pattern.partition(':')
+        if not fnmatch.fnmatch(name, glob):
+            continue
+        if cols and column not in cols.split(','):
+            continue
+        return rtol
     return RTOL
 
 
@@ -372,10 +379,11 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=(), rtol_rule
                   dropped=None):
     """Compare NEW with REF; if REF is a matrix summary, NEW is the matrix itself.
 
-    rtol_rules: [(glob, rtol)] matched against the output file name (first match wins).
+    rtol_rules: [(glob, rtol)] matched against the output file name (first match wins);
+    "glob:col1,col2" restricts a rule to those columns.
     dropped: a set that collects the log keys that were ignored."""
     label = label or os.path.basename(new)
-    rtol = rtol_for(output_name(os.path.basename(new)), rtol_rules)
+    out_name = output_name(os.path.basename(new))
     log = bool(LOG_RE.search(ref))
     try:
         rcols, rrows = columns(ref, ignore, dropped)
@@ -404,6 +412,7 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=(), rtol_rule
         if c not in ncols:
             continue
         ntoks = ncols[c]
+        rtol = rtol_for(out_name, rtol_rules, c)
         if len(ntoks) != len(rtoks):
             errors.append('%s: %s has %d values, expected %d' % (label, c, len(ntoks), len(rtoks)))
             continue
