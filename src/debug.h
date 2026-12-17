@@ -68,6 +68,9 @@ void gsl_snp_record_error(const char *reason, const char *file, int line);
 size_t gsl_snp_error_count();
 std::string gsl_snp_first_error();
 void count_failed_snp();
+// -threads: take this thread's errors of the current SNP; merge them (in SNP order)
+void gsl_snp_take(size_t &n, std::string &first);
+void gsl_snp_merge(size_t n, const std::string &first);
 // Test hook (#308, #275 failure paths): builds with -DGEMMA_TESTING read the environment
 // variable GEMMA_TEST_FAIL_SNPS="rs1,rs2,..." (optionally GEMMA_TEST_FAIL_FITS = "R",
 // "L" or "RL", default "R") and make the REML ('R') or ML ('L') fit of those SNPs fail
