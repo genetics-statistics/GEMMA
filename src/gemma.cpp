@@ -3643,6 +3643,18 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
     cerr << "**** WARNING: " << msg.str() << endl;
   }
 
+  if (safe_sqrt_negative_count() > 0) {
+    // no "=" in this line, so log readers that parse "key = value" skip it
+    std::ostringstream msg;
+    msg << "square root of a negative value (below -" << SAFE_SQRT_ROUNDOFF
+        << ") in " << safe_sqrt_negative_count()
+        << " place(s): written as nan, e.g. a standard error whose variance"
+        << " estimate is negative (#309)";
+    outfile << "##" << endl;
+    outfile << "## WARNING: " << msg.str() << endl;
+    cerr << "**** WARNING: " << msg.str() << endl;
+  }
+
   outfile << "##" << endl;
   outfile << "## Computation Time:" << endl;
   outfile << "## total computation time = " << cPar.time_total << " min "
