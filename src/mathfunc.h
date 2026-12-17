@@ -46,8 +46,9 @@ bool has_inf(const gsl_matrix *m);
 bool is_integer(const std::string & s);
 
 double safe_log(const double d);
-// negative arguments of safe_sqrt above -SAFE_SQRT_ROUNDOFF count as round-off (#309)
-const double SAFE_SQRT_ROUNDOFF = 0.001;
+// negative arguments of safe_sqrt from -SAFE_SQRT_ROUNDOFF to 0 count as round-off
+// and give 0; more negative ones give nan (#309)
+const double SAFE_SQRT_ROUNDOFF = 1e-12;
 double safe_sqrt(const double d);
 size_t safe_sqrt_negative_count();
 
