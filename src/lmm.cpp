@@ -1435,6 +1435,8 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
     // Calculate alternative.
     CalcUab(UtW, Uty, Utx, Uab);
     FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab, ab, 0};
+    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+    p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
     // 3 is before 1.
     if (a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9) {
@@ -1443,12 +1445,21 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == M_LMM1 || a_mode == M_LMM4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      if (isnan(logl_H1) || isnan(lambda_remle)) {
+        // failed fit: no Wald test, nothing carried over (#308)
+        lambda_remle = beta = se = p_wald = nan("");
+      } else {
+        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      }
     }
 
     if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      if (isnan(logl_H1) || isnan(lambda_mle)) {
+        lambda_mle = p_lrt = nan(""); // failed fit (#308)
+      } else {
+        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      }
     }
 
     time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
@@ -1545,12 +1556,21 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
       if (a_mode == M_LMM1 || a_mode == M_LMM4) {
         // for univariate a_mode is 1
         CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+        if (isnan(logl_H1) || isnan(lambda_remle)) {
+          // failed fit: no Wald test, nothing carried over (#308)
+          lambda_remle = beta = se = p_wald = nan("");
+        } else {
+          CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+        }
       }
 
       if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
         CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+        if (isnan(logl_H1) || isnan(lambda_mle)) {
+          lambda_mle = p_lrt = nan(""); // failed fit (#308)
+        } else {
+          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+        }
       }
 
       time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
@@ -1858,6 +1878,8 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
         time_start = clock();
         FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab, ab, 0};
+        lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+        p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
         // 3 is before 1, for beta.
         if (a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9) {
@@ -1865,23 +1887,27 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
         }
 
         if (a_mode == M_LMM1 || a_mode == M_LMM4) {
-          CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle,
-                     logl_H1);
-          if (!isnan(logl_H1))
+          CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+          if (isnan(logl_H1) || isnan(lambda_remle)) {
+            // failed fit: no Wald test, nothing carried over (#308)
+            lambda_remle = beta = se = p_wald = nan("");
+          } else {
             CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+          }
         }
 
         if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
           CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+          if (isnan(logl_H1) || isnan(lambda_mle)) {
+            lambda_mle = p_lrt = nan(""); // failed fit (#308)
+          } else {
+            p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+          }
         }
 
         time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
         // Store summary data.
-        if (isnan(logl_H1)) { // invalidate values
-          p_wald = p_lrt = logl_H1;
-        }
         SUMSTAT SNPs = {beta,   se,    lambda_remle, lambda_mle,
                         p_wald, p_lrt, p_score, logl_H1};
         sumStat.push_back(SNPs);
@@ -2285,7 +2311,7 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
                            const gsl_matrix *W, const gsl_vector *y,
                            const gsl_vector *env) {
   debug_msg("entering");
-  auto infilen = file_gene.c_str();
+  auto infilen = file_geno.c_str();
   igzstream infile(infilen, igzstream::in);
   if (!infile) {
     cout << "error reading genotype file:" << file_geno << endl;
@@ -2388,6 +2414,8 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     time_start = clock();
     FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab, ab, 0};
+    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+    p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
     // 3 is before 1.
     if (a_mode == 3 || a_mode == 4 || a_mode == 9) {
@@ -2396,12 +2424,21 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 1 || a_mode == 4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      if (isnan(logl_H1) || isnan(lambda_remle)) {
+        // failed fit: no Wald test, nothing carried over (#308)
+        lambda_remle = beta = se = p_wald = nan("");
+      } else {
+        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      }
     }
 
     if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      if (isnan(logl_H1) || isnan(lambda_mle)) {
+        lambda_mle = p_lrt = nan(""); // failed fit (#308)
+      } else {
+        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      }
     }
 
     if (x_mean > 1) {
@@ -2566,6 +2603,8 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     time_start = clock();
     FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab, ab, 0};
+    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+    p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
     // 3 is before 1, for beta.
     if (a_mode == 3 || a_mode == 4 || a_mode == 9) {
@@ -2574,12 +2613,21 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 1 || a_mode == 4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      if (isnan(logl_H1) || isnan(lambda_remle)) {
+        // failed fit: no Wald test, nothing carried over (#308)
+        lambda_remle = beta = se = p_wald = nan("");
+      } else {
+        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      }
     }
 
     if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      if (isnan(logl_H1) || isnan(lambda_mle)) {
+        lambda_mle = p_lrt = nan(""); // failed fit (#308)
+      } else {
+        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      }
     }
 
     if (x_mean > 1) {
