@@ -52,6 +52,7 @@ enum SnpFilter { SF_SNPS, SF_MISS, SF_MAF, SF_MONO, SF_HWE, SF_R2, SF_KEPT, SF_N
 struct SnpFilterCounts {
   vector<string> chr_order;                  // chromosomes in file order
   map<string, vector<size_t>> by_chr;        // chromosome -> count per SnpFilter
+  size_t n_allele1_major = 0; // analyzed SNPs whose allele1 frequency is above 0.5
   void add(const string &chr, SnpFilter f);
   size_t total(SnpFilter f) const;
   size_t n_read() const;

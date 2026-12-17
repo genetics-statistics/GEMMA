@@ -1171,6 +1171,11 @@ void PARAM::CheckData(void) {
       // per-filter counts; per chromosome on screen only for up to 30 chromosomes
       WriteSnpFilterReport(cout, *this,
                            snp_filter_counts().chr_order.size() <= 30);
+      if (snp_filter_counts().n_allele1_major > 0)
+        cerr << "**** NOTE: " << snp_filter_counts().n_allele1_major
+             << " analyzed SNP(s) have allele1 frequency above 0.5; beta is the "
+             << "effect per copy of allele1 (BIMBAM column 2, PLINK .bim column 5), "
+             << "not of the minor allele (#240, #248)." << endl;
     } else {
     }
   }
