@@ -6,7 +6,8 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
 
 ## All cases that read genotypes: SNP filter report added to the logs (#278, #266, #234, #267)
 
-- Files: 47 `*.log.txt` references (every case that reads a genotype file).
+- Files: 47 `*.log.txt` references (every case that reads a genotype file); v04: the
+  same lines for `mvlmm1_hlc_3tr`, which replaced `mvlmm1_mouse_3tr` (decision 2).
 - Additive only: after `## number of analyzed SNPs/var = N`, the new lines
   `## SNPs removed by each filter ...`, one `##   <filter> = count` line per active
   filter, `##   analyzed after filtering = N`, and one `##   chr <name> = total, -snps,
@@ -18,11 +19,12 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
 
 ## All cases that read genotypes: allele1 frequency count added to the logs (#240, #235, #248)
 
-- Files: the same 47 `*.log.txt` references.
+- Files: the same 47 `*.log.txt` references, and `mvlmm1_hlc_3tr` (v04).
 - Additive only: one line `## analyzed SNPs with allele1 frequency above 0.5 = N` after
   `##   analyzed after filtering`. No existing line changed; spliced from the
   feat/effect-allele build (a75802e, runs/v03_ea).
 - Additive log line: no `needs-xiang` (HANDOFF v03).
+
 ## lmm1_bxd_cov, lmm4_bxd_cov: xfail -> pass (N1, #308)
 
 - Files: `lmm1_bxd_cov.assoc.txt`, `lmm4_bxd_cov.assoc.txt` and their logs (new
