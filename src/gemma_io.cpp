@@ -98,14 +98,20 @@ token_list tokenize_whitespace(const string line, uint num, const char *infilen)
 }
 
 // Faster version of safeGetline because of less copying and char
-// iteration. Note behaviour differs somewhat when it comes to eol. I
-// think the version had to deal with files from differing platforms.
-// You can still run that with -legacy switch.
-inline istream &safe_get_line(istream &is, string &t) {
+// iteration. Reads one line into t without its line ending, "\n" or
+// "\r\n" (#311). A last line without a final newline is returned like
+// any other line (#310): end of file is reported by the call after it,
+// so both `while (!safe_get_line(is, t).eof())` and
+// `while (safe_get_line(is, t))` see every line. The -legacy switch
+// still uses safeGetline (which also accepts "\r" alone).
+istream &safe_get_line(istream &is, string &t) {
   if (is_legacy_mode()) return safeGetline(is,t);
 
   std::getline(is,t);
-  // if(!is.fail);
+  if (!t.empty() && t[t.size() - 1] == '\r')
+    t.erase(t.size() - 1);
+  if (is.eof() && !is.bad() && !t.empty())
+    is.clear(is.rdstate() & ~(std::ios::eofbit | std::ios::failbit));
   return is;
 }
 
@@ -163,7 +169,7 @@ bool ReadFile_snps(const string file_snps, set<string> &setSnps) {
   string line;
   char *ch_ptr;
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok((char *)line.c_str(), " ,\t");
     enforce_msg(ch_ptr,"Problem reading SNP file");
     setSnps.insert(ch_ptr);
@@ -249,7 +255,7 @@ bool ReadFile_log(const string &file_log, double &pheno_mean) {
   size_t flag = 0;
 
   auto infilen = file_log.c_str();
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
     ch_ptr = strtok(NULL, " ,\t");
 
@@ -539,7 +545,7 @@ bool ReadFile_bim(const string &file_bim, vector<SNPINFO> &snpInfo) {
   string minor;
 
   auto infilen = file_bim.c_str();
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " \t",infilen);
     chr = ch_ptr;
     ch_ptr = strtok_safe2(NULL, " \t",infilen);
@@ -1322,7 +1328,7 @@ void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
 
   if (k_mode == 1) {
     size_t i_test = 0, i_total = 0, j_test = 0, j_total = 0;
-    while (getline(infile, line)) {
+    while (safe_get_line(infile, line)) {
       if (i_total == ni_total) {
         fail_msg("number of rows in the kinship file is larger than the number of phenotypes");
       }
@@ -1374,7 +1380,7 @@ void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
     size_t n_id1, n_id2;
 
     auto infilen=file_kin.c_str();
-    while (getline(infile, line)) {
+    while (safe_get_line(infile, line)) {
       ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
       id1 = ch_ptr;
       ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
@@ -1425,7 +1431,7 @@ void ReadFile_mk(const string &file_mk, vector<int> &indicator_idv,
   string file_kin, line;
 
   size_t i = 0;
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     file_kin = line.c_str();
     gsl_matrix_view G_sub =
         gsl_matrix_submatrix(G, 0, i * G->size1, G->size1, G->size1);
@@ -1455,7 +1461,7 @@ void ReadFile_eigenU(const string &file_ku, bool &error, gsl_matrix *U) {
   char *ch_ptr;
   double d;
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     if (i_row == n_row) {
       cout << "error! number of rows in the U file is larger "
            << "than expected." << endl;
@@ -1504,7 +1510,7 @@ void ReadFile_eigenD(const string &file_kd, bool &error, gsl_vector *eval) {
   char *ch_ptr;
   double d;
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     if (i_row == n_row) {
       cout << "error! number of rows in the D file is larger "
            << "than expected." << endl;
@@ -2357,12 +2363,12 @@ bool ReadFile_est(const string &file_est, const vector<size_t> &est_column,
   double alpha, beta, gamma, d;
 
   // Header.
-  getline(infile, line);
+  safe_get_line(infile, line);
 
   size_t n = *max_element(est_column.begin(), est_column.end());
 
   auto infilen = file_est.c_str();
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " \t",infilen);
 
     alpha = 0.0;
@@ -2441,9 +2447,9 @@ bool ReadFile_gene(const string &file_gene, vector<double> &vec_read,
   size_t n_idv = 0, t = 0;
 
   // Header.
-  getline(infile, line);
+  safe_get_line(infile, line);
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",file_gene.c_str());
     rs = ch_ptr;
 

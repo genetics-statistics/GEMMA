@@ -1224,7 +1224,7 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
 
   // Header.
-  getline(infile, line);
+  safe_get_line(infile, line);
 
   for (size_t t = 0; t < ng_total; t++) {
     safeGetline(infile, line).eof();

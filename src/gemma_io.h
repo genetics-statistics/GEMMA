@@ -37,6 +37,7 @@ using namespace std;
 void ProgressBar(string str, double p, double total, double ratio = -1.0);
 
 std::istream &safeGetline(std::istream &is, std::string &t);
+std::istream &safe_get_line(std::istream &is, std::string &t);
 
 bool ReadFile_snps(const string file_snps, set<string> &setSnps);
 bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps);
