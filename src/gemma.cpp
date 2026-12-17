@@ -86,6 +86,19 @@ void GEMMA::PrintHeader(void) {
   return;
 }
 
+// --version / -version: version and build information (the same as the log header)
+void GEMMA::PrintVersion(void) {
+  PrintHeader();
+#ifdef __GNUC__
+  cout << "compiler: GCC-compatible " << __GNUC__ << "." << __GNUC_MINOR__ << "."
+       << __GNUC_PATCHLEVEL__ << endl;
+#endif
+  cout << "GSL " << GSL_VERSION << endl;
+#if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
+  cout << "OpenBLAS" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
+#endif
+}
+
 void GEMMA::PrintLicense(void) {
   cout << endl;
   cout << "The Software Is Distributed Under GNU General Public "
@@ -3541,6 +3554,11 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
             << (double)cPar.n_accept /
                    (double)((cPar.w_step + cPar.s_step) * cPar.n_mh)
             << endl;
+  }
+
+  if (warning_count() > 0) {
+    outfile << "##" << endl;
+    write_warning_summary(outfile, true);
   }
 
   outfile << "##" << endl;

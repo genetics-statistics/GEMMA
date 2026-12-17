@@ -23,6 +23,8 @@
 
 #include <assert.h>
 #include <iostream>
+#include <sstream>
+#include <string>
 #include <csignal>
 
 #include "gsl/gsl_matrix.h"
@@ -89,7 +91,15 @@ void do_validate_K(const gsl_matrix *K, const char*__pretty_func, const char *__
 #define ROUND(f) round(f * 10000.)/10000
 #define validate_K(K) do_validate_K(K,__SHOW_FUNC,__FILE__,__LINE__)
 
-#define warning_at_msg(__file,__line,msg) cerr << "**** WARNING: " << msg << " in " << __file << " at line " << __line << endl;
+// Warnings are printed at once and also collected, so that the end of the run can list
+// every distinct warning with how often it occurred (stdout and log).
+void record_warning(const std::string &msg);
+size_t warning_count();
+void write_warning_summary(std::ostream &out, bool log_format);
+
+#define warning_at_msg(__file,__line,msg) do { std::ostringstream w__; w__ << msg; \
+    cerr << "**** WARNING: " << w__.str() << " in " << __file << " at line " << __line << endl; \
+    record_warning(w__.str()); } while (0)
 
 inline void warnfail_at_msg(bool strict, const char *__function, const char *__file, int __line, const char *msg) {
   if (strict)
@@ -126,7 +136,8 @@ inline void fail_msg(std::string msg) {
 #if defined NDEBUG
   #define __SHOW_FUNC __func__
 
-  #define warning_msg(msg) cerr << "**** WARNING: " << msg << endl;
+  #define warning_msg(msg) do { std::ostringstream w__; w__ << msg; \
+      cerr << "**** WARNING: " << w__.str() << endl; record_warning(w__.str()); } while (0)
   #define debug_msg(msg)
   #define assert_issue(is_issue, expr)
 
@@ -134,7 +145,9 @@ inline void fail_msg(std::string msg) {
 
   #define __SHOW_FUNC __func__
 
-  #define warning_msg(msg) cerr << "**** WARNING: " << msg << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl;
+  #define warning_msg(msg) do { std::ostringstream w__; w__ << msg; \
+      cerr << "**** WARNING: " << w__.str() << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl; \
+      record_warning(w__.str()); } while (0)
   #define debug_msg(msg) (is_debug_mode() && cerr << "**** DEBUG: " << msg << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl);
   #define assert_issue(is_issue, expr) \
     ((is_issue) ? enforce_msg(expr,"FAIL: ISSUE assert") : __ASSERT_VOID_CAST(0))

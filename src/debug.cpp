@@ -50,6 +50,44 @@ static bool debug_quiet     = false;
 static uint debug_issue     = 0;     // track github issues
 static bool debug_legacy    = false; // legacy mode
 
+// distinct warnings in the order first seen, with their counts
+static std::vector<std::pair<std::string, size_t>> &warnings_seen() {
+  static std::vector<std::pair<std::string, size_t>> w;
+  return w;
+}
+
+void record_warning(const std::string &msg) {
+  for (auto &w : warnings_seen())
+    if (w.first == msg) {
+      w.second++;
+      return;
+    }
+  warnings_seen().push_back(std::make_pair(msg, (size_t)1));
+}
+
+size_t warning_count() {
+  size_t n = 0;
+  for (const auto &w : warnings_seen())
+    n += w.second;
+  return n;
+}
+
+// End-of-run summary. Log lines have no "=", so log readers that parse
+// "key = value" skip them.
+void write_warning_summary(std::ostream &out, bool log_format) {
+  if (warnings_seen().empty())
+    return;
+  if (!log_format)
+    out << "**** " << warning_count() << " warning(s) during this run:" << std::endl;
+  for (const auto &w : warnings_seen()) {
+    std::string times = std::to_string(w.second) + (w.second == 1 ? " time" : " times");
+    if (log_format)
+      out << "## WARNING (" << times << "): " << w.first << std::endl;
+    else
+      out << "****   " << w.first << " (" << times << ")" << std::endl;
+  }
+}
+
 void debug_set_debug_mode(bool setting) { debug_mode = setting; }
 void debug_set_debug_data_mode(bool setting) { debug_data_mode = setting; }
 void debug_set_debug_dump_mode(bool setting, char *path) { debug_dump_mode = setting; debug_dump_path = path;}
