@@ -30,15 +30,22 @@ class LastDigit(unittest.TestCase):
 
     def test_one_unit_passes_two_fail(self):
         # differences far above 1e-6 relative, so only the last-digit rule can pass them
-        self.assertTrue(C.num_tokens_match('0.342', '0.343'))
-        self.assertTrue(C.num_tokens_match('0.342', '0.341'))
-        self.assertFalse(C.num_tokens_match('0.342', '0.344'))
         self.assertTrue(C.num_tokens_match('1.5e-03', '1.6e-03'))
         self.assertFalse(C.num_tokens_match('1.5e-03', '1.7e-03'))
         self.assertTrue(C.num_tokens_match('7.1e+05', '7.2e+05'))
         self.assertFalse(C.num_tokens_match('7.1e+05', '7.3e+05'))
-        self.assertTrue(C.num_tokens_match('-89.0594', '-89.0595'))
-        self.assertFalse(C.num_tokens_match('-89.0594', '-89.0596'))
+        # fixed-point tokens: only in log values (%g), decision 4 (v03)
+        self.assertTrue(C.num_tokens_match('0.342', '0.343', log=True))
+        self.assertTrue(C.num_tokens_match('0.342', '0.341', log=True))
+        self.assertFalse(C.num_tokens_match('0.342', '0.344', log=True))
+        self.assertTrue(C.num_tokens_match('-89.0594', '-89.0595', log=True))
+        self.assertFalse(C.num_tokens_match('-89.0594', '-89.0596', log=True))
+
+    def test_fixed_point_table_tokens_use_plain_tolerance(self):
+        # decision 4 (v03): fixed-point columns (e.g. af, 3 decimals) get no last-digit unit
+        self.assertFalse(C.num_tokens_match('0.342', '0.343'))
+        self.assertFalse(C.num_tokens_match('-89.0594', '-89.0595'))
+        self.assertTrue(C.num_tokens_match('0.342', '0.3420003'))  # 1e-6 relative
 
     def test_exact_decimal_boundary(self):
         # 0.342 -> 0.343 is exactly one unit; binary floating point would say 1.0000000000000009e-3
@@ -47,7 +54,10 @@ class LastDigit(unittest.TestCase):
         self.assertFalse(C.within_last_digit('6.345426e-01', '6.3454271e-01'))
 
     def test_new_token_format_does_not_matter(self):
-        self.assertTrue(C.num_tokens_match('0.342', '3.43e-01'))
+        # the reference token decides: scientific reference, fixed-point new token
+        self.assertTrue(C.num_tokens_match('3.42e-01', '0.343'))
+        self.assertTrue(C.num_tokens_match('0.342', '3.43e-01', log=True))
+        self.assertFalse(C.num_tokens_match('0.342', '3.43e-01'))
 
     def test_integer_and_zero_tokens_keep_plain_tolerance(self):
         self.assertFalse(C.num_tokens_match('400', '401'))
@@ -118,6 +128,16 @@ class Files(unittest.TestCase):
         self.assertTrue(self.compare(ref, new))
         self.assertEqual(self.compare(ref, new, rtol_rules=[('*.assoc.txt', 1e-5)]), [])
         self.assertTrue(self.compare(ref, new, rtol_rules=[('*.log.txt', 1e-5)]))
+
+    def test_fixed_point_column_vs_log_value(self):
+        # decision 4 (v03): one unit in the last digit passes a %g log value, not af
+        errors = self.compare('rs\taf\nrs1\t0.342\n', 'rs\taf\nrs1\t0.343\n')
+        self.assertTrue(any('column af' in e for e in errors), errors)
+        log = '##\n## pve estimate in the null model = %s\n'
+        errors = []
+        C.compare_files(self.write('a.log.txt', log % '0.342'),
+                        self.write('b.log.txt', log % '0.343'), errors)
+        self.assertEqual(errors, [])
 
     def test_log_ignored_keys_are_exact(self):
         log = ('##\n## GEMMA Version    = 0.98.5 (2021-08-25)\n## GSL Version      = %s\n'

@@ -6,10 +6,13 @@ Rules (from CLAUDE.md):
   * columns are matched by name; a missing or renamed column is a hard failure;
   * string and integer columns must match exactly;
   * numeric columns: |new - ref| <= ATOL + RTOL * |ref|, or |new - ref| at most one unit
-    in the last printed digit of the reference token (e.g. 1e-7 for 6.345426e-01, 1e-3 for
-    0.342); nan must match nan, inf must match inf of the same sign.  The last-digit rule
-    does not apply to integer-form tokens ("400") or to scientific tokens with a zero
-    mantissa ("0.000000e+00"), whose last digit says nothing about the precision.
+    in the last printed digit of the reference token (e.g. 1e-7 for 6.345426e-01); nan
+    must match nan, inf must match inf of the same sign.  The last-digit rule applies only
+    to scientific-notation tokens and to log values (written with %g, e.g. 1e-3 for a
+    log value 0.342); fixed-point table columns (e.g. `af`, 3 decimals) use the plain
+    tolerance only (decision 4, v03).  It never applies to integer-form tokens ("400") or
+    to scientific tokens with a zero mantissa ("0.000000e+00"), whose last digit says
+    nothing about the precision.
 
 Files without a header line (eigenD, prediction, ...) get column names col1, col2, ...
 Fields are separated by tabs/spaces; a field holding a comma-separated list (e.g. the
@@ -62,6 +65,7 @@ LOG_IGNORE_KEYS = frozenset([
     'time on calculating UtX', 'time on optimization', 'time on proposal',
     'time on mcmc', 'time on Omega', 'time on predicting phenotypes',
 ])
+LOG_RE = re.compile(r'\.log\.txt(\.gz)?$')
 NUM_TOKEN_RE = re.compile(r'^[+-]?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$')
 
 
@@ -180,6 +184,13 @@ def last_digit_unit(tok):
     return decimal.Decimal(1).scaleb(int(m.group(3) or 0) - len(m.group(2) or ''))
 
 
+def last_digit_applies(tok, log=False):
+    """The last-digit rule covers scientific-notation tokens and, in log files (%g
+    values), fixed-point tokens too; fixed-point table columns are excluded."""
+    m = NUM_TOKEN_RE.match(tok)
+    return bool(m) and (log or m.group(3) is not None)
+
+
 def within_last_digit(a, b):
     """True if token b differs from reference token a by at most one unit in a's last
     printed digit (exact decimal arithmetic)."""
@@ -193,16 +204,17 @@ def within_last_digit(a, b):
     return d.is_finite() and d <= unit
 
 
-def num_tokens_match(a, b, rtol=RTOL):
+def num_tokens_match(a, b, rtol=RTOL, log=False):
     """Reference token a and new token b of a numeric column: NA exactly, else within
-    the tolerance or within one unit in the last printed digit of a."""
+    the tolerance or (scientific tokens, or any log value) within one unit in the last
+    printed digit of a."""
     if NA in (a, b):
         return a == b
     try:
         r, n = to_float(a), to_float(b)
     except ValueError:
         return False
-    return close(r, n, rtol) or within_last_digit(a, b)
+    return close(r, n, rtol) or (last_digit_applies(a, log) and within_last_digit(a, b))
 
 
 def list_pairs(rtoks, ntoks):
@@ -216,14 +228,14 @@ def list_pairs(rtoks, ntoks):
     return pairs
 
 
-def tokens_match(a, b, rtol=RTOL):
+def tokens_match(a, b, rtol=RTOL, log=False):
     """Numeric tokens within tolerance, anything else (NA, integers, strings) exactly."""
     if is_number(a) and is_number(b) and not INT_RE.match(a):
-        return num_tokens_match(a, b, rtol)
+        return num_tokens_match(a, b, rtol, log)
     return a == b
 
 
-def col_diff(rtoks, ntoks, rtol=RTOL):
+def col_diff(rtoks, ntoks, rtol=RTOL, log=False):
     """(max abs diff, max rel diff, values outside tolerance) over a numeric column."""
     mabs = mrel = 0.0
     nbad = 0
@@ -240,7 +252,7 @@ def col_diff(rtoks, ntoks, rtol=RTOL):
                 nbad += 1
             continue
         r, n = to_float(a), to_float(b)
-        if not num_tokens_match(a, b, rtol):
+        if not num_tokens_match(a, b, rtol, log):
             nbad += 1
         if math.isnan(r) or math.isnan(n) or math.isinf(r) or math.isinf(n):
             if not close(r, n):
@@ -334,7 +346,7 @@ def summary_columns(rows):
 
 def columns(path, ignore=(), dropped=None):
     """{name: list of tokens} for a table or log file, plus row count."""
-    if re.search(r'\.log\.txt(\.gz)?$', path):
+    if LOG_RE.search(path):
         vals = read_log(path, ignore, dropped)
         return {k: v for k, v in vals.items()}, None
     header, body = read_table(path)
@@ -364,6 +376,7 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=(), rtol_rule
     dropped: a set that collects the log keys that were ignored."""
     label = label or os.path.basename(new)
     rtol = rtol_for(output_name(os.path.basename(new)), rtol_rules)
+    log = bool(LOG_RE.search(ref))
     try:
         rcols, rrows = columns(ref, ignore, dropped)
         if strip_gz(ref).endswith(SUMMARY_SUFFIX) and not \
@@ -396,14 +409,14 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=(), rtol_rule
             continue
         kind = column_kind(rtoks)
         if diffs is not None and kind != 'str':
-            diffs.append((label, c) + col_diff(rtoks, ntoks, rtol))
+            diffs.append((label, c) + col_diff(rtoks, ntoks, rtol, log))
         bad = []
         for i, (a, b) in enumerate(zip(rtoks, ntoks)):
             if kind == 'num':
-                ok = num_tokens_match(a, b, rtol)
+                ok = num_tokens_match(a, b, rtol, log)
             elif kind == 'list':
                 ra, nb = a.split(','), b.split(',')
-                ok = len(ra) == len(nb) and all(tokens_match(x, y, rtol)
+                ok = len(ra) == len(nb) and all(tokens_match(x, y, rtol, log)
                                                 for x, y in zip(ra, nb))
             else:
                 ok = a == b

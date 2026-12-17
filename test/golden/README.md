@@ -30,10 +30,12 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   grid. Eigenvalues (`*.eigenD.txt`) are compared in full. Budget: 20 MB gzipped.
 - `compare.py REF NEW`: compares by column name. Rows and row order must match; string and
   integer columns exactly; numeric columns within `|new - ref| <= 1e-10 + 1e-6*|ref|`,
-  or within one unit in the last printed digit of the reference token (`6.345426e-01`:
-  1e-7; `0.342`: 1e-3), at every thread count. The last-digit rule does not apply to
-  integer-form tokens (`400`) or to scientific tokens with a zero mantissa
-  (`0.000000e+00`). `nan` must match `nan`, `inf` must match `inf` of the same sign, `NA`
+  or within one unit in the last printed digit of the reference token, at every thread
+  count. The last-digit rule applies only to scientific-notation tokens (`6.345426e-01`:
+  1e-7) and to log values, which GEMMA writes with `%g` (`pve estimate = 0.342`: 1e-3).
+  Fixed-point table columns (e.g. `af` with 3 decimals) use the plain tolerance only.
+  The rule never applies to integer-form tokens (`400`) or to scientific tokens with a
+  zero mantissa (`0.000000e+00`). `nan` must match `nan`, `inf` must match `inf` of the same sign, `NA`
   must match `NA`; comma-separated list fields (`-calccor`) are compared element by
   element. A missing or renamed column or file is a hard failure. Log files are compared
   on their numeric `## key = value` lines; the build, version, BLAS, date and timing keys
