@@ -6,6 +6,8 @@
 - SNPs whose fit fails are written as nan (#308) and counted in an end-of-run warning
   (stderr and log).
 """
+import math
+import random
 import unittest
 
 from regress import GemmaTest
@@ -44,6 +46,43 @@ class GslErrors(GemmaTest):
         rows = [ln.split('\t') for ln in self.output('a', '.assoc.txt').splitlines()]
         bad = [r[1] for r in rows[1:] if 'nan' in r]
         self.assertEqual(bad, [BAD])
+
+    def near_collinear_covariates(self):
+        # two covariates equal up to 1e-9: the REML null fit fails in v0.98.5 (log det of
+        # W'H^-1W) while the ML null fit succeeds
+        r = random.Random(1)
+        c = [r.gauss(0, 1) for _ in range(40)]
+        self.write('c.txt', ''.join('1 %.4f %.17g\n' % (v, v + 1e-9 * r.gauss(0, 1))
+                                    for v in c))
+
+    def test_failed_reml_null_fit_does_not_stop_lrt(self):
+        # decision 3 (v03): -lmm 2 uses only the ML null fit, so a failed REML null fit
+        # gives a warning and nan for the REML-based log values; the run continues
+        self.near_collinear_covariates()
+        p = self.gemma(['-bfile', 'd', '-k', 'output/k.cXX.txt', '-c', 'c.txt', '-lmm', '2'],
+                       'lrt', check=False)
+        self.assertEqual(p.returncode, 0, p.stdout[-2000:])
+        rows = [ln.split('\t') for ln in self.output('lrt', '.assoc.txt').splitlines()]
+        i = rows[0].index('p_lrt')
+        self.assertTrue(all(not math.isnan(float(r[i])) for r in rows[1:]))
+        if math.isnan(float(self.log_value('lrt', 'REMLE log-likelihood in the null model'))):
+            for key in ('pve estimate in the null model', 'se(pve) in the null model'):
+                self.assertTrue(math.isnan(float(self.log_value('lrt', key))), key)
+            self.assertIn('## WARNING: the REML null model', self.output('lrt', '.log.txt'))
+            self.assertIn('REML null model', p.stdout)
+
+    def test_failed_reml_null_fit_stops_wald(self):
+        # -lmm 1 (Wald, REML) and -lmm 4 still stop when the REML null fit fails
+        self.near_collinear_covariates()
+        for mode in ('1', '4'):
+            p = self.gemma(['-bfile', 'd', '-k', 'output/k.cXX.txt', '-c', 'c.txt', '-lmm',
+                            mode], 'w' + mode, check=False)
+            self.assertIn(p.returncode, (0, 1), p.stdout[-2000:])
+            if p.returncode == 1:
+                self.assertIn('null model', p.stdout)
+            else:  # only if the REML null fit succeeded (e.g. with the #273 fallback)
+                self.assertFalse(math.isnan(float(self.log_value(
+                    'w' + mode, 'REMLE log-likelihood in the null model'))))
 
 
 if __name__ == '__main__':
