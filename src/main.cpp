@@ -17,6 +17,9 @@
 */
 
 #include "gemma.h"
+#include "debug.h"
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -34,6 +37,17 @@ int main(int argc, char *argv[]) {
   if (argc <= 1) {
     cGemma.PrintHeader();
     cGemma.PrintHelp(0);
+    return EXIT_SUCCESS;
+  }
+  // --help [num] and --version / -version (aliases of -h and of the header)
+  if ((argc == 2 || argc == 3) && strcmp(argv[1], "--help") == 0) {
+    cGemma.PrintHeader();
+    cGemma.PrintHelp(argc == 3 ? atoi(argv[2]) : 0);
+    return EXIT_SUCCESS;
+  }
+  if (argc == 2 && (strcmp(argv[1], "--version") == 0 ||
+                    strcmp(argv[1], "-version") == 0)) {
+    cGemma.PrintVersion();
     return EXIT_SUCCESS;
   }
   if (argc == 2 && argv[1][0] == '-' && argv[1][1] == 'h') {
@@ -86,10 +100,14 @@ int main(int argc, char *argv[]) {
   cGemma.BatchRun(cPar);
 
   if (cPar.error == true) {
+    write_warning_summary(cerr, false);
     return EXIT_FAILURE;
   }
 
   cGemma.WriteLog(argc, argv, cPar);
+
+  // every distinct warning of the run, with its count (also in the log)
+  write_warning_summary(cerr, false);
 
   return EXIT_SUCCESS;
 }
