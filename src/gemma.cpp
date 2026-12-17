@@ -92,12 +92,37 @@ void gemma_gsl_error_handler (const char * reason,
   exit(EXIT_FAILURE);
 }
 
-// Stop if the univariate null model (no SNP) could not be fitted: every SNP test
-// is computed relative to it (#275).
-static void check_null_model(const PARAM &cPar, const gsl_vector *y) {
-  if (!(std::isnan(cPar.logl_mle_H0) || std::isnan(cPar.logl_remle_H0) ||
-        std::isnan(cPar.l_mle_null) || std::isnan(cPar.l_remle_null)))
+// Set when a null-model fit failed that the requested tests do not use; WriteLog
+// repeats it as a warning (decision 3, v03).
+static std::string null_model_warning;
+
+// Stop if a univariate null model (no SNP) that the requested tests use could not be
+// fitted (#275). The Wald test (-lmm 1) is the REML test, the LRT (-lmm 2) and the
+// score test (-lmm 3) use the ML null fit, -lmm 5 (residuals) uses the REML fit, and
+// -lmm 4 and every other mode use both. A failed fit that is not used gives a warning and nan for the
+// log values derived from it (pve and se(pve) for REML), and the run continues.
+static void check_null_model(PARAM &cPar, const gsl_vector *y) {
+  const bool remle_failed =
+      std::isnan(cPar.logl_remle_H0) || std::isnan(cPar.l_remle_null);
+  const bool mle_failed = std::isnan(cPar.logl_mle_H0) || std::isnan(cPar.l_mle_null);
+  if (!remle_failed && !mle_failed)
     return;
+  const int a = cPar.a_mode;
+  // any other mode (e.g. -lmm 9, which runs all tests) counts as using both fits
+  const bool uses_remle = !(a == M_LMM2 || a == M_LMM3);
+  const bool uses_mle = !(a == M_LMM1 || a == M_LMM5);
+  if (!((remle_failed && uses_remle) || (mle_failed && uses_mle))) {
+    std::ostringstream msg;
+    msg << "the " << (remle_failed ? "REML" : "ML")
+        << " null model (without SNPs) could not be fitted (log-likelihood "
+        << (remle_failed ? cPar.logl_remle_H0 : cPar.logl_mle_H0) << ", lambda "
+        << (remle_failed ? cPar.l_remle_null : cPar.l_mle_null)
+        << "); the requested test does not use it, so the run continues and the "
+        << "null-model values derived from it are written as nan (#275)";
+    null_model_warning = msg.str();
+    cerr << "**** WARNING: " << null_model_warning << endl;
+    return;
+  }
   double m = 0.0, v = 0.0;
   for (size_t i = 0; i < y->size; i++)
     m += gsl_vector_get(y, i) / y->size;
@@ -2791,6 +2816,11 @@ void GEMMA::BatchRun(PARAM &cPar) {
         check_null_model(cPar, &Y_col.vector);
         CalcPve(eval, UtW, &UtY_col.vector, cPar.l_remle_null, cPar.trace_G,
                 cPar.pve_null, cPar.pve_se_null);
+        if (std::isnan(cPar.l_remle_null) || std::isnan(cPar.logl_remle_H0)) {
+          // REML null fit failed but is not used by the test (check_null_model)
+          cPar.pve_null = nan("");
+          cPar.pve_se_null = nan("");
+        }
         debug_msg("main print summary");
         cPar.PrintSummary();
 
@@ -3583,6 +3613,11 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
             << (double)cPar.n_accept /
                    (double)((cPar.w_step + cPar.s_step) * cPar.n_mh)
             << endl;
+  }
+
+  if (!null_model_warning.empty()) {
+    outfile << "##" << endl;
+    outfile << "## WARNING: " << null_model_warning << endl;
   }
 
   if (failed_snp_count() > 0 || gsl_snp_error_count() > 0) {
