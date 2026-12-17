@@ -39,14 +39,14 @@ mvlmm3_mouse_2tr	mvlmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mous
 mvlmm4_mouse_2tr	mvlmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 6 -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -lmm 4	
 mvlmm1_hlc_3tr	mvlmm	plink	pass	-bfile {ex}/HLC -p {ex}/HLC.simu.pheno.txt -snps {data}/HLC_snps.txt -n 4 6 14 -k {out}/kin_hlc_gk2/kin_hlc_gk2.sXX.txt -lmm 1	
 mvlmm1_mouse_plink_2tr	mvlmm	plink	pass	-bfile {ex}/mouse_hs1940 -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 6 -k {out}/kin_mouse_plink_gk1/kin_mouse_plink_gk1.cXX.txt -lmm 1	
-bslmm1_mouse	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 3 -bslmm 1 -w 200 -s 500 -seed 100	vg estimate in the null model;ve estimate in the null model
-bslmm2_mouse	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 3 -bslmm 2	vg estimate in the null model;ve estimate in the null model
-bslmm3_mouse	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 4 -bslmm 3 -w 200 -s 500 -seed 100	vg estimate in the null model;ve estimate in the null model
-bslmm1_mouse_k	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 3 -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -bslmm 1 -w 200 -s 500 -seed 100	vg estimate in the null model;ve estimate in the null model
+bslmm1_mouse	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 3 -bslmm 1 -w 200 -s 500 -seed 100	
+bslmm2_mouse	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 3 -bslmm 2	
+bslmm3_mouse	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 4 -bslmm 3 -w 200 -s 500 -seed 100	
+bslmm1_mouse_k	bslmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 3 -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -bslmm 1 -w 200 -s 500 -seed 100	
 predict1_mouse	predict	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {data}/mouse_pheno400.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 3 -epm {out}/bslmm1_mouse/bslmm1_mouse.param.txt -emu {out}/bslmm1_mouse/bslmm1_mouse.log.txt -ebv {out}/bslmm1_mouse/bslmm1_mouse.bv.txt -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -predict 1	
-vc1_bxd	vc	none	pass	-p {ex}/BXD_pheno.txt -k {out}/kin_bxd_c_gk1/kin_bxd_c_gk1.cXX.txt -vc 1	number of analyzed SNPs/var
-vc2_bxd	vc	none	pass	-p {ex}/BXD_pheno.txt -k {out}/kin_bxd_c_gk1/kin_bxd_c_gk1.cXX.txt -vc 2	number of analyzed SNPs/var
-vc1_bxd_mk	vc	none	pass	-p {ex}/BXD_pheno.txt -mk {data}/bxd_mk.txt -vc 1	number of analyzed SNPs/var
+vc1_bxd	vc	none	pass	-p {ex}/BXD_pheno.txt -k {out}/kin_bxd_c_gk1/kin_bxd_c_gk1.cXX.txt -vc 1	
+vc2_bxd	vc	none	pass	-p {ex}/BXD_pheno.txt -k {out}/kin_bxd_c_gk1/kin_bxd_c_gk1.cXX.txt -vc 2	
+vc1_bxd_mk	vc	none	pass	-p {ex}/BXD_pheno.txt -mk {data}/bxd_mk.txt -vc 1	
 calccor_mouse	vc	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 -calccor	
 vc_mqs_mouse	vc	summary	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 -beta {out}/lm1_mouse/lm1_mouse.assoc.txt -cor {out}/calccor_mouse/calccor_mouse.cor.txt -vc 1	
 lm1_mouse_maf	filter	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 -lm 1 -maf 0.2	
