@@ -89,9 +89,9 @@ void LMM::CopyFromParam(PARAM &cPar) {
   indicator_snp = cPar.indicator_snp;
   snpInfo = cPar.snpInfo;
   setGWASnps = cPar.setGWASnps;
+  n_threads = cPar.n_threads;
 
   return;
-  n_threads = cPar.n_threads;
 }
 
 void LMM::CopyToParam(PARAM &cPar) {
@@ -1137,6 +1137,7 @@ void LMM::TestBatch(const gsl_matrix *UtXlarge, size_t l,
   std::vector<size_t> n_err(l, 0);
   std::vector<std::string> first_err(l);
   const int nt = n_threads > 1 ? n_threads : 1;
+  test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
   clock_t time_start = clock();
   {
     SingleThreadedBlas blas1(nt > 1);
@@ -1243,6 +1244,7 @@ void LMM::TestGxeBatch(const gsl_matrix *U, const gsl_vector *eval,
   std::vector<size_t> n_err(l, 0);
   std::vector<std::string> first_err(l);
   const int nt = n_threads > 1 ? n_threads : 1;
+  test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
   clock_t time_start = clock();
   {
     SingleThreadedBlas blas1(nt > 1);
