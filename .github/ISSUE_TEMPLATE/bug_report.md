@@ -1,7 +1,7 @@
 ---
 name: Bug report
-about: 'Important: only report *bugs* on the github issue tracker. For support use
-  the mailing list on google groups'
+about: 'Important: only report *bugs* on the GitHub issue tracker. For questions and
+  support use GitHub Discussions'
 title: ''
 labels: ''
 assignees: ''
@@ -27,10 +27,10 @@ Add any other context about the problem here.
 
 1. [X] I have found an issue with GEMMA
 2. [ ] I have searched for it on the [issue tracker](https://github.com/genetics-statistics/GEMMA/issues?q=is%3Aissue) (incl. closed issues)
-3. [ ] I have searched for it on the [mailing list](https://groups.google.com/forum/#!forum/gemma-discussion)
+3. [ ] I have searched for it on [GitHub Discussions](https://github.com/genetics-statistics/GEMMA/discussions)
 4. [ ] I have tried the latest [release](https://github.com/genetics-statistics/GEMMA/releases) of GEMMA
 5. [ ] I have read and agreed to below code of conduct
-6. [ ] If it is a support/install question I have posted it to the [mailing list](https://groups.google.com/forum/#!forum/gemma-discussion)
+6. [ ] If it is a support/install question I have posted it to [GitHub Discussions](https://github.com/genetics-statistics/GEMMA/discussions)
 7. [ ] If it is software development related I have posted a new issue on the [issue tracker](https://github.com/genetics-statistics/GEMMA/issues) or added to an existing one
 8. [ ] In the message I have included the output of my GEMMA run
 9. [ ] In the message I have included the relevant .log.txt file in the output directory
