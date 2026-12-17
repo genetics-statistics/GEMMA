@@ -4,6 +4,8 @@ previous SNP's p_wald (-lmm 4) or beta/se (-lmm 1); BIMBAM input computed a Wald
 at lambda = nan, and GSL >= 2.8 aborts on the resulting nan F statistic (N1).
 Expected: beta, se, l_remle and p_wald are nan; the other tests are unaffected; the
 same SNP analysed alone gives the same row; BIMBAM and PLINK agree.
+Since #273 (Brent fallback when the Newton refinement cycles) rs1955 gets a REML fit;
+the tests accept either outcome but never values of the SNP before it.
 
 Fixture: the fileset of the issue (make_fileset.py d 40 3000 10); rs1955 is the SNP
 whose REML fit fails.
@@ -57,21 +59,27 @@ class FailedFit(GemmaTest):
         self.geno, self.pheno = make_fileset(self, 'd')
         self.gemma(['-bfile', 'd', '-gk', '1'], 'k')
 
+    def check_failed_or_own(self, bad, prev, cols):
+        """Either the REML fit failed (all of cols nan) or it is the SNP's own fit:
+        never a mixture, never the previous SNP's values."""
+        nan = [isnan(bad[c]) for c in cols]
+        self.assertTrue(all(nan) or not any(nan), '%s: %s' % (BAD, {c: bad[c] for c in cols}))
+        for c in ('beta', 'se', 'p_wald'):
+            self.assertNotEqual(bad[c], prev[c], '%s %s carried over from %s' % (BAD, c, PREV))
+
     def test_plink_lmm4(self):
         self.gemma(['-bfile', 'd', '-k', 'output/k.cXX.txt', '-lmm', '4'], 'a')
         r = rows(self.output('a', '.assoc.txt'))
         bad, prev = r[BAD], r[PREV]
-        for c in ('beta', 'se', 'l_remle', 'p_wald'):
-            self.assertTrue(isnan(bad[c]), '%s %s = %s' % (BAD, c, bad[c]))
+        self.check_failed_or_own(bad, prev, ('beta', 'se', 'l_remle', 'p_wald'))
         for c in ('l_mle', 'p_lrt', 'p_score'):
             self.assertFalse(isnan(bad[c]), '%s %s = %s' % (BAD, c, bad[c]))
         self.assertFalse(isnan(prev['p_wald']))
 
     def test_plink_lmm1(self):
         self.gemma(['-bfile', 'd', '-k', 'output/k.cXX.txt', '-lmm', '1'], 'b')
-        bad = rows(self.output('b', '.assoc.txt'))[BAD]
-        for c in ('beta', 'se', 'l_remle', 'p_wald'):
-            self.assertTrue(isnan(bad[c]), '%s %s = %s' % (BAD, c, bad[c]))
+        r = rows(self.output('b', '.assoc.txt'))
+        self.check_failed_or_own(r[BAD], r[PREV], ('beta', 'se', 'l_remle', 'p_wald'))
 
     def test_alone_equals_in_run(self):
         self.write('one.txt', BAD + '\n')
@@ -90,7 +98,9 @@ class FailedFit(GemmaTest):
         self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-k', 'output/k.cXX.txt', '-lmm', '4'], 'g')
         rp, rg = rows(self.output('a', '.assoc.txt')), rows(self.output('g', '.assoc.txt'))
         for rs in (PREV, BAD, 'rs1956'):
-            for c in ('beta', 'se', 'l_remle', 'l_mle', 'p_wald', 'p_lrt', 'p_score'):
+            # lambda itself is not compared: near l_max the likelihood is flat in lambda,
+            # so tiny input differences move its root (p-values agree)
+            for c in ('beta', 'se', 'p_wald', 'p_lrt', 'p_score'):
                 a, b = float(rp[rs][c]), float(rg[rs][c])
                 if math.isnan(a) or math.isnan(b):
                     self.assertTrue(math.isnan(a) and math.isnan(b), '%s %s: %s vs %s' % (rs, c, a, b))
