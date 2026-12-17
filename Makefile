@@ -183,7 +183,7 @@ endif
 
 profile: LIBS += -Wl,--no-as-needed -lprofiler -Wl,--as-needed
 
-.PHONY: all test golden-check bench
+.PHONY: all test golden-check regression-check bench
 
 OUTPUT = $(BIN_DIR)/gemma
 
@@ -267,6 +267,10 @@ GOLDEN_THREADS ?= 1
 golden-check: all
 	python3 -B -m unittest discover -s test/golden -p 'test_*.py'
 	python3 test/golden/run.py --gemma $(OUTPUT) --out test/golden/output --threads $(GOLDEN_THREADS)
+
+# Regression tests for fixed issues (test/regression/); GEMMA selects the binary
+regression-check: all
+	GEMMA=$(OUTPUT) python3 -B -m unittest discover -s test/regression -p 'test_*.py' -v
 
 # Benchmarks on simulated data (test/bench/README.md); dev sizes by default
 BENCH_DATA ?= ../data/bench
