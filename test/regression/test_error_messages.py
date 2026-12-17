@@ -85,7 +85,7 @@ class ErrorMessages(GemmaTest):
     def test_missing_kinship_file(self):
         self.fixture()
         self.fails(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-k', 'nope.txt',
-                    '-lmm', '1'], 'e', 'nope.txt')
+                    '-lmm', '1'], 'e', "cannot open file 'nope.txt'", 'No such file')
 
 
 if __name__ == '__main__':

@@ -22,6 +22,8 @@
 #define __DEBUG_H__
 
 #include <assert.h>
+#include <cerrno>
+#include <cstring>
 #include <iostream>
 #include <csignal>
 
@@ -191,7 +193,8 @@ inline void __enforce_fail(const char *__assertion, const char *__file,
 #define enforce_fexists(fn, msg)                                               \
   if (!fn.empty())                                                             \
     enforce_msg(stat(fn.c_str(), &fileInfo) == 0,                              \
-                ((std::string(__STRING(fn)) + " " + fn + ": " + msg).c_str()));
+                ((std::string("cannot ") + msg + " '" + fn + "' (" +           \
+                  __STRING(fn) + "): " + strerror(errno)).c_str()));
 
 #define gsl_matrix_safe_free(m) \
   do_gsl_matrix_safe_free(m,__SHOW_FUNC,__FILE__,__LINE__,false);
