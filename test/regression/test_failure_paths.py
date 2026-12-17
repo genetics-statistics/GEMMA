@@ -7,10 +7,10 @@ and force the named SNPs' REML ('R') or ML ('L') fit to fail. These tests are sk
 a release binary (the hook prints "**** TESTING:" only when it is compiled in).
 
 Strict expectations for a forced failure:
-- REML fit (-lmm 1/4): beta, se, l_remle, p_wald are nan; l_mle, p_lrt, p_score are
-  unaffected; every other row is byte-identical to the run without the hook (nothing
+- REML fit (-lmm 1/4): beta, se, l_remle, p_wald are nan (and logl_H1 with -lmm 1,
+  where it is the REML log-likelihood); l_mle, p_lrt, p_score are unaffected; every other row is byte-identical to the run without the hook (nothing
   carried over, #308); BIMBAM and PLINK agree.
-- ML fit (-lmm 2/4): l_mle and p_lrt are nan, nothing else changes.
+- ML fit (-lmm 2): l_mle, p_lrt and logl_H1 are nan, nothing else changes.
 - The failed SNPs are counted once each in the run summary and the log (#275).
 """
 import math
@@ -80,13 +80,13 @@ class FailurePaths(GemmaTest):
     def test_reml_failure_lmm1_plink(self):
         self.run_lmm('1', 'base')
         p = self.run_lmm('1', 'hook', FAIL)
-        self.check('base', 'hook', REML_COLS)
+        self.check('base', 'hook', REML_COLS + ('logl_H1',))
         self.counted('hook', p, len(FAIL))
 
     def test_ml_failure_lmm2_plink(self):
         self.run_lmm('2', 'base')
         p = self.run_lmm('2', 'hook', FAIL, fits='L')
-        self.check('base', 'hook', ML_COLS)
+        self.check('base', 'hook', ML_COLS + ('logl_H1',))
         self.counted('hook', p, len(FAIL))
 
     def test_reml_failure_bimbam_agrees_with_plink(self):
