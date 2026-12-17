@@ -92,10 +92,6 @@ void gemma_gsl_error_handler (const char * reason,
   exit(EXIT_FAILURE);
 }
 
-// Set when a null-model fit failed that the requested tests do not use; WriteLog
-// repeats it as a warning (decision 3, v03).
-static std::string null_model_warning;
-
 // Stop if a univariate null model (no SNP) that the requested tests use could not be
 // fitted (#275). The Wald test (-lmm 1) is the REML test, the LRT (-lmm 2) and the
 // score test (-lmm 3) use the ML null fit, -lmm 5 (residuals) uses the REML fit, and
@@ -119,8 +115,7 @@ static void check_null_model(PARAM &cPar, const gsl_vector *y) {
         << (remle_failed ? cPar.l_remle_null : cPar.l_mle_null)
         << "); the requested test does not use it, so the run continues and the "
         << "null-model values derived from it are written as nan (#275)";
-    null_model_warning = msg.str();
-    cerr << "**** WARNING: " << null_model_warning << endl;
+    warning_msg(msg.str()); // repeated in the end-of-run summary and the log
     return;
   }
   double m = 0.0, v = 0.0;
@@ -3715,11 +3710,6 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
             << endl;
   }
 
-  if (!null_model_warning.empty()) {
-    outfile << "##" << endl;
-    outfile << "## WARNING: " << null_model_warning << endl;
-  }
-
   if (failed_snp_count() > 0 || gsl_snp_error_count() > 0) {
     // no "=" in these lines, so log readers that parse "key = value" skip them
     std::ostringstream msg;
@@ -3728,9 +3718,7 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
       msg << "; " << gsl_snp_error_count() << " GSL error(s) in SNP tests, first "
           << gsl_snp_first_error();
     msg << " (#275)";
-    outfile << "##" << endl;
-    outfile << "## WARNING: " << msg.str() << endl;
-    cerr << "**** WARNING: " << msg.str() << endl;
+    warning_msg(msg.str()); // written to the log by the summary below
   }
 
   if (safe_sqrt_negative_count() > 0) {
@@ -3740,9 +3728,7 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
         << ") in " << safe_sqrt_negative_count()
         << " place(s): written as nan, e.g. a standard error whose variance"
         << " estimate is negative (#309)";
-    outfile << "##" << endl;
-    outfile << "## WARNING: " << msg.str() << endl;
-    cerr << "**** WARNING: " << msg.str() << endl;
+    warning_msg(msg.str()); // written to the log by the summary below
   }
 
   if (warning_count() > 0) {

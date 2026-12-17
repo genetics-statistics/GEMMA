@@ -4938,11 +4938,11 @@ double min_correlation_eigenvalue(const vector<double> &upper, size_t d) {
 void check_mvlmm_sample_size(size_t n_ind, size_t d, size_t n_cvt) {
   size_t n_par = d * (d + 1) + d * n_cvt;
   if (n_ind <= n_par)
-    cerr << "**** WARNING: too few individuals for a " << d << "-trait mvLMM: "
-         << n_ind << " analysed individuals, but the null model has " << n_par
-         << " parameters (" << d * (d + 1) << " in Vg and Ve, " << d * n_cvt
-         << " fixed effects). Estimates will be unreliable; analyse fewer traits"
-            " or more individuals." << endl;
+    warning_msg("too few individuals for a " << d << "-trait mvLMM: " << n_ind
+                << " analysed individuals, but the null model has " << n_par
+                << " parameters (" << d * (d + 1) << " in Vg and Ve, " << d * n_cvt
+                << " fixed effects). Estimates will be unreliable; analyse fewer"
+                   " traits or more individuals.");
 }
 
 // Warn when a null-model estimate of Vg or Ve is nearly singular, i.e. some combination
@@ -4965,11 +4965,11 @@ void check_mvlmm_null_fit(const PARAM &cPar) {
       continue;
     double m = min_correlation_eigenvalue(e.v, d);
     if (!(m >= MVLMM_SINGULAR_EIGENVALUE))
-      cerr << "**** WARNING: the " << e.name << " in the mvLMM null model is nearly"
-           << " singular (smallest eigenvalue of its correlation matrix = " << m
-           << ", threshold " << MVLMM_SINGULAR_EIGENVALUE << "): some combination of"
-           << " the phenotypes has almost no variance in this component, so the fit"
-           << " and its standard errors may be unreliable. Check for duplicated or"
-           << " derived phenotypes in -n." << endl;
+      warning_msg("the " << e.name << " in the mvLMM null model is nearly singular"
+                  << " (smallest eigenvalue of its correlation matrix = " << m
+                  << ", threshold " << MVLMM_SINGULAR_EIGENVALUE << "): some"
+                  << " combination of the phenotypes has almost no variance in this"
+                  << " component, so the fit and its standard errors may be"
+                  << " unreliable. Check for duplicated or derived phenotypes in -n.");
   }
 }
