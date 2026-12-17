@@ -217,8 +217,9 @@ static: $(OUTPUT)
 
 debug profile: $(OUTPUT)
 
-./src/version.h: ./VERSION
-	$(shell bash $(VGEN) $(GUIX_PROFILE) > src/version.h)
+# src/version.h is generated from VERSION at build time (not tracked in git)
+./src/version.h: ./VERSION $(VGEN)
+	bash $(VGEN) "$(GUIX_PROFILE)" > $@
 
 $(OUTPUT): $(OBJS)
 	$(CPP) $(CPPFLAGS) $(OBJS) $(LIBS) -o $(OUTPUT)
@@ -264,6 +265,7 @@ check: fast-check
 # Golden-output regression tests (test/golden/README.md); GOLDEN_THREADS sets BLAS threads
 GOLDEN_THREADS ?= 1
 golden-check: all
+	python3 -B -m unittest discover -s test/golden -p 'test_*.py'
 	python3 test/golden/run.py --gemma $(OUTPUT) --out test/golden/output --threads $(GOLDEN_THREADS)
 
 clean:
@@ -271,6 +273,7 @@ clean:
 	rm -vf $(SRC_DIR)/*~
 	rm -vf $(TEST_SRC_DIR)/*.o
 	rm -vf $(OUTPUT)
+	rm -vf ./src/version.h
 	rm -vf ./bin/unittests-gemma
 
 DIST_COMMON = *.md LICENSE VERSION Makefile

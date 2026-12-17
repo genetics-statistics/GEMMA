@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Unit tests for the golden-test comparator (compare.py) and thread rules (run.py).
+
+    python3 -B -m unittest discover -s test/golden -p 'test_*.py'
+"""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+import compare as C  # noqa: E402
+import run as R  # noqa: E402
+
+
+class LastDigit(unittest.TestCase):
+    def test_unit_at_several_exponents(self):
+        for tok, unit in [('6.345426e-01', '1e-7'), ('6.345426e+05', '0.1'),
+                          ('1.234567e-300', '1e-306'), ('-2.5e3', '100'),
+                          ('0.342', '0.001'), ('-89.0594', '0.0001'), ('12.', '1'),
+                          ('0.000', '0.001')]:
+            self.assertEqual(C.last_digit_unit(tok), C.decimal.Decimal(unit), tok)
+
+    def test_no_unit(self):
+        for tok in ['400', '-3', '0', '0.000000e+00', '-0.0e-5', 'nan', 'inf', 'NA', 'abc']:
+            self.assertIsNone(C.last_digit_unit(tok), tok)
+
+    def test_one_unit_passes_two_fail(self):
+        # differences far above 1e-6 relative, so only the last-digit rule can pass them
+        self.assertTrue(C.num_tokens_match('1.5e-03', '1.6e-03'))
+        self.assertFalse(C.num_tokens_match('1.5e-03', '1.7e-03'))
+        self.assertTrue(C.num_tokens_match('7.1e+05', '7.2e+05'))
+        self.assertFalse(C.num_tokens_match('7.1e+05', '7.3e+05'))
+        # fixed-point tokens: only in log values (%g), decision 4 (v03)
+        self.assertTrue(C.num_tokens_match('0.342', '0.343', log=True))
+        self.assertTrue(C.num_tokens_match('0.342', '0.341', log=True))
+        self.assertFalse(C.num_tokens_match('0.342', '0.344', log=True))
+        self.assertTrue(C.num_tokens_match('-89.0594', '-89.0595', log=True))
+        self.assertFalse(C.num_tokens_match('-89.0594', '-89.0596', log=True))
+
+    def test_fixed_point_table_tokens_use_plain_tolerance(self):
+        # decision 4 (v03): fixed-point columns (e.g. af, 3 decimals) get no last-digit unit
+        self.assertFalse(C.num_tokens_match('0.342', '0.343'))
+        self.assertFalse(C.num_tokens_match('-89.0594', '-89.0595'))
+        self.assertTrue(C.num_tokens_match('0.342', '0.3420003'))  # 1e-6 relative
+
+    def test_exact_decimal_boundary(self):
+        # 0.342 -> 0.343 is exactly one unit; binary floating point would say 1.0000000000000009e-3
+        self.assertTrue(C.within_last_digit('0.342', '0.343'))
+        self.assertTrue(C.within_last_digit('6.345426e-01', '6.345427e-01'))
+        self.assertFalse(C.within_last_digit('6.345426e-01', '6.3454271e-01'))
+
+    def test_new_token_format_does_not_matter(self):
+        # the reference token decides: scientific reference, fixed-point new token
+        self.assertTrue(C.num_tokens_match('3.42e-01', '0.343'))
+        self.assertTrue(C.num_tokens_match('0.342', '3.43e-01', log=True))
+        self.assertFalse(C.num_tokens_match('0.342', '3.43e-01'))
+
+    def test_integer_and_zero_tokens_keep_plain_tolerance(self):
+        self.assertFalse(C.num_tokens_match('400', '401'))
+        self.assertFalse(C.num_tokens_match('0.000000e+00', '1e-7'))
+        self.assertTrue(C.num_tokens_match('0.000000e+00', '1e-11'))  # ATOL
+
+
+class SpecialValues(unittest.TestCase):
+    def test_nan(self):
+        self.assertTrue(C.num_tokens_match('nan', 'nan'))
+        self.assertTrue(C.num_tokens_match('nan', '-nan'))
+        self.assertFalse(C.num_tokens_match('nan', '0.5'))
+        self.assertFalse(C.num_tokens_match('0.5', 'nan'))
+
+    def test_inf(self):
+        self.assertTrue(C.num_tokens_match('inf', 'inf'))
+        self.assertFalse(C.num_tokens_match('inf', '-inf'))
+        self.assertFalse(C.num_tokens_match('inf', '1e308'))
+        self.assertFalse(C.num_tokens_match('1.0e+308', 'inf'))
+
+    def test_na(self):
+        self.assertTrue(C.num_tokens_match('NA', 'NA'))
+        self.assertFalse(C.num_tokens_match('NA', '0.5'))
+
+    def test_rtol(self):
+        self.assertFalse(C.num_tokens_match('0.6345426', '0.6345436'))
+        self.assertTrue(C.num_tokens_match('0.6345426', '0.6345436', rtol=1e-5))
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def write(self, name, text):
+        p = os.path.join(self.d, name)
+        with open(p, 'w') as f:
+            f.write(text)
+        return p
+
+    def compare(self, ref, new, **kw):
+        errors = []
+        C.compare_files(self.write('ref.assoc.txt', ref), self.write('new.assoc.txt', new),
+                        errors, **kw)
+        return errors
+
+    def test_identical(self):
+        t = 'chr\trs\tp_wald\n1\trs1\t6.345426e-01\n'
+        self.assertEqual(self.compare(t, t), [])
+
+    def test_missing_column_is_hard_failure(self):
+        errors = self.compare('rs\tbeta\tp_wald\nrs1\t0.1\t0.5\n', 'rs\tbeta\nrs1\t0.1\n')
+        self.assertTrue(any('MISSING column(s) p_wald' in e for e in errors), errors)
+
+    def test_renamed_column_is_hard_failure(self):
+        errors = self.compare('rs\tp_wald\nrs1\t0.5\n', 'rs\tp_lrt\nrs1\t0.5\n')
+        self.assertTrue(any('MISSING' in e for e in errors), errors)
+
+    def test_row_count(self):
+        errors = self.compare('rs\tp\nrs1\t0.5\nrs2\t0.5\n', 'rs\tp\nrs1\t0.5\n')
+        self.assertTrue(any('rows' in e for e in errors), errors)
+
+    def test_rtol_rule_by_file_glob(self):
+        ref = 'rs\tp_wald\nrs1\t6.345426e-01\n'
+        new = 'rs\tp_wald\nrs1\t6.345436e-01\n'
+        self.assertTrue(self.compare(ref, new))
+        self.assertEqual(self.compare(ref, new, rtol_rules=[('*.assoc.txt', 1e-5)]), [])
+        self.assertTrue(self.compare(ref, new, rtol_rules=[('*.log.txt', 1e-5)]))
+
+    def test_fixed_point_column_vs_log_value(self):
+        # decision 4 (v03): one unit in the last digit passes a %g log value, not af
+        errors = self.compare('rs\taf\nrs1\t0.342\n', 'rs\taf\nrs1\t0.343\n')
+        self.assertTrue(any('column af' in e for e in errors), errors)
+        log = '##\n## pve estimate in the null model = %s\n'
+        errors = []
+        C.compare_files(self.write('a.log.txt', log % '0.342'),
+                        self.write('b.log.txt', log % '0.343'), errors)
+        self.assertEqual(errors, [])
+
+    def test_log_ignored_keys_are_exact(self):
+        log = ('##\n## GEMMA Version    = 0.98.5 (2021-08-25)\n## GSL Version      = %s\n'
+               '##   threads        = %s\n## random seed = 100\n'
+               '## pve estimate in the null model = 0.5\n'
+               '## total computation time = 0.1 min \n')
+        ref = self.write('a.log.txt', log % ('2.9', '1'))
+        new = self.write('b.log.txt', log % ('2.7', '4'))
+        errors, dropped = [], set()
+        C.compare_files(ref, new, errors, dropped=dropped)
+        self.assertEqual(errors, [])
+        self.assertEqual(dropped, {'GEMMA Version', 'GSL Version', 'threads',
+                                   'total computation time'})
+        # keys that merely contain an ignored word are compared
+        seed = self.write('c.log.txt', (log % ('2.9', '1')).replace('= 100', '= 101'))
+        errors = []
+        C.compare_files(ref, seed, errors)
+        self.assertTrue(any('random seed' in e for e in errors), errors)
+
+
+class ThreadRules(unittest.TestCase):
+    rules = R.load_thread_rules(os.path.join(HERE, 'thread_rules.tsv'))
+
+    def case(self, cid, mode, args='-g x'):
+        return {'id': cid, 'mode': mode, 'args': args}
+
+    def test_one_thread_has_no_rules(self):
+        for mode in ('bslmm', 'mvlmm', 'lmm'):
+            self.assertEqual(R.case_rules(self.case('x', mode), 1, self.rules, set()),
+                             ('', False, []))
+
+    def test_bslmm_run_only(self):
+        label, run_only, rtol = R.case_rules(self.case('b', 'bslmm'), 4, self.rules, set())
+        self.assertTrue(run_only)
+        self.assertEqual(rtol, [])
+
+    def test_mvlmm_assoc_rtol(self):
+        label, run_only, rtol = R.case_rules(self.case('m', 'mvlmm'), 4, self.rules, set())
+        self.assertFalse(run_only)
+        self.assertEqual(rtol, [('*.assoc.txt', 1e-5)])
+        self.assertEqual(C.rtol_for('m.assoc.txt', rtol), 1e-5)
+        self.assertEqual(C.rtol_for('m.log.txt', rtol), C.RTOL)
+
+    def test_lmm_unchanged(self):
+        self.assertEqual(R.case_rules(self.case('l', 'lmm'), 4, self.rules, set()),
+                         ('', False, []))
+
+    def test_run_only_is_inherited_by_dependants(self):
+        c = self.case('p', 'predict', '-epm {out}/b/b.param.txt -k {out}/k/k.cXX.txt')
+        label, run_only, _ = R.case_rules(c, 4, self.rules, {'b'})
+        self.assertTrue(run_only)
+        self.assertIn('reads b', label)
+        self.assertFalse(R.case_rules(c, 1, self.rules, set())[1])
+
+
+if __name__ == '__main__':
+    unittest.main()
