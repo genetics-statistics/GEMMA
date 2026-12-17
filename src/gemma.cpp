@@ -296,13 +296,24 @@ void GEMMA::PrintHelp(size_t option) {
          << " specify input PLINK binary ped file prefix." << endl;
     cout << "          requires: *.fam, *.bim and *.bed files" << endl;
     cout << "          missing value: -9" << endl;
+    cout << "          effect allele (allele1): .bim column 5; genotypes count its "
+            "copies"
+         << endl;
     cout << " -g        [filename]     "
          << " specify input BIMBAM mean genotype file name" << endl;
-    cout << "          format: rs#1, allele0, allele1, genotype for individual "
+    cout << "          format: rs#1, allele1, allele0, genotype for individual "
             "1, genotype for individual 2, ..."
          << endl;
-    cout << "                  rs#2, allele0, allele1, genotype for individual "
+    cout << "                  rs#2, allele1, allele0, genotype for individual "
             "1, genotype for individual 2, ..."
+         << endl;
+    cout << "          genotypes are the expected number of copies of allele1, "
+            "the effect allele"
+         << endl;
+    cout << "          beta and af in the output refer to allele1, which GEMMA "
+            "never recodes,"
+         << endl;
+    cout << "          even when it is the major allele (the log counts such SNPs)"
          << endl;
     cout << "                  ..." << endl;
     cout << "          missing value: NA" << endl;

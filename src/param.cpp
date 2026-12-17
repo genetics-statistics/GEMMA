@@ -1135,6 +1135,13 @@ void PARAM::CheckData(void) {
       // per-filter counts; per chromosome on screen only for up to 30 chromosomes
       WriteSnpFilterReport(cout, *this,
                            snp_filter_counts().chr_order.size() <= 30);
+      if (snp_filter_counts().n_allele1_major > 0)
+        cerr << "**** WARNING: in " << snp_filter_counts().n_allele1_major
+             << " analyzed SNP(s) allele1 has a frequency above 0.5. GEMMA does "
+             << "not recode alleles: genotypes count copies of allele1 (BIMBAM "
+             << "column 2, PLINK .bim column 5), the af column is its frequency "
+             << "and beta is the effect per copy of allele1, so for these SNPs "
+             << "beta is the effect of the major allele (#240, #248)." << endl;
     } else {
     }
   }
