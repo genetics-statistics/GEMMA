@@ -7,7 +7,9 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
 ## All cases that read genotypes: SNP filter report added to the logs (#278, #266, #234, #267)
 
 - Files: 47 `*.log.txt` references (every case that reads a genotype file); v04: the
-  same lines for `mvlmm1_hlc_3tr`, which replaced `mvlmm1_mouse_3tr` (decision 2).
+  same lines for `mvlmm1_hlc_3tr`, which replaced `mvlmm1_mouse_3tr` (decision 2), and for
+  the logs of `lmm1_bxd_cov`, `lmm4_bxd_cov` (fix/308-280, fix/273) and `lmm1_mouse_gxe`
+  (fix/241), which this branch now contains (merge plan v04).
 - Additive only: after `## number of analyzed SNPs/var = N`, the new lines
   `## SNPs removed by each filter ...`, one `##   <filter> = count` line per active
   filter, `##   analyzed after filtering = N`, and one `##   chr <name> = total, -snps,
