@@ -1058,7 +1058,8 @@ static void check_phenotypes(const PARAM &cPar) {
   for (size_t j = 0; j < n_ph; j++) {
     double first = 0.0;
     bool any = false, constant = true;
-    size_t n_missing = 0;
+    size_t n_missing = 0, n_obs = 0;
+    double sum = 0.0, sum2 = 0.0;
     for (size_t i = 0; i < cPar.indicator_pheno.size(); i++) {
       if (j < cPar.indicator_pheno[i].size() && cPar.indicator_pheno[i][j] == 0)
         n_missing++;
@@ -1070,6 +1071,23 @@ static void check_phenotypes(const PARAM &cPar) {
         any = true;
       } else if (v != first) {
         constant = false;
+      }
+      n_obs++;
+      sum += v;
+      sum2 += v * v;
+    }
+    if (any && !constant && n_obs > 1) {
+      // #309: safe_sqrt treats -1e-12 <= d < 0 as round-off; on a tiny phenotype
+      // scale that is not small relative to the variances (decision 2)
+      double var = (sum2 - sum * sum / n_obs) / (n_obs - 1);
+      if (var < 1e-6) {
+        std::ostringstream m;
+        m << "phenotype " << cPar.p_column[j] << " has variance " << var
+          << " (below 1e-6) in the analysed individuals. Results do not depend on "
+          << "the scale, but tiny variances make round-off checks (e.g. negative "
+          << "variance estimates) less reliable: consider rescaling the phenotype, "
+          << "e.g. to unit variance (#309).";
+        warning_msg(m.str());
       }
     }
     if (!any || !constant)
