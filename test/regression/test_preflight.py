@@ -1,5 +1,7 @@
 """Phase 2 pre-flight checks (#306, #276, #175, #270, #298, #252, #249, #72, N2).
 
+#72 (v04): rare SNPs in the standardized relatedness matrix (-gk 2) are reported.
+
 Each check warns, naming what is wrong and how to fix it.  None of them stops a run:
 runs that fail today still fail (at the same place, now after the warning), runs that
 succeed today still succeed with the same results.
@@ -127,6 +129,29 @@ class Preflight(GemmaTest):
                             'output/k.cXX.txt', '-lmm', '1'], 'dup')
         self.assertIn('near-identical', p.stdout)
         self.assertIn('1 pair', p.stdout)
+
+    def rare_snp_fixture(self):
+        geno, _, _ = self.fixture(n=200, m=30)
+        lines = geno.splitlines()
+        f = lines[5].split(', ')
+        f[3:] = ['1'] + ['0'] * (len(f) - 4)   # rs6: one copy in 200 individuals
+        lines[5] = ', '.join(f)
+        self.write('g.txt', '\n'.join(lines) + '\n')
+
+    def test_rare_snps_in_standardized_K(self):
+        # #72 "MAF problems": -gk 2 weights each SNP by 1 / (2p(1-p)); with -maf 0 a
+        # SNP with MAF 0.0025 gets about 100 times the weight of a common SNP
+        self.rare_snp_fixture()
+        p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '2', '-maf', '0'], 'k2')
+        self.assertIn('minor allele frequency below 0.01', p.stdout)
+        self.assertIn('1 SNP', p.stdout)
+
+    def test_rare_snps_quiet_for_centred_K_and_default_maf(self):
+        self.rare_snp_fixture()
+        p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '1', '-maf', '0'], 'k1')
+        self.assertNotIn('minor allele frequency below', p.stdout)
+        p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '2'], 'k2')
+        self.assertNotIn('minor allele frequency below', p.stdout)
 
 
 if __name__ == '__main__':
