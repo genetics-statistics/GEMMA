@@ -1,0 +1,2 @@
+{out}/kin_bxd_c_gk1/kin_bxd_c_gk1.cXX.txt
+{out}/kin_bxd_gk2/kin_bxd_gk2.sXX.txt
