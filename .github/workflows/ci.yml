@@ -22,7 +22,7 @@ jobs:
             os: ubuntu-24.04
             cxx: clang++
           - name: macos-arm64-clang
-            os: macos-14
+            os: macos-15
             cxx: clang++
     env:
       CXX: ${{ matrix.cxx }}
@@ -94,7 +94,7 @@ jobs:
             os: ubuntu-24.04
             cxx: clang++
           - name: macos-arm64-clang
-            os: macos-14
+            os: macos-15
             cxx: clang++
     env:
       CXX: ${{ matrix.cxx }}
