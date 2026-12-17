@@ -70,6 +70,20 @@ class Preflight(GemmaTest):
         p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-lm', '1'], 'const')
         self.assertIn('constant', p.stdout)
 
+    def test_tiny_phenotype_variance(self):
+        # #309 / decision 2: safe_sqrt treats only -1e-12 <= d < 0 as round-off, which is
+        # large relative to the variances of a phenotype on a tiny scale
+        _, pheno, _ = self.fixture()
+        self.write('p.txt', ''.join('%.6g\n' % (float(v) * 1e-4) for v in pheno.split()))
+        p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-lm', '1'], 'tiny')
+        self.assertIn('variance', p.stdout)
+        self.assertIn('rescal', p.stdout)
+
+    def test_ordinary_phenotype_no_variance_warning(self):
+        self.fixture()
+        p = self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-lm', '1'], 'ord')
+        self.assertNotIn('rescal', p.stdout)
+
     def test_fam_case_control_hint(self):
         # #298: PLINK wrote the 0 controls as -9, the remaining cases are all 1
         make_fileset(self, 'd', n=20)
