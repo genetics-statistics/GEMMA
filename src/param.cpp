@@ -1132,6 +1132,9 @@ void PARAM::CheckData(void) {
       if (setGWASnps.size())
         cout << "## number of SNPS for GWAS         = " << setw(8) << setGWASnps.size() << endl;
       cout << "## number of analyzed SNPs         = " << setw(8) << ns_test << endl;
+      // per-filter counts; per chromosome on screen only for up to 30 chromosomes
+      WriteSnpFilterReport(cout, *this,
+                           snp_filter_counts().chr_order.size() <= 30);
     } else {
     }
   }

@@ -460,6 +460,15 @@ void GEMMA::PrintHelp(size_t option) {
          << " specify r-squared threshold (default 0.9999)" << endl;
     cout << " -notsnp                  "
          << " minor allele frequency cutoff is not used" << endl;
+    cout << " SNPs are removed in this order: not in the -snps list, missingness,"
+         << endl
+         << " minor allele frequency, monomorphic, HWE, r-squared with the"
+         << endl
+         << " covariates; screen and log report how many each filter removed,"
+         << endl
+         << " per chromosome. To switch a filter off: -miss 1, -maf 0, -hwe 0"
+         << endl
+         << " (default), -r2 1. Monomorphic SNPs are always removed." << endl;
     cout << endl;
   }
 
@@ -3334,6 +3343,7 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
     } else if (cPar.file_epm.empty()) {
       outfile << "## number of total SNPs/var = " << cPar.ns_total << endl;
       outfile << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
+      WriteSnpFilterReport(outfile, cPar, true);
     } else {
       outfile << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
     }
