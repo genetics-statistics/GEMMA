@@ -54,7 +54,9 @@ class GslErrors(GemmaTest):
         bad = [r[1] for r in rows[1:] if 'nan' in r]
         self.assertIn(bad, ([BAD], []))
         if bad:
-            self.assertIn('## WARNING: %d SNP(s) with a failed numerical fit' % len(bad), log)
+            # one log line, written by the end-of-run summary (v04)
+            self.assertRegex(log, r'## WARNING \(1 time\): %d SNP\(s\) with a failed '
+                             'numerical fit' % len(bad))
             self.assertIn('%d SNP(s) with a failed numerical fit' % len(bad), p.stdout)
         else:
             self.assertNotIn('failed numerical fit', log)
@@ -82,7 +84,8 @@ class GslErrors(GemmaTest):
         if math.isnan(float(self.log_value('lrt', 'REMLE log-likelihood in the null model'))):
             for key in ('pve estimate in the null model', 'se(pve) in the null model'):
                 self.assertTrue(math.isnan(float(self.log_value('lrt', key))), key)
-            self.assertIn('## WARNING: the REML null model', self.output('lrt', '.log.txt'))
+            self.assertIn('## WARNING (1 time): the REML null model',
+                          self.output('lrt', '.log.txt'))
             self.assertIn('REML null model', p.stdout)
 
     def test_failed_reml_null_fit_stops_wald(self):
