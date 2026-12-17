@@ -108,7 +108,7 @@ PARAM::PARAM(void)
   // written to the log even when not computed (-vc without genotypes, BSLMM):
   // 0 SNPs and nan instead of uninitialised memory (decision 4, 2026-12-16)
   vg_remle_null = ve_remle_null = vg_mle_null = ve_mle_null = nan("");
-  ns_test = 0;
+  ns_test = ns_total = 0;
 }
 
 PARAM::~PARAM() {

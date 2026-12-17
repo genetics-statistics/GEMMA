@@ -13,4 +13,8 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
 - After: `number of analyzed SNPs/var = 0` (`-vc` without genotypes) and `vg/ve estimate
   in the null model = nan` (BSLMM does not fit this null model); the `ignore` column is
   now empty, so nothing is skipped. All other outputs of these cases are identical.
+- Also `number of total SNPs/var` (`ns_total`) in the same `-vc` runs: uninitialised in
+  v0.98.5 as well, but 0 on Bouchet by chance, so the references already hold `0`; Ubuntu
+  CI printed 2676586395008836901 and 8588208794388821362 (v04). Now initialised to 0;
+  references unchanged.
 - Approval: Xiang's decision 4 (HANDOFF v02); PR fix/uninit-log-values.
