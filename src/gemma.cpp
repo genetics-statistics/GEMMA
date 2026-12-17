@@ -3008,6 +3008,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
           cLmm.CopyToParam(cPar);
         } else {
           debug_msg("fit mvLMM (multiple phenotypes)");
+          check_mvlmm_sample_size(cPar.ni_test, cPar.n_ph, cPar.n_cvt);
           MVLMM cMvlmm;
           cMvlmm.CopyFromParam(cPar); // set parameters
 
@@ -3031,6 +3032,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
           cMvlmm.WriteFiles();
           cMvlmm.CopyToParam(cPar);
+          check_mvlmm_null_fit(cPar);
         }
       }
     }
