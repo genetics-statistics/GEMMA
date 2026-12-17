@@ -19,6 +19,7 @@
 */
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -49,6 +50,42 @@ static bool debug_strict    = false; // fail on error, more rigorous checks
 static bool debug_quiet     = false;
 static uint debug_issue     = 0;     // track github issues
 static bool debug_legacy    = false; // legacy mode
+
+void gemma_fatal(const std::string &msg, const char *__file, int __line,
+                 const char *__function) {
+  std::cout.flush();
+  std::cerr << "ERROR: " << msg << std::endl;
+  if (__file) {
+    std::cerr << "       (GEMMA source " << __file << " line " << __line;
+    if (__function)
+      std::cerr << ", " << __function;
+    std::cerr << ")" << std::endl;
+  }
+  if (is_debug_mode())
+    std::raise(SIGINT); // keep the stack trace for gdb
+  exit(EXIT_FAILURE);
+}
+
+static std::string parse_file;
+static size_t parse_line = 0, parse_field = 0;
+
+void parse_position(const char *file, size_t line) {
+  parse_file = file ? file : "";
+  parse_line = line;
+  parse_field = 0;
+}
+
+void parse_position_clear() {
+  parse_file.clear();
+  parse_line = 0;
+  parse_field = 0;
+}
+
+std::string parse_where() {
+  if (parse_file.empty())
+    return "";
+  return parse_file + ", line " + std::to_string(parse_line);
+}
 
 void debug_set_debug_mode(bool setting) { debug_mode = setting; }
 void debug_set_debug_data_mode(bool setting) { debug_data_mode = setting; }
@@ -344,12 +381,21 @@ double do_gsl_matrix_safe_get(const gsl_matrix * m, const size_t row, const size
 char *do_strtok_safe(char *tokenize, const char *delimiters, const char *__pretty_function, const char *__file, int __line,
                      const char *infile) {
   auto token = strtok(tokenize,delimiters);
+  if (tokenize != NULL)
+    parse_field = 0;
   if (token == NULL) {
-    if (infile)
-      fail_at_msg(__file,__line,string("Parsing input file '") + infile + "' failed in function " + __pretty_function);
+    std::string what = "the line ends after " + std::to_string(parse_field) +
+                       " field(s); more were expected. Check the number of columns "
+                       "and the separators (spaces, tabs or commas).";
+    if (!parse_file.empty())
+      gemma_fatal(parse_where() + ": " + what, __file, __line, __pretty_function);
+    else if (infile)
+      gemma_fatal(string("cannot parse input file '") + infile + "': " + what, __file,
+                  __line, __pretty_function);
     else
-      fail_at_msg(__file,__line,string("Parsing input file failed in function ") + __pretty_function);
+      gemma_fatal("cannot parse an input file: " + what, __file, __line, __pretty_function);
   }
+  parse_field++;
   return token;
 }
 

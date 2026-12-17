@@ -101,24 +101,29 @@ inline void warnfail_at_msg(bool strict, const char *__function, const char *__f
     std::raise(SIGINT); // keep stack trace for gdb
 }
 
+// Stop GEMMA on an error: "ERROR: <msg>" on stderr, the source position on a second
+// line, exit status 1. With -debug GEMMA raises SIGINT instead, to keep the stack
+// for gdb (v0.98.5 always raised SIGINT).
+[[noreturn]] void gemma_fatal(const std::string &msg, const char *__file = NULL,
+                              int __line = 0, const char *__function = NULL);
+
 inline void fail_at_msg(const char *__file, int __line, std::string msg) {
-  std::cerr << "**** FAILED: " << msg << " in " << __file << " at line " << __line << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
+  gemma_fatal(msg, __file, __line);
 }
 
 # ifndef __ASSERT_VOID_CAST
 # define __ASSERT_VOID_CAST (void)
 # endif
 
-inline void fail_msg(const char *msg) {
-  std::cerr << "**** FAILED: " << msg << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
-}
+inline void fail_msg(const char *msg) { gemma_fatal(msg); }
 
-inline void fail_msg(std::string msg) {
-  std::cerr << "**** FAILED: " << msg << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
-}
+inline void fail_msg(std::string msg) { gemma_fatal(msg); }
+
+// Position in the input file being parsed, for parser error messages: readers call
+// parse_position(file, line) for every line; do_strtok_safe counts the fields.
+void parse_position(const char *file, size_t line);
+void parse_position_clear();
+std::string parse_where(); // "<file>, line <n>" or "" if no position is set
 
 #define info_msg(msg) if (!is_quiet_mode()) cerr << "**** INFO: " << msg << "." << endl;
 #define msg(msg) info_msg(msg);
@@ -149,9 +154,7 @@ inline void __enforce_fail(const char *__assertion, const char *__file,
                     unsigned int __line,
                     const char *__function)
 {
-  std::cout << "ERROR: Enforce failed for " << __assertion << " in " << __file << " at line " << __line << " in " << __function << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
-  // exit(1);
+  gemma_fatal(__assertion, __file, __line, __function);
 }
 
 #define enforce(expr)                                                          \

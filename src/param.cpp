@@ -20,6 +20,7 @@
 
 #include <iostream>
 #include <iomanip>
+#include <sstream>
 #include <string>
 #include <algorithm>
 #include <cmath>
@@ -42,6 +43,35 @@
 #include "fastblas.h"
 
 using namespace std;
+
+// Why no individual can be analysed (#262): counts per input that removes individuals.
+static std::string no_individuals_message(const PARAM &cPar) {
+  size_t n = cPar.indicator_pheno.size(), n_ph = 0, n_cvt = 0, n_gxe = 0, n_w = 0;
+  for (size_t i = 0; i < n; i++) {
+    bool ok = true;
+    for (auto v : cPar.indicator_pheno[i])
+      ok = ok && v != 0;
+    n_ph += ok;
+    if (i < cPar.indicator_cvt.size()) n_cvt += cPar.indicator_cvt[i] != 0;
+    if (i < cPar.indicator_gxe.size()) n_gxe += cPar.indicator_gxe[i] != 0;
+    if (i < cPar.indicator_weight.size()) n_w += cPar.indicator_weight[i] != 0;
+  }
+  std::ostringstream m;
+  m << "no individual can be analysed (#262). An individual is analysed only if its "
+    << "phenotype is not missing (NA, or -9 in a .fam file) and its covariates, -gxe "
+    << "and weight values are present. Of the " << n << " individuals, " << n_ph
+    << " have the selected phenotype(s) (-n)";
+  if (!cPar.indicator_cvt.empty())
+    m << ", " << n_cvt << " complete covariates (-c)";
+  if (!cPar.indicator_gxe.empty())
+    m << ", " << n_gxe << " a -gxe value";
+  if (!cPar.indicator_weight.empty())
+    m << ", " << n_w << " a weight (-widv)";
+  m << ". Check the -n column, the missing-value coding and that all files list the "
+    << "same individuals in the same order.";
+  return m.str();
+}
+
 
 // ---- Helper functions which do not use the PARAM scope
 
@@ -480,7 +510,8 @@ void PARAM::ReadFiles(void) {
       ni_test += indicator_idv[i];
     }
 
-    enforce_msg(ni_test,"number of analyzed individuals equals 0.");
+    if (ni_test == 0)
+    fail_msg(no_individuals_message(*this));
   }
 
   // For ridge prediction, read phenotype only.
@@ -1078,7 +1109,8 @@ void PARAM::CheckData(void) {
     }
   }
 
-  enforce_msg(ni_test,"number of analyzed individuals equals 0.");
+  if (ni_test == 0)
+    fail_msg(no_individuals_message(*this));
 
   if (ni_test == 0 && file_cor.empty() && file_mstudy.empty() &&
       file_study.empty() && file_beta.empty() && file_bf.empty()) {
@@ -2072,7 +2104,8 @@ void PARAM::ProcessCvtPhen() {
 
   // Check ni_test.
   if (a_mode != M_BSLMM5)
-    enforce_msg(ni_test,"number of analyzed individuals equals 0.");
+    if (ni_test == 0)
+    fail_msg(no_individuals_message(*this));
   if (ni_test == 0 && a_mode != M_BSLMM5) {
     error = true;
     cout << "error! number of analyzed individuals equals 0. " << endl;

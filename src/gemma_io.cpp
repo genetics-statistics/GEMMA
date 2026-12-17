@@ -414,11 +414,18 @@ bool ReadFile_pheno(const string &file_pheno,
     ind_pheno_row.push_back(0);
   }
 
+  size_t line_no = 0;
   while (!safeGetline(infile, line).eof()) {
+    line_no++;
     ch_ptr = strtok((char *)line.c_str(), " ,\t");
     size_t i = 0;
     while (i < p_max) {
-      enforce_msg(ch_ptr,"Number of phenotypes in pheno file do not match phenotypes in geno file");
+      if (!ch_ptr)
+        fail_msg(file_pheno + ", line " + to_string(line_no) + ": -n " +
+                 to_string(p_max) + " selects phenotype column " + to_string(p_max) +
+                 ", but the line has only " + to_string(i) + " column(s). A phenotype "
+                 "file has one column per phenotype and one line per individual, no "
+                 "header; write NA for a missing value.");
       if (mapP2c.count(i + 1) != 0) {
         if (strcmp(ch_ptr, "NA") == 0) {
           ind_pheno_row[mapP2c[i + 1]] = 0;
@@ -589,7 +596,9 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
   }
 
   auto infilen = file_fam.c_str();
+  size_t line_no = 0;
   while (!safeGetline(infile, line).eof()) {
+    parse_position(infilen, ++line_no);
     ch_ptr = strtok_safe2((char *)line.c_str(), " \t",infilen);
     ch_ptr = strtok_safe2(NULL, " \t",infilen);
     id = ch_ptr;
@@ -601,7 +610,12 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
     size_t i = 0;
     while (i < p_max) {
       if (mapP2c.count(i + 1) != 0) {
-        enforce_msg(ch_ptr,"Problem reading FAM file (phenotypes do not match geno file)");
+        if (!ch_ptr)
+          fail_msg(parse_where() + ": -n " + to_string(i + 1) +
+                   " selects phenotype " + to_string(i + 1) + ", i.e. column " +
+                   to_string(i + 6) + ", but the line has only " + to_string(i + 5) +
+                   " columns. A PLINK .fam file has one phenotype, in column 6: use "
+                   "-n 1 (the default), or give several phenotypes in a -p file (#279).");
 
         if (strcmp(ch_ptr, "NA") == 0) {
           ind_pheno_row[mapP2c[i + 1]] = 0;
@@ -629,6 +643,7 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
     c++;
   }
 
+  parse_position_clear();
   infile.close();
   infile.clear();
   return true;
@@ -703,14 +718,21 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
   // for (auto& [key, value] : mapRS2bp) {
   //      cerr << key << endl;
   // }
+  size_t line_no = 0;
   while (!safe_get_line(infile, line).eof()) {
     // cout << line;
+    parse_position(infilen, ++line_no);
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
     rs = ch_ptr;
-    ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
-    minor = ch_ptr;
-    ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
-    major = ch_ptr;
+    ch_ptr = strtok(NULL, " ,\t");
+    if (ch_ptr) minor = ch_ptr;
+    char *ch_major = ch_ptr ? strtok(NULL, " ,\t") : NULL;
+    if (!ch_major)
+      fail_msg(parse_where() + " (SNP " + rs + "): expected the SNP id, allele1 and "
+               "allele0, then one genotype per individual. A BIMBAM mean genotype "
+               "file has no header line; fields are separated by commas, spaces or "
+               "tabs.");
+    major = ch_major;
 
     if (setSnps.size() != 0 && setSnps.count(rs) == 0) {
       // if SNP in geno but not in -snps we add an missing value
@@ -751,7 +773,12 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     gsl_vector_set_zero(genotype_miss);
     auto infilen = file_geno.c_str();
     for (int i = 0; i < ni_total; ++i) {
-      ch_ptr = strtok_safe2(NULL, " ,\t",(string("To many individuals/strains/genometypes in pheno file for ")+infilen).c_str());
+      ch_ptr = strtok(NULL, " ,\t");
+      if (ch_ptr == NULL)
+        fail_msg(parse_where() + " (SNP " + rs + "): " + to_string(i) +
+                 " genotype value(s), but " + to_string(ni_total) +
+                 " individuals in the phenotype file. Each line needs one genotype "
+                 "per individual, in the order of the phenotype file (#282).");
       if (indicator_idv[i] == 0)
         continue;
 
@@ -852,6 +879,8 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     indicator_snp.push_back(1);
     ns_test++;
   }
+
+  parse_position_clear();
 
   if (min_g != 0.0)
     warning_msg("The minimum genotype value is not 0.0 - this is not the BIMBAM standard and will skew l_lme and effect sizes");
