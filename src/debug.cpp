@@ -480,3 +480,31 @@ void do_validate_K(const gsl_matrix *K, const char *__pretty_function, const cha
     gsl_vector_free(eigenvalues);
   }
 }
+
+#ifdef GEMMA_TESTING
+#include <cstdlib>
+#include <set>
+#include <sstream>
+// See debug.h. The environment is read once (C++11 guarantees thread-safe init).
+bool test_forced_fit_failure(const std::string &rs, char fit) {
+  static const std::set<std::string> snps = [] {
+    std::set<std::string> s;
+    const char *v = std::getenv("GEMMA_TEST_FAIL_SNPS");
+    if (v) {
+      std::stringstream ss(v);
+      std::string item;
+      while (std::getline(ss, item, ','))
+        if (!item.empty())
+          s.insert(item);
+      std::cerr << "**** TESTING: forced fit failure for " << s.size()
+                << " SNP(s) (GEMMA_TEST_FAIL_SNPS)" << std::endl;
+    }
+    return s;
+  }();
+  static const std::string fits = [] {
+    const char *v = std::getenv("GEMMA_TEST_FAIL_FITS");
+    return std::string(v ? v : "R");
+  }();
+  return fits.find(fit) != std::string::npos && snps.count(rs) > 0;
+}
+#endif

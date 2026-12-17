@@ -1349,6 +1349,7 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
   gsl_matrix_set_zero(Xlarge);
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
+  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
 
   // start reading genotypes and analyze
   size_t c = 0;
@@ -1389,6 +1390,8 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
       if (a_mode == M_LMM1 || a_mode == M_LMM4) {
         // for univariate a_mode is 1
         CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+        if (test_forced_fit_failure(batch_rs[i], 'R'))
+          lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
         if (isnan(logl_H1) || isnan(lambda_remle)) {
           // failed fit: no Wald test, nothing carried over (#308)
           lambda_remle = beta = se = p_wald = nan("");
@@ -1399,6 +1402,8 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
 
       if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
         CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
+        if (test_forced_fit_failure(batch_rs[i], 'L'))
+          lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
         if (isnan(logl_H1) || isnan(lambda_mle)) {
           lambda_mle = p_lrt = nan(""); // failed fit (#308)
         } else {
@@ -1489,6 +1494,7 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
     // copy genotype values for SNP into Xlarge cache
     gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, c % msize);
     gsl_vector_safe_memcpy(&Xlarge_col.vector, x);
+    batch_rs[c % msize] = snp;
     c++; // count SNPs going in
 
     if (c % msize == 0) {
@@ -1594,6 +1600,7 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix *Xlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
+  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
 
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
@@ -1681,6 +1688,7 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
     gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, c % msize);
     gsl_vector_memcpy(&Xlarge_col.vector, x);
+    batch_rs[c % msize] = snpInfo[t].rs_number;
     c++;
 
     if (c % msize == 0 || c == t_last) {
@@ -1722,6 +1730,8 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
         if (a_mode == M_LMM1 || a_mode == M_LMM4) {
           CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+          if (test_forced_fit_failure(batch_rs[i], 'R'))
+            lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
           if (isnan(logl_H1) || isnan(lambda_remle)) {
             // failed fit: no Wald test, nothing carried over (#308)
             lambda_remle = beta = se = p_wald = nan("");
@@ -1732,6 +1742,8 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
         if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
           CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
+          if (test_forced_fit_failure(batch_rs[i], 'L'))
+            lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
           if (isnan(logl_H1) || isnan(lambda_mle)) {
             lambda_mle = p_lrt = nan(""); // failed fit (#308)
           } else {
@@ -2270,6 +2282,8 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 1 || a_mode == 4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'R'))
+        lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
       if (isnan(logl_H1) || isnan(lambda_remle)) {
         // failed fit: no Wald test, nothing carried over (#308)
         lambda_remle = beta = se = p_wald = nan("");
@@ -2280,6 +2294,8 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'L'))
+        lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
       if (isnan(logl_H1) || isnan(lambda_mle)) {
         lambda_mle = p_lrt = nan(""); // failed fit (#308)
       } else {
@@ -2460,6 +2476,8 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 1 || a_mode == 4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'R'))
+        lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
       if (isnan(logl_H1) || isnan(lambda_remle)) {
         // failed fit: no Wald test, nothing carried over (#308)
         lambda_remle = beta = se = p_wald = nan("");
@@ -2470,6 +2488,8 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'L'))
+        lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
       if (isnan(logl_H1) || isnan(lambda_mle)) {
         lambda_mle = p_lrt = nan(""); // failed fit (#308)
       } else {

@@ -154,6 +154,11 @@ ifeq ($(SYS), WIN)
   CPPFLAGS += -Duint="unsigned int" -D__CRT__NO_INLINE -D__STRING="__STRINGIFY" -DWINDOWS -DWITH_GSLCBLAS=1
 endif
 
+# make TESTING=1: compile the test hooks (-DGEMMA_TESTING, see src/debug.h); never for releases
+ifdef TESTING
+  CPPFLAGS += -DGEMMA_TESTING
+endif
+
 ifdef SHOW_COMPILER_WARNINGS
   CPPFLAGS += -Wall
 endif
