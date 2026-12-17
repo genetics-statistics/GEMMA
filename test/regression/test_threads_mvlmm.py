@@ -1,5 +1,6 @@
 """-threads N for the multivariate LMM (v05): -lmm 1/2/3/4 with two phenotypes gives
 byte-identical association output for -threads 1 and -threads 4 (BIMBAM and PLINK)."""
+import random
 import unittest
 
 from regress import GemmaTest, bimbam_fixture
@@ -25,9 +26,9 @@ class ThreadsMvlmm(GemmaTest):
 
     def test_plink(self):
         make_fileset(self, 'd')
+        r = random.Random(9)  # an independent second phenotype
         fam = open(self.path('d.fam')).read().splitlines()
-        self.write('d.fam', '\n'.join('%s %.4f' % (ln, 0.5 * float(ln.split()[5]) + 0.1 * i % 1)
-                                      for i, ln in enumerate(fam)) + '\n')
+        self.write('d.fam', '\n'.join('%s %.4f' % (ln, r.gauss(0, 1)) for ln in fam) + '\n')
         self.gemma(['-bfile', 'd', '-gk', '1'], 'k')
         self.same(['-bfile', 'd', '-n', '1', '2', '-k', 'output/k.cXX.txt', '-lmm', '4'], 'p4')
 
