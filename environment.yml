@@ -1,4 +1,4 @@
-# GEMMA development environment (conda-forge only).
+# GEMMA development environment (conda-forge; htslib from bioconda).
 # On Bouchet, create it in a Slurm job (not on the login node):
 #   module load miniconda
 #   conda env create -f environment.yml -p ~/project_pi_xz735/xz735/claude_work/gemma/envs/gemma-dev
@@ -6,22 +6,27 @@
 #       > ~/project_pi_xz735/xz735/claude_work/gemma/envs/gemma-dev.export.yml
 # Activate: conda activate ~/project_pi_xz735/xz735/claude_work/gemma/envs/gemma-dev
 # Build inside it with:  make -j CXX=$CXX
+# This is the frozen build/test toolchain the golden references were made with: do not
+# install into it (export: envs/gemma-dev.export_v02.yml).
 name: gemma-dev
 channels:
   - conda-forge
+  - bioconda            # htslib
   - nodefaults
 dependencies:
   - cxx-compiler        # GCC toolchain matching conda-forge libraries
   - fortran-compiler    # OpenBLAS static builds may need libgfortran
   - make
-  - gsl >=2.7
-  - openblas
+  - gsl =2.9            # pinned: golden references were made with GSL 2.9
+  - openblas =0.3.34    # pinned: and OpenBLAS 0.3.34
   - liblapack
   - zlib
   - ruby                # test/dev_tests.rb (make check)
   - python >=3.10       # golden-output comparison and benchmark scripts
   - numpy
   - pandas
+  - scipy               # p-value checks (#301 investigation)
+  - mpmath              # arbitrary-precision reference values (#301)
   - git
   - gh                  # GitHub CLI (if usable inside the YCRC module)
   - htslib              # optional: VCF/BCF input (Phase 4)
