@@ -155,6 +155,30 @@ std::istream &safeGetline(std::istream &is, std::string &t) {
   }
 }
 
+// A BIMBAM genotype token must be NA or a finite number. Otherwise GEMMA stops
+// with the SNP, the individual and the token (exit status 1): "NaN" used to be
+// read as a genotype and a short line gave a misleading message (#141).
+static void check_bimbam_genotype(const char *tok, const string &rs, int i,
+                                  int n, const char *file) {
+  // parse_where() gives "file, line N" when the reader set the position (#282)
+  string where = parse_where();
+  if (where.empty())
+    where = file;
+  if (tok == NULL)
+    gemma_fatal(where + ": too few genotypes for SNP " + rs + ": " + to_string(i) +
+                " genotype value(s), but " + to_string(n) +
+                " individuals in the phenotype file. Each line needs one genotype "
+                "per individual, in the order of the phenotype file (#282).");
+  if (strcmp(tok, "NA") == 0)
+    return;
+  char *end;
+  double g = strtod(tok, &end);
+  if (end == tok || *end != '\0' || !std::isfinite(g))
+    gemma_fatal(where + ": invalid genotype '" + tok + "' for SNP " + rs +
+                ", individual " + to_string(i + 1) +
+                ": genotypes must be numbers (0 to 2) or NA for a missing value");
+}
+
 // Read SNP file. A single column of SNP names.
 bool ReadFile_snps(const string file_snps, set<string> &setSnps) {
   debug_msg("enter ReadFile_snps");
@@ -852,11 +876,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     auto infilen = file_geno.c_str();
     for (int i = 0; i < ni_total; ++i) {
       ch_ptr = strtok(NULL, " ,\t");
-      if (ch_ptr == NULL)
-        fail_msg(parse_where() + ": too few genotypes for SNP " + rs + ": " +
-                 to_string(i) + " genotype value(s), but " + to_string(ni_total) +
-                 " individuals in the phenotype file. Each line needs one genotype "
-                 "per individual, in the order of the phenotype file (#282).");
+      check_bimbam_genotype(ch_ptr, rs, i, ni_total, infilen);
       if (indicator_idv[i] == 0)
         continue;
 
