@@ -183,7 +183,7 @@ endif
 
 profile: LIBS += -Wl,--no-as-needed -lprofiler -Wl,--as-needed
 
-.PHONY: all test golden-check
+.PHONY: all test golden-check bench
 
 OUTPUT = $(BIN_DIR)/gemma
 
@@ -267,6 +267,14 @@ GOLDEN_THREADS ?= 1
 golden-check: all
 	python3 -B -m unittest discover -s test/golden -p 'test_*.py'
 	python3 test/golden/run.py --gemma $(OUTPUT) --out test/golden/output --threads $(GOLDEN_THREADS)
+
+# Benchmarks on simulated data (test/bench/README.md); dev sizes by default
+BENCH_DATA ?= ../data/bench
+BENCH_OUT ?= test/bench/output
+BENCH_SIZES ?= 1000x10000,1000x100000
+BENCH_THREADS ?= 1
+bench: all
+	python3 -B test/bench/run_bench.py --gemma $(OUTPUT) --data $(BENCH_DATA) --out $(BENCH_OUT) --sizes $(BENCH_SIZES) --threads $(BENCH_THREADS)
 
 clean:
 	rm -vf $(SRC_DIR)/*.o
