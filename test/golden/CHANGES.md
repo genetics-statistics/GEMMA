@@ -2,6 +2,22 @@
 
 Each entry: case ids, issue number, what changed and why, Xiang's approval (PR link).
 
+(none yet)
+
+## All cases that read genotypes: SNP filter report added to the logs (#278, #266, #234, #267)
+
+- Files: 47 `*.log.txt` references (every case that reads a genotype file); v04: the
+  same lines for `mvlmm1_hlc_3tr`, which replaced `mvlmm1_mouse_3tr` (decision 2), and for
+  the logs of `lmm1_bxd_cov`, `lmm4_bxd_cov` (fix/308-280, fix/273) and `lmm1_mouse_gxe`
+  (fix/241), which this branch now contains (merge plan v04).
+- Additive only: after `## number of analyzed SNPs/var = N`, the new lines
+  `## SNPs removed by each filter ...`, one `##   <filter> = count` line per active
+  filter, `##   analyzed after filtering = N`, and one `##   chr <name> = total, -snps,
+  -miss, -maf, monomorphic, -hwe, -r2, analyzed` line per chromosome. No existing line
+  changed (checked line by line); the inserted lines were taken from the
+  feat/filter-report build (9b4a57a, runs/v03_fr) and spliced into the v0.98.5
+  references (runs/v03_scripts/splice_log_lines.py).
+- Additive log lines: no `needs-xiang` (HANDOFF v03).
 ## lmm1_bxd_cov, lmm4_bxd_cov: xfail -> pass (N1, #308)
 
 - Files: `lmm1_bxd_cov.assoc.txt`, `lmm4_bxd_cov.assoc.txt` and their logs (new
