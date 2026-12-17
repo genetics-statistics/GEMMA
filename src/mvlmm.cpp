@@ -31,6 +31,7 @@
 
 #include "gsl/gsl_blas.h"
 #include "gsl/gsl_cdf.h"
+#include "gsl/gsl_eigen.h"
 #include "gsl/gsl_linalg.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_min.h"
@@ -4886,4 +4887,89 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_free(se_B_null2);
 
   return;
+}
+
+// Smallest eigenvalue of the correlation matrix R = D^-1/2 V D^-1/2 of a d x d
+// covariance estimate V given as its upper triangle, row by row (the layout of
+// PARAM::Vg_mle_null and friends). R does not depend on the scale of the traits: its
+// eigenvalues lie in [0, d] for a positive semi-definite V, and the smallest is 0 when a
+// combination of traits has no variance in this component. A non-positive diagonal
+// element returns that element.
+double min_correlation_eigenvalue(const vector<double> &upper, size_t d) {
+  gsl_matrix *R = gsl_matrix_alloc(d, d);
+  size_t c = 0;
+  for (size_t i = 0; i < d; i++)
+    for (size_t j = i; j < d; j++, c++) {
+      gsl_matrix_set(R, i, j, upper[c]);
+      gsl_matrix_set(R, j, i, upper[c]);
+    }
+  double result = 0;
+  bool positive = true;
+  for (size_t i = 0; i < d; i++) {
+    double v = gsl_matrix_get(R, i, i);
+    if (!(v > 0)) {
+      result = v;
+      positive = false;
+      break;
+    }
+  }
+  if (positive) {
+    gsl_vector *s = gsl_vector_alloc(d);
+    for (size_t i = 0; i < d; i++)
+      gsl_vector_set(s, i, 1.0 / sqrt(gsl_matrix_get(R, i, i)));
+    for (size_t i = 0; i < d; i++)
+      for (size_t j = 0; j < d; j++)
+        gsl_matrix_set(R, i, j, gsl_matrix_get(R, i, j) * gsl_vector_get(s, i) *
+                                    gsl_vector_get(s, j));
+    gsl_vector *eval = gsl_vector_alloc(d);
+    gsl_eigen_symm_workspace *w = gsl_eigen_symm_alloc(d);
+    gsl_eigen_symm(R, eval, w);
+    result = gsl_vector_min(eval);
+    gsl_eigen_symm_free(w);
+    gsl_vector_free(eval);
+    gsl_vector_free(s);
+  }
+  gsl_matrix_free(R);
+  return result;
+}
+
+// The mvLMM null model has d(d+1) variance parameters (Vg and Ve) and d*c fixed
+// effects. With no more analysed individuals than that it is not identifiable.
+void check_mvlmm_sample_size(size_t n_ind, size_t d, size_t n_cvt) {
+  size_t n_par = d * (d + 1) + d * n_cvt;
+  if (n_ind <= n_par)
+    cerr << "**** WARNING: too few individuals for a " << d << "-trait mvLMM: "
+         << n_ind << " analysed individuals, but the null model has " << n_par
+         << " parameters (" << d * (d + 1) << " in Vg and Ve, " << d * n_cvt
+         << " fixed effects). Estimates will be unreliable; analyse fewer traits"
+            " or more individuals." << endl;
+}
+
+// Warn when a null-model estimate of Vg or Ve is nearly singular, i.e. some combination
+// of the traits has (almost) no variance in that component: typically duplicated or
+// derived phenotypes, or a binary trait that splits another. The ML fit can then run
+// to the boundary with a meaningless likelihood (old golden case mvlmm1_mouse_3tr).
+void check_mvlmm_null_fit(const PARAM &cPar) {
+  const size_t d = cPar.n_ph;
+  if (d < 2)
+    return;
+  const struct {
+    const char *name;
+    const vector<double> &v;
+  } est[] = {{"REML estimate of Vg", cPar.Vg_remle_null},
+             {"REML estimate of Ve", cPar.Ve_remle_null},
+             {"MLE estimate of Vg", cPar.Vg_mle_null},
+             {"MLE estimate of Ve", cPar.Ve_mle_null}};
+  for (const auto &e : est) {
+    if (e.v.size() != d * (d + 1) / 2)
+      continue;
+    double m = min_correlation_eigenvalue(e.v, d);
+    if (!(m >= MVLMM_SINGULAR_EIGENVALUE))
+      cerr << "**** WARNING: the " << e.name << " in the mvLMM null model is nearly"
+           << " singular (smallest eigenvalue of its correlation matrix = " << m
+           << ", threshold " << MVLMM_SINGULAR_EIGENVALUE << "): some combination of"
+           << " the phenotypes has almost no variance in this component, so the fit"
+           << " and its standard errors may be unreliable. Check for duplicated or"
+           << " derived phenotypes in -n." << endl;
+  }
 }
