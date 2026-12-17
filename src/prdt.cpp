@@ -114,7 +114,7 @@ void PRDT::WriteFiles(gsl_matrix *Y_full) {
 
   size_t ci_test = 0;
   for (size_t i = 0; i < indicator_cvt.size(); i++) {
-    if (indicator_cvt[i] == 0) {
+    if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
       outfile << "NA" << endl;
     } else {
       for (size_t j = 0; j < Y_full->size2; j++) {
@@ -459,7 +459,7 @@ void PRDT::MvnormPrdt(const gsl_matrix *Y_hat, const gsl_matrix *H,
   c_obs1 = 0;
   c_miss1 = 0;
   for (vector<int>::size_type i1 = 0; i1 < indicator_pheno.size(); ++i1) {
-    if (indicator_cvt[i1] == 0) {
+    if (i1 >= indicator_cvt.size() || indicator_cvt[i1] == 0) {
       continue;
     }
     for (vector<int>::size_type j1 = 0; j1 < n_ph; ++j1) {
@@ -467,7 +467,7 @@ void PRDT::MvnormPrdt(const gsl_matrix *Y_hat, const gsl_matrix *H,
       c_obs2 = 0;
       c_miss2 = 0;
       for (vector<int>::size_type i2 = 0; i2 < indicator_pheno.size(); ++i2) {
-        if (indicator_cvt[i2] == 0) {
+        if (i2 >= indicator_cvt.size() || indicator_cvt[i2] == 0) {
           continue;
         }
         for (vector<int>::size_type j2 = 0; j2 < n_ph; j2++) {
@@ -507,7 +507,7 @@ void PRDT::MvnormPrdt(const gsl_matrix *Y_hat, const gsl_matrix *H,
   c_obs1 = 0;
   c_miss1 = 0;
   for (vector<int>::size_type i = 0; i < indicator_pheno.size(); ++i) {
-    if (indicator_cvt[i] == 0) {
+    if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
       continue;
     }
 
@@ -530,7 +530,7 @@ void PRDT::MvnormPrdt(const gsl_matrix *Y_hat, const gsl_matrix *H,
   // Put back predicted y_miss to Y_full.
   c_miss1 = 0;
   for (vector<int>::size_type i = 0; i < indicator_pheno.size(); ++i) {
-    if (indicator_cvt[i] == 0) {
+    if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
       continue;
     }
 

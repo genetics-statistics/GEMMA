@@ -50,6 +50,44 @@ static bool debug_quiet     = false;
 static uint debug_issue     = 0;     // track github issues
 static bool debug_legacy    = false; // legacy mode
 
+// distinct warnings in the order first seen, with their counts
+static std::vector<std::pair<std::string, size_t>> &warnings_seen() {
+  static std::vector<std::pair<std::string, size_t>> w;
+  return w;
+}
+
+void record_warning(const std::string &msg) {
+  for (auto &w : warnings_seen())
+    if (w.first == msg) {
+      w.second++;
+      return;
+    }
+  warnings_seen().push_back(std::make_pair(msg, (size_t)1));
+}
+
+size_t warning_count() {
+  size_t n = 0;
+  for (const auto &w : warnings_seen())
+    n += w.second;
+  return n;
+}
+
+// End-of-run summary. Log lines have no "=", so log readers that parse
+// "key = value" skip them.
+void write_warning_summary(std::ostream &out, bool log_format) {
+  if (warnings_seen().empty())
+    return;
+  if (!log_format)
+    out << "**** " << warning_count() << " warning(s) during this run:" << std::endl;
+  for (const auto &w : warnings_seen()) {
+    std::string times = std::to_string(w.second) + (w.second == 1 ? " time" : " times");
+    if (log_format)
+      out << "## WARNING (" << times << "): " << w.first << std::endl;
+    else
+      out << "****   " << w.first << " (" << times << ")" << std::endl;
+  }
+}
+
 void debug_set_debug_mode(bool setting) { debug_mode = setting; }
 void debug_set_debug_data_mode(bool setting) { debug_data_mode = setting; }
 void debug_set_debug_dump_mode(bool setting, char *path) { debug_dump_mode = setting; debug_dump_path = path;}
@@ -66,6 +104,23 @@ bool is_debug_data_mode() { return debug_data_mode; };
 bool is_debug_dump_mode() { return debug_dump_mode; };
 bool is_no_check_mode() { return !debug_check; };
 bool is_check_mode() { return debug_check; };
+
+static int gsl_snp_depth = 0;
+static size_t gsl_snp_errors = 0;
+static std::string gsl_snp_first;
+static size_t failed_snps = 0;
+
+void gsl_snp_scope_begin() { gsl_snp_depth++; }
+void gsl_snp_scope_end() { gsl_snp_depth--; }
+bool in_gsl_snp_scope() { return gsl_snp_depth > 0; }
+void gsl_snp_record_error(const char *reason, const char *file, int line) {
+  if (gsl_snp_errors++ == 0)
+    gsl_snp_first = std::string(reason) + " (" + file + ", line " + std::to_string(line) + ")";
+}
+size_t gsl_snp_error_count() { return gsl_snp_errors; }
+std::string gsl_snp_first_error() { return gsl_snp_first; }
+void count_failed_snp() { failed_snps++; }
+size_t failed_snp_count() { return failed_snps; }
 bool is_fpe_check_mode() { return debug_fpe_check; };
 bool is_strict_mode() { return debug_strict; };
 bool is_quiet_mode() { return debug_quiet; };
