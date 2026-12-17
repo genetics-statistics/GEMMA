@@ -37,12 +37,16 @@ def make_fileset(test, prefix, freqs):
 class EffectAllele(GemmaTest):
     KEY = 'analyzed SNPs with allele1 frequency above 0.5'
 
-    def test_major_allele1_is_counted_and_warned(self):
+    def test_major_allele1_is_counted_with_a_note(self):
+        # v04: a one-line NOTE with the count instead of a per-run WARNING
         make_fileset(self, 'd', [0.2] * 6 + [0.85] * 3)
         p = self.gemma(['-bfile', 'd', '-lm', '1'], 'a')
         self.assertEqual(self.log_value('a', self.KEY), '3')
-        self.assertIn('allele1', p.stdout)
-        self.assertIn('WARNING', p.stdout)
+        notes = [ln for ln in p.stdout.splitlines() if ln.startswith('**** NOTE:')]
+        self.assertEqual(len(notes), 1, p.stdout)
+        self.assertIn('3 analyzed SNP(s)', notes[0])
+        self.assertIn('allele1', notes[0])
+        self.assertNotIn('WARNING', p.stdout)
         # the af column is the allele1 frequency, unchanged
         rows = [ln.split('\t') for ln in self.output('a', '.assoc.txt').splitlines()]
         i = rows[0].index('af')
@@ -53,6 +57,7 @@ class EffectAllele(GemmaTest):
         p = self.gemma(['-bfile', 'd', '-lm', '1'], 'b')
         self.assertEqual(self.log_value('b', self.KEY), '0')
         self.assertNotIn('WARNING', p.stdout)
+        self.assertNotIn('NOTE', p.stdout)
 
 
 if __name__ == '__main__':
