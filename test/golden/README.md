@@ -48,6 +48,11 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
     read BSLMM outputs (`-predict`) are run-only as well.
   - `mvlmm`: `*.assoc.txt` columns use relative tolerance 1e-5 (the per-SNP optimiser's
     convergence precision).
+  - `lmm`, `gxe`: the `l_mle` and `l_remle` columns of `*.assoc.txt` use relative
+    tolerance 1e-3 (decision 1, v04). Where the likelihood is flat in λ (λ ≈ 2.7e-4 in
+    `lmm2_bxd_cov`), the optimum moves by up to 1e-4 relative with the BLAS thread count
+    while `logl_H1` and the p-values do not. All other columns keep 1e-6.
+  A `files` glob of the form `*.assoc.txt:l_mle,l_remle` limits a rule to those columns.
   1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
 - `test_compare.py`: unit tests for the comparator and thread rules (run first by
   `make golden-check`).
