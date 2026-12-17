@@ -92,8 +92,9 @@ void MVLMM::CopyFromParam(PARAM &cPar) {
   indicator_snp = cPar.indicator_snp;
   snpInfo = cPar.snpInfo;
 
-  return;
   n_threads = cPar.n_threads;
+
+  return;
 }
 
 void MVLMM::CopyToParam(PARAM &cPar) {
@@ -2996,6 +2997,7 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
   const size_t dc_size = d_size * (c_size + 1), v_size = d_size * (d_size + 1) / 2;
   std::vector<MPHSUMSTAT> res(l);
   const int nt = n_threads > 1 ? n_threads : 1;
+  test_report_snp_threads("mvLMM", nt); // test hook (-DGEMMA_TESTING)
   clock_t time_start = clock();
 #ifdef OPENBLAS
   const int blas_prev = openblas_get_num_threads();

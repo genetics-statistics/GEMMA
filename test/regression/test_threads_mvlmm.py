@@ -1,16 +1,20 @@
 """-threads N for the multivariate LMM (v05): -lmm 1/2/3/4 with two phenotypes gives
-byte-identical association output for -threads 1 and -threads 4 (BIMBAM and PLINK)."""
+byte-identical association output for -threads 1 and -threads 4 (BIMBAM and PLINK).
+TESTING=1 builds also check the number of threads the per-SNP tests used."""
 import random
 import unittest
 
 from regress import GemmaTest, bimbam_fixture
+from test_threads import check_threads_used
 import test_309_safe_sqrt
 
 
 class ThreadsMvlmm(GemmaTest):
     def same(self, args, name):
         for t in ('1', '4'):
-            self.gemma(args + ['-threads', t], '%s_t%s' % (name, t))
+            p = self.gemma(args + ['-threads', t], '%s_t%s' % (name, t),
+                           env={'GEMMA_TEST_REPORT_THREADS': '1'})
+            check_threads_used(self, p, t)
         self.assertEqual(self.output(name + '_t1', '.assoc.txt'),
                          self.output(name + '_t4', '.assoc.txt'), name)
 
