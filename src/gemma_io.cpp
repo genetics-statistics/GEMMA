@@ -686,6 +686,9 @@ void WriteSnpFilterReport(ostream &out, const PARAM &cPar, bool per_chr) {
     out << "##   r2 with the covariates above -r2 " << cPar.r2_level << " = "
         << c.total(SF_R2) << endl;
   out << "##   analyzed after filtering = " << c.total(SF_KEPT) << endl;
+  // beta is per copy of allele1 (BIMBAM column 2, PLINK .bim column 5) (#240, #248)
+  out << "## analyzed SNPs with allele1 frequency above 0.5 = "
+      << c.n_allele1_major << endl;
   if (!per_chr)
     return;
   out << "## SNPs per chromosome (total, then removed by -snps, -miss, -maf, "
@@ -926,6 +929,8 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     indicator_snp.push_back(1);
     ns_test++;
     snp_filter_counts().add(chr, SF_KEPT);
+    if (maf > 0.5) // maf is the allele1 frequency here (#240)
+      snp_filter_counts().n_allele1_major++;
   }
 
   if (min_g != 0.0)
@@ -1129,6 +1134,8 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
     indicator_snp.push_back(1);
     ns_test++;
     snp_filter_counts().add(snpInfo[t].chr, SF_KEPT);
+    if (maf > 0.5) // maf is the allele1 frequency here (#240)
+      snp_filter_counts().n_allele1_major++;
   }
 
   gsl_vector_free(genotype);
