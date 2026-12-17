@@ -20,6 +20,7 @@
 
 #include <iostream>
 #include <iomanip>
+#include <sstream>
 #include <string>
 #include <algorithm>
 #include <cmath>
@@ -994,6 +995,152 @@ void PARAM::CheckParam(void) {
   return;
 }
 
+// ---- Pre-flight checks (Phase 2). They only warn: a run that succeeded in v0.98.5
+// still runs with the same results, a run that failed still fails.
+
+// Covariate rank by pivoted QR of the analysed rows (#306, #276, #175, #270).
+static void check_covariate_rank(const PARAM &cPar) {
+  if (cPar.cvt.empty() || cPar.cvt[0].size() < 2)
+    return;
+  vector<size_t> rows;
+  for (size_t i = 0; i < cPar.indicator_idv.size() && i < cPar.cvt.size(); i++)
+    if (cPar.indicator_idv[i])
+      rows.push_back(i);
+  size_t n = rows.size(), k = cPar.cvt[0].size(); // n_cvt is set later, in CheckData
+  if (n < k)
+    return;
+  gsl_matrix *A = gsl_matrix_alloc(n, k);
+  for (size_t i = 0; i < n; i++)
+    for (size_t j = 0; j < k; j++)
+      gsl_matrix_set(A, i, j, j < cPar.cvt[rows[i]].size() ? cPar.cvt[rows[i]][j] : 0.0);
+  gsl_vector *tau = gsl_vector_alloc(k), *norm = gsl_vector_alloc(k);
+  gsl_permutation *perm = gsl_permutation_alloc(k);
+  int signum;
+  gsl_linalg_QRPT_decomp(A, tau, perm, &signum, norm);
+  double r0 = fabs(gsl_matrix_get(A, 0, 0));
+  size_t rank = 0;
+  for (size_t j = 0; j < k; j++)
+    if (fabs(gsl_matrix_get(A, j, j)) > 1e-8 * r0)
+      rank++;
+  if (rank < k) {
+    std::ostringstream m;
+    m << "the covariates (-c " << cPar.file_cvt << ") are collinear among the " << n
+      << " analysed individuals (rank " << rank << " for " << k << " columns):";
+    // each dependent column j: R11 c = R12_j gives the columns it is a combination of
+    gsl_matrix_view R11 = gsl_matrix_submatrix(A, 0, 0, rank, rank);
+    gsl_vector *c = gsl_vector_alloc(rank > 0 ? rank : 1);
+    for (size_t j = rank; j < k; j++) {
+      m << (j > rank ? ";" : "") << " column " << gsl_permutation_get(perm, j) + 1
+        << " is a linear combination of column(s)";
+      if (rank > 0) {
+        for (size_t i = 0; i < rank; i++)
+          gsl_vector_set(c, i, gsl_matrix_get(A, i, j));
+        gsl_blas_dtrsv(CblasUpper, CblasNoTrans, CblasNonUnit, &R11.matrix, c);
+        vector<size_t> cols;
+        for (size_t i = 0; i < rank; i++)
+          if (fabs(gsl_vector_get(c, i)) > 1e-6)
+            cols.push_back(gsl_permutation_get(perm, i) + 1);
+        sort(cols.begin(), cols.end());
+        for (size_t i = 0; i < cols.size(); i++)
+          m << (i ? ", " : " ") << cols[i];
+      }
+    }
+    gsl_vector_free(c);
+    m << ". Remove the redundant column(s); with an intercept column of 1s a "
+      << "categorical covariate with c levels needs c-1 indicator columns. Collinear "
+      << "covariates make the fit fail (\"matrix is singular\") or unstable (#306).";
+    warning_msg(m.str());
+  }
+  gsl_permutation_free(perm);
+  gsl_vector_free(norm);
+  gsl_vector_free(tau);
+  gsl_matrix_free(A);
+}
+
+// Constant phenotypes, with a hint for PLINK case/control coding (#298, decision 7).
+static void check_phenotypes(const PARAM &cPar) {
+  size_t n_ph = cPar.p_column.size();
+  for (size_t j = 0; j < n_ph; j++) {
+    double first = 0.0;
+    bool any = false, constant = true;
+    size_t n_missing = 0, n_obs = 0;
+    double sum = 0.0, sum2 = 0.0;
+    for (size_t i = 0; i < cPar.indicator_pheno.size(); i++) {
+      if (j < cPar.indicator_pheno[i].size() && cPar.indicator_pheno[i][j] == 0)
+        n_missing++;
+      if (i >= cPar.indicator_idv.size() || !cPar.indicator_idv[i])
+        continue;
+      double v = cPar.pheno[i][j];
+      if (!any) {
+        first = v;
+        any = true;
+      } else if (v != first) {
+        constant = false;
+      }
+      n_obs++;
+      sum += v;
+      sum2 += v * v;
+    }
+    if (any && !constant && n_obs > 1) {
+      // #309: safe_sqrt treats -1e-12 <= d < 0 as round-off; on a tiny phenotype
+      // scale that is not small relative to the variances (decision 2)
+      double var = (sum2 - sum * sum / n_obs) / (n_obs - 1);
+      if (var < 1e-6) {
+        std::ostringstream m;
+        m << "phenotype " << cPar.p_column[j] << " has variance " << var
+          << " (below 1e-6) in the analysed individuals. Results do not depend on "
+          << "the scale, but tiny variances make round-off checks (e.g. negative "
+          << "variance estimates) less reliable: consider rescaling the phenotype, "
+          << "e.g. to unit variance (#309).";
+        warning_msg(m.str());
+      }
+    }
+    if (!any || !constant)
+      continue;
+    std::ostringstream m;
+    m << "phenotype " << cPar.p_column[j] << " is constant (" << first
+      << ") in all analysed individuals, so no association can be tested";
+    if (!cPar.file_bfile.empty() && n_missing > 0)
+      m << ". " << n_missing << " individuals have phenotype -9 (missing) in the .fam "
+        << "file: for case/control traits PLINK uses 1 = control, 2 = case and 0 = "
+        << "missing, and plink --make-bed writes 0 as -9. Code the trait as 1/2 (GEMMA "
+        << "uses the values as numbers) or give it in a -p file (#298)";
+    warning_msg(m.str());
+  }
+}
+
+// mvLMM: nearly identical traits (#252, #249).
+static void check_trait_correlation(const PARAM &cPar) {
+  size_t n_ph = cPar.p_column.size();
+  if (n_ph < 2)
+    return;
+  for (size_t a = 0; a < n_ph; a++)
+    for (size_t b = a + 1; b < n_ph; b++) {
+      double sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      size_t n = 0;
+      for (size_t i = 0; i < cPar.indicator_idv.size() && i < cPar.pheno.size(); i++) {
+        if (!cPar.indicator_idv[i])
+          continue;
+        double x = cPar.pheno[i][a], y = cPar.pheno[i][b];
+        sa += x; sb += y; saa += x * x; sbb += y * y; sab += x * y; n++;
+      }
+      if (n < 3)
+        continue;
+      double cov = sab - sa * sb / n, va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+      if (va <= 0 || vb <= 0)
+        continue;
+      double r = cov / sqrt(va * vb);
+      if (fabs(r) > 0.99) {
+        std::ostringstream m;
+        m << "phenotypes " << cPar.p_column[a] << " and " << cPar.p_column[b]
+          << " have correlation " << r << " in the analysed individuals; the "
+          << "multivariate LMM then has (nearly) singular variance components and may "
+          << "fail to converge. Drop one of them (#252, #249).";
+        warning_msg(m.str());
+      }
+    }
+}
+
 void PARAM::CheckData(void) {
 
   // N3: every analysed individual needs a row in each -c, -gxe and -widv file (rows
@@ -1281,6 +1428,12 @@ void PARAM::CheckData(void) {
   if (n_vc == 1 && !file_mk.empty()) {
     cout << "error! -mk file should contain more than one line." << endl;
     error = true;
+  }
+
+  // Pre-flight checks (warnings only)
+  if (!error && ni_test > 0 && !pheno.empty()) {
+    check_phenotypes(*this);
+    check_trait_correlation(*this);
   }
 
   return;
@@ -2032,6 +2185,22 @@ void PARAM::CheckCvt() {
 // Post-process phenotypes and covariates.
 void PARAM::ProcessCvtPhen() {
 
+  // N2 (decision 6): a covariate, -gxe or weight file with fewer rows than the
+  // phenotype file is used only for its rows (and is an error unless -nind keeps no
+  // more individuals than it has rows)
+  const size_t n_pheno_rows = indicator_pheno.size();
+  const std::pair<const vector<int> *, std::string> row_files[] = {
+      {&indicator_cvt, "covariate file (-c " + file_cvt + ")"},
+      {&indicator_gxe, "-gxe file (" + file_gxe + ")"},
+      {&indicator_weight, "weight file (-widv " + file_weight + ")"}};
+  for (const auto &rf : row_files)
+    if (!rf.first->empty() && rf.first->size() < n_pheno_rows)
+      warning_msg("the " + rf.second + " has " + to_string(rf.first->size()) +
+                  " rows, the phenotype file " + to_string(n_pheno_rows) +
+                  ": each row is matched to the individual on the same row, and "
+                  "individuals after row " + to_string(rf.first->size()) +
+                  " have no value");
+
   // Convert indicator_pheno to indicator_idv.
   int k = 1;
   indicator_idv.clear();
@@ -2144,6 +2313,14 @@ void PARAM::ProcessCvtPhen() {
       indicator_cvt.push_back(1);
       cvt.push_back(cvt_row);
     }
+  }
+
+  // Pre-flight check before the covariates are used (the first genotype pass solves
+  // W'W): collinear columns are named here, before a "singular" failure (#306)
+  static bool cvt_checked = false;
+  if (!cvt_checked && ni_test > 0) {
+    cvt_checked = true;
+    check_covariate_rank(*this);
   }
 
   return;
