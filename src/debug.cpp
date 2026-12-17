@@ -28,6 +28,7 @@
 #include <string>
 #include <sys/stat.h>
 #include <vector>
+#include <mutex>
 #include <fenv.h>
 
 #include "gsl/gsl_blas.h"
@@ -57,7 +58,10 @@ static std::vector<std::pair<std::string, size_t>> &warnings_seen() {
   return w;
 }
 
+static std::mutex warnings_mutex; // warnings may come from -threads workers (v05)
+
 void record_warning(const std::string &msg) {
+  std::lock_guard<std::mutex> lock(warnings_mutex);
   for (auto &w : warnings_seen())
     if (w.first == msg) {
       w.second++;
@@ -142,21 +146,53 @@ bool is_debug_dump_mode() { return debug_dump_mode; };
 bool is_no_check_mode() { return !debug_check; };
 bool is_check_mode() { return debug_check; };
 
-static int gsl_snp_depth = 0;
+// Per-SNP GSL error counting (#275). The scope depth and the errors of the SNP being
+// tested are per thread (-threads, v05); they are merged into the run totals when the
+// outermost scope ends, or explicitly in SNP order by the parallel loops
+// (gsl_snp_take / gsl_snp_merge), so the totals and the first error do not depend on
+// the number of threads.
+static thread_local int gsl_snp_depth = 0;
+static thread_local size_t gsl_snp_local_errors = 0;
+static thread_local std::string gsl_snp_local_first;
 static size_t gsl_snp_errors = 0;
 static std::string gsl_snp_first;
 static size_t failed_snps = 0;
+static std::mutex gsl_snp_mutex;
 
+void gsl_snp_merge(size_t n, const std::string &first) {
+  if (n == 0)
+    return;
+  std::lock_guard<std::mutex> lock(gsl_snp_mutex);
+  if (gsl_snp_errors == 0)
+    gsl_snp_first = first;
+  gsl_snp_errors += n;
+}
+void gsl_snp_take(size_t &n, std::string &first) {
+  n = gsl_snp_local_errors;
+  first = gsl_snp_local_first;
+  gsl_snp_local_errors = 0;
+  gsl_snp_local_first.clear();
+}
 void gsl_snp_scope_begin() { gsl_snp_depth++; }
-void gsl_snp_scope_end() { gsl_snp_depth--; }
+void gsl_snp_scope_end() {
+  if (--gsl_snp_depth == 0 && gsl_snp_local_errors > 0) {
+    size_t n;
+    std::string first;
+    gsl_snp_take(n, first);
+    gsl_snp_merge(n, first);
+  }
+}
 bool in_gsl_snp_scope() { return gsl_snp_depth > 0; }
 void gsl_snp_record_error(const char *reason, const char *file, int line) {
-  if (gsl_snp_errors++ == 0)
-    gsl_snp_first = std::string(reason) + " (" + file + ", line " + std::to_string(line) + ")";
+  if (gsl_snp_local_errors++ == 0)
+    gsl_snp_local_first = std::string(reason) + " (" + file + ", line " + std::to_string(line) + ")";
 }
 size_t gsl_snp_error_count() { return gsl_snp_errors; }
 std::string gsl_snp_first_error() { return gsl_snp_first; }
-void count_failed_snp() { failed_snps++; }
+void count_failed_snp() {
+  std::lock_guard<std::mutex> lock(gsl_snp_mutex);
+  failed_snps++;
+}
 size_t failed_snp_count() { return failed_snps; }
 bool is_fpe_check_mode() { return debug_fpe_check; };
 bool is_strict_mode() { return debug_strict; };
