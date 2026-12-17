@@ -29,13 +29,32 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   each column's sign (largest-|entry| element positive), and U diag(D) U^T on the 8 x 8
   grid. Eigenvalues (`*.eigenD.txt`) are compared in full. Budget: 20 MB gzipped.
 - `compare.py REF NEW`: compares by column name. Rows and row order must match; string and
-  integer columns exactly; numeric columns within `|new - ref| <= 1e-10 + 1e-6*|ref|`;
-  `nan` must match `nan`, `NA` must match `NA`; comma-separated list fields (`-calccor`)
-  are compared element by element. A missing or renamed column or file is a hard
-  failure. Log files
-  are compared on their numeric `## key = value` lines (timings, dates, versions ignored).
+  integer columns exactly; numeric columns within `|new - ref| <= 1e-10 + 1e-6*|ref|`,
+  or within one unit in the last printed digit of the reference token, at every thread
+  count. The last-digit rule applies only to scientific-notation tokens (`6.345426e-01`:
+  1e-7) and to log values, which GEMMA writes with `%g` (`pve estimate = 0.342`: 1e-3).
+  Fixed-point table columns (e.g. `af` with 3 decimals) use the plain tolerance only.
+  The rule never applies to integer-form tokens (`400`) or to scientific tokens with a
+  zero mantissa (`0.000000e+00`). `nan` must match `nan`, `inf` must match `inf` of the same sign, `NA`
+  must match `NA`; comma-separated list fields (`-calccor`) are compared element by
+  element. A missing or renamed column or file is a hard failure. Log files are compared
+  on their numeric `## key = value` lines; the build, version, BLAS, date and timing keys
+  GEMMA writes are ignored by exact name (`LOG_IGNORE_KEYS` in `compare.py`), and
+  `run.py` prints the keys it ignored for each case.
   `compare.py --diff REF NEW` prints the max abs/rel difference per column.
-- `run.py`: runs the matrix, writes `results.csv` (runtime, peak RSS, status) and keeps
+- `thread_rules.tsv`: rules by mode for runs with more than one BLAS thread
+  (`make golden-check GOLDEN_THREADS=4`):
+  - `bslmm` (`-bslmm 1/2/3`): run but not compared. The MCMC accept/reject step depends
+    on floating-point results, so chains differ between thread counts; BSLMM results are
+    reproducible with the same `-seed` and the same number of BLAS threads. Cases that
+    read BSLMM outputs (`-predict`) are run-only as well.
+  - `mvlmm`: `*.assoc.txt` columns use relative tolerance 1e-5 (the per-SNP optimiser's
+    convergence precision).
+  1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
+- `test_compare.py`: unit tests for the comparator and thread rules (run first by
+  `make golden-check`).
+- `run.py`: runs the matrix, writes `results.csv` (runtime, peak RSS, status, thread rule,
+  ignored log keys) and keeps
   stdout/stderr of every case in `<out>/_logs/`.
 - `CHANGES.md`: deliberate, approved changes to golden outputs (issue number, approval).
 

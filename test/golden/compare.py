@@ -5,13 +5,20 @@ Rules (from CLAUDE.md):
   * rows and row order must match exactly;
   * columns are matched by name; a missing or renamed column is a hard failure;
   * string and integer columns must match exactly;
-  * numeric columns: |new - ref| <= ATOL + RTOL * |ref|; nan must match nan.
+  * numeric columns: |new - ref| <= ATOL + RTOL * |ref|, or |new - ref| at most one unit
+    in the last printed digit of the reference token (e.g. 1e-7 for 6.345426e-01); nan
+    must match nan, inf must match inf of the same sign.  The last-digit rule applies only
+    to scientific-notation tokens and to log values (written with %g, e.g. 1e-3 for a
+    log value 0.342); fixed-point table columns (e.g. `af`, 3 decimals) use the plain
+    tolerance only (decision 4, v03).  It never applies to integer-form tokens ("400") or
+    to scientific tokens with a zero mantissa ("0.000000e+00"), whose last digit says
+    nothing about the precision.
 
 Files without a header line (eigenD, prediction, ...) get column names col1, col2, ...
 Fields are separated by tabs/spaces; a field holding a comma-separated list (e.g. the
 `cor` column of -calccor) is compared element by element.  Log files (*.log.txt) are
-compared on their numeric "## key = value" lines; timing, date, version and machine
-lines are ignored, and keys listed with --ignore-log-key (cases.tsv column `ignore`:
+compared on their numeric "## key = value" lines; the build, version, timing and BLAS
+keys GEMMA writes (LOG_IGNORE_KEYS, exact names) are ignored, and keys listed with --ignore-log-key (cases.tsv column `ignore`:
 values that v0.98.5 never initialises) are dropped from both sides.
 Reference files may be gzipped (name + ".gz").
 
@@ -29,9 +36,13 @@ Usage:
   compare.py --diff REF NEW          per column: max abs/rel difference and number of
                                      values outside the tolerance (CSV)
   compare.py --summary MATRIX        print the summary of a matrix file
+  compare.py --rtol GLOB=RTOL ...    relative tolerance RTOL for files matching GLOB
+                                     (the thread rules in thread_rules.tsv use this)
 Exit status: 0 if everything matches, 1 otherwise.
 """
 import argparse
+import decimal
+import fnmatch
 import gzip
 import math
 import os
@@ -44,10 +55,18 @@ RTOL = 1e-6
 INT_RE = re.compile(r'^[+-]?\d+$')
 NAN_TOKENS = {'nan', '-nan', '+nan'}
 NA = 'NA'  # missing value written by GEMMA; must match NA exactly
-# log lines whose values legitimately change between runs or machines
-LOG_IGNORE = re.compile(
-    r'time|date|version|thread|command|openblas|arch|profile|gsl|core|'
-    r'parallel|seed', re.I)
+# "## key = value" lines and "## section:" headers of the log (WriteLog, gemma.cpp) whose
+# values describe the build, the machine or the run time rather than the results
+LOG_IGNORE_KEYS = frozenset([
+    'GEMMA Version', 'Build profile', 'GCC version', 'GSL Version', 'OpenBlas', 'arch',
+    'threads', 'parallel type', 'Command Line Input', 'Date',
+    'Computation Time', 'total computation time', 'computation time break down',
+    'time on calculating relatedness matrix', 'time on eigen-decomposition',
+    'time on calculating UtX', 'time on optimization', 'time on proposal',
+    'time on mcmc', 'time on Omega', 'time on predicting phenotypes',
+])
+LOG_RE = re.compile(r'\.log\.txt(\.gz)?$')
+NUM_TOKEN_RE = re.compile(r'^[+-]?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$')
 
 
 class Mismatch(Exception):
@@ -90,11 +109,16 @@ def read_table(path):
     return header, body
 
 
-def read_log(path, ignore=()):
-    """Numeric values of a GEMMA log as {key: [tokens]}."""
+def read_log(path, ignore=(), dropped=None):
+    """Numeric values of a GEMMA log as {key: [tokens]}.
+
+    Keys in LOG_IGNORE_KEYS or `ignore` are skipped and, if `dropped` is a set, added to it.
+    """
     values = {}
     section = ''
     count = 0
+    if dropped is None:
+        dropped = set()
     with open_text(path) as f:
         for ln in f:
             ln = ln.strip()
@@ -107,18 +131,22 @@ def read_log(path, ignore=()):
                 key, _, val = body.partition('=')
                 key = key.strip()
                 toks = val.split()
-                if toks and all(is_number(t) for t in toks) and not LOG_IGNORE.search(key) \
-                        and key not in ignore:
+                if key in LOG_IGNORE_KEYS or key in ignore:
+                    dropped.add(key)
+                    continue
+                if toks and all(is_number(t) for t in toks):
                     k = key
                     while k in values:
                         k += "'"
                     values[k] = toks
             elif body.endswith(':'):
                 section, count = body[:-1].strip(), 0
+                if section in LOG_IGNORE_KEYS:
+                    dropped.add(section)
             else:
                 toks = body.split()
                 if toks and all(is_number(t) for t in toks) and section \
-                        and not LOG_IGNORE.search(section):
+                        and section not in LOG_IGNORE_KEYS:
                     count += 1
                     values['%s [%d]' % (section, count)] = toks
     return values
@@ -134,12 +162,59 @@ def column_kind(tokens):
     return 'str'
 
 
-def close(r, n):
+def close(r, n, rtol=RTOL):
     if math.isnan(r) or math.isnan(n):
         return math.isnan(r) and math.isnan(n)
     if math.isinf(r) or math.isinf(n):
         return r == n
-    return abs(n - r) <= ATOL + RTOL * abs(r)
+    return abs(n - r) <= ATOL + rtol * abs(r)
+
+
+def last_digit_unit(tok):
+    """One unit in the last printed digit of a numeric token, as a Decimal; None if the
+    token is integer-form, a scientific token with a zero mantissa, or not a number."""
+    m = NUM_TOKEN_RE.match(tok)
+    if not m or (m.group(2) is None and m.group(3) is None):
+        return None
+    digits = (m.group(1) or '') + (m.group(2) or '')
+    if not digits:
+        return None
+    if m.group(3) is not None and not digits.strip('0'):
+        return None
+    return decimal.Decimal(1).scaleb(int(m.group(3) or 0) - len(m.group(2) or ''))
+
+
+def last_digit_applies(tok, log=False):
+    """The last-digit rule covers scientific-notation tokens and, in log files (%g
+    values), fixed-point tokens too; fixed-point table columns are excluded."""
+    m = NUM_TOKEN_RE.match(tok)
+    return bool(m) and (log or m.group(3) is not None)
+
+
+def within_last_digit(a, b):
+    """True if token b differs from reference token a by at most one unit in a's last
+    printed digit (exact decimal arithmetic)."""
+    unit = last_digit_unit(a)
+    if unit is None:
+        return False
+    try:
+        d = abs(decimal.Decimal(b) - decimal.Decimal(a))
+    except decimal.InvalidOperation:
+        return False
+    return d.is_finite() and d <= unit
+
+
+def num_tokens_match(a, b, rtol=RTOL, log=False):
+    """Reference token a and new token b of a numeric column: NA exactly, else within
+    the tolerance or (scientific tokens, or any log value) within one unit in the last
+    printed digit of a."""
+    if NA in (a, b):
+        return a == b
+    try:
+        r, n = to_float(a), to_float(b)
+    except ValueError:
+        return False
+    return close(r, n, rtol) or (last_digit_applies(a, log) and within_last_digit(a, b))
 
 
 def list_pairs(rtoks, ntoks):
@@ -153,14 +228,14 @@ def list_pairs(rtoks, ntoks):
     return pairs
 
 
-def tokens_match(a, b):
+def tokens_match(a, b, rtol=RTOL, log=False):
     """Numeric tokens within tolerance, anything else (NA, integers, strings) exactly."""
     if is_number(a) and is_number(b) and not INT_RE.match(a):
-        return close(to_float(a), to_float(b))
+        return num_tokens_match(a, b, rtol, log)
     return a == b
 
 
-def col_diff(rtoks, ntoks):
+def col_diff(rtoks, ntoks, rtol=RTOL, log=False):
     """(max abs diff, max rel diff, values outside tolerance) over a numeric column."""
     mabs = mrel = 0.0
     nbad = 0
@@ -177,7 +252,7 @@ def col_diff(rtoks, ntoks):
                 nbad += 1
             continue
         r, n = to_float(a), to_float(b)
-        if not close(r, n):
+        if not num_tokens_match(a, b, rtol, log):
             nbad += 1
         if math.isnan(r) or math.isnan(n) or math.isinf(r) or math.isinf(n):
             if not close(r, n):
@@ -269,10 +344,10 @@ def summary_columns(rows):
     return {'stat': [k for k, _ in rows], 'value': [v for _, v in rows]}, len(rows)
 
 
-def columns(path, ignore=()):
+def columns(path, ignore=(), dropped=None):
     """{name: list of tokens} for a table or log file, plus row count."""
-    if re.search(r'\.log\.txt(\.gz)?$', path):
-        vals = read_log(path, ignore)
+    if LOG_RE.search(path):
+        vals = read_log(path, ignore, dropped)
         return {k: v for k, v in vals.items()}, None
     header, body = read_table(path)
     for i, row in enumerate(body):
@@ -285,11 +360,25 @@ def columns(path, ignore=()):
     return {h: [row[i] for row in body] for i, h in enumerate(header)}, len(body)
 
 
-def compare_files(ref, new, errors, diffs=None, label=None, ignore=()):
-    """Compare NEW with REF; if REF is a matrix summary, NEW is the matrix itself."""
+def rtol_for(name, rtol_rules=()):
+    """Relative tolerance for output file `name`: the first matching (glob, rtol) rule."""
+    for pattern, rtol in rtol_rules:
+        if fnmatch.fnmatch(name, pattern):
+            return rtol
+    return RTOL
+
+
+def compare_files(ref, new, errors, diffs=None, label=None, ignore=(), rtol_rules=(),
+                  dropped=None):
+    """Compare NEW with REF; if REF is a matrix summary, NEW is the matrix itself.
+
+    rtol_rules: [(glob, rtol)] matched against the output file name (first match wins).
+    dropped: a set that collects the log keys that were ignored."""
     label = label or os.path.basename(new)
+    rtol = rtol_for(output_name(os.path.basename(new)), rtol_rules)
+    log = bool(LOG_RE.search(ref))
     try:
-        rcols, rrows = columns(ref, ignore)
+        rcols, rrows = columns(ref, ignore, dropped)
         if strip_gz(ref).endswith(SUMMARY_SUFFIX) and not \
                 strip_gz(new).endswith(SUMMARY_SUFFIX):
             ncols, nrows = summary_columns(matrix_summary(new))
@@ -298,7 +387,7 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=()):
             rcols, rrows = summary_columns(matrix_summary(ref))
             ncols, nrows = summary_columns(matrix_summary(new))
         else:
-            ncols, nrows = columns(new, ignore)
+            ncols, nrows = columns(new, ignore, dropped)
     except (Mismatch, ValueError) as e:
         errors.append(str(e))
         return
@@ -320,20 +409,15 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=()):
             continue
         kind = column_kind(rtoks)
         if diffs is not None and kind != 'str':
-            diffs.append((label, c) + col_diff(rtoks, ntoks))
+            diffs.append((label, c) + col_diff(rtoks, ntoks, rtol, log))
         bad = []
         for i, (a, b) in enumerate(zip(rtoks, ntoks)):
             if kind == 'num':
-                if NA in (a, b):
-                    ok = a == b
-                else:
-                    try:
-                        ok = close(to_float(a), to_float(b))
-                    except ValueError:
-                        ok = False
+                ok = num_tokens_match(a, b, rtol, log)
             elif kind == 'list':
                 ra, nb = a.split(','), b.split(',')
-                ok = len(ra) == len(nb) and all(tokens_match(x, y) for x, y in zip(ra, nb))
+                ok = len(ra) == len(nb) and all(tokens_match(x, y, rtol, log)
+                                                for x, y in zip(ra, nb))
             else:
                 ok = a == b
             if not ok:
@@ -359,7 +443,7 @@ def output_name(ref_name):
     return name
 
 
-def compare_dirs(ref, new, errors, diffs=None, ignore=()):
+def compare_dirs(ref, new, errors, diffs=None, ignore=(), rtol_rules=(), dropped=None):
     rfiles = {output_name(f): f for f in os.listdir(ref)}
     nfiles = {output_name(f): f for f in os.listdir(new)} if os.path.isdir(new) else {}
     for name in sorted(rfiles):
@@ -367,7 +451,7 @@ def compare_dirs(ref, new, errors, diffs=None, ignore=()):
             errors.append('%s: MISSING output file' % name)
             continue
         compare_files(os.path.join(ref, rfiles[name]), os.path.join(new, nfiles[name]),
-                      errors, diffs, name, ignore)
+                      errors, diffs, name, ignore, rtol_rules, dropped)
     for name in sorted(set(nfiles) - set(rfiles)):
         errors.append('%s: unexpected output file' % name)
 
@@ -381,9 +465,15 @@ def main():
                     help='drop this "## KEY = value" log line from both sides (repeatable)')
     ap.add_argument('--summary', action='store_true',
                     help='print the summary of matrix file REF and exit')
+    ap.add_argument('--rtol', action='append', default=[], metavar='GLOB=RTOL',
+                    help='relative tolerance for output files matching GLOB (repeatable)')
     ap.add_argument('ref')
     ap.add_argument('new', nargs='?')
     a = ap.parse_args()
+    rtol_rules = []
+    for r in a.rtol:
+        pattern, _, val = r.rpartition('=')
+        rtol_rules.append((pattern, float(val)))
     if a.summary:
         for k, v in matrix_summary(a.ref):
             print('%s\t%s' % (k, v))
@@ -393,9 +483,9 @@ def main():
     errors, diffs = [], ([] if a.diff else None)
     ignore = tuple(a.ignore_log_key)
     if os.path.isdir(a.ref):
-        compare_dirs(a.ref, a.new, errors, diffs, ignore)
+        compare_dirs(a.ref, a.new, errors, diffs, ignore, rtol_rules)
     else:
-        compare_files(a.ref, a.new, errors, diffs, ignore=ignore)
+        compare_files(a.ref, a.new, errors, diffs, ignore=ignore, rtol_rules=rtol_rules)
     if a.diff:
         print('file,column,max_abs_diff,max_rel_diff,n_outside_tolerance')
         for f, c, mabs, mrel, nbad in diffs:

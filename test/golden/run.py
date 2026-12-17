@@ -15,6 +15,13 @@ Exit status is 0 only if every case is pass, xfail or XPASS (XPASS is fatal with
 --strict-xfail; it is not by default because some expected failures depend on the GSL
 version, see README).
 Kinship and eigenvector matrices are stored in expected/ as summaries (compare.py).
+
+Thread rules (thread_rules.tsv, by mode) apply when --threads >= min_threads:
+  run-only     the case runs (crash check) but its outputs are not compared; a case that
+               reads the outputs of a run-only case is run-only as well;
+  rtol=X       files matching the glob use relative tolerance X instead of 1e-6.
+The rule applied to each case is written to results.csv (column `rule`), and the log keys
+ignored for each case are printed and written to results.csv (column `ignored_log_keys`).
 """
 import argparse
 import csv
@@ -39,6 +46,40 @@ def load_cases(path):
     with open(path) as f:
         rows = list(csv.DictReader(f, delimiter='\t'))
     return [r for r in rows if r['id'] and not r['id'].startswith('#')]
+
+
+def load_thread_rules(path):
+    """[{mode, min_threads, files, rule, reason}] from thread_rules.tsv."""
+    with open(path) as f:
+        rows = [r for r in csv.DictReader(f, delimiter='\t') if r['mode']]
+    for r in rows:
+        r['min_threads'] = int(r['min_threads'])
+        if r['rule'] != 'run-only' and not r['rule'].startswith('rtol='):
+            raise ValueError('%s: unknown rule %r' % (path, r['rule']))
+    return rows
+
+
+def case_rules(case, threads, rules, run_only_ids):
+    """Rules for one case at `threads` BLAS threads.
+
+    Returns (label, run_only, rtol_rules); run_only_ids holds the cases already found to
+    be run-only (their outputs are not checked, so neither are outputs derived from them).
+    """
+    labels, run_only, rtol_rules = [], False, []
+    for r in rules:
+        if r['mode'] != case['mode'] or threads < r['min_threads']:
+            continue
+        if r['rule'] == 'run-only':
+            run_only = True
+            labels.append('run-only')
+        else:
+            rtol_rules.append((r['files'], float(r['rule'].split('=', 1)[1])))
+            labels.append('%s %s' % (r['files'], r['rule']))
+    deps = [d for d in DEP_RE.findall(case['args']) if d in run_only_ids]
+    if deps and not run_only:
+        run_only = True
+        labels.append('run-only (reads %s)' % ','.join(sorted(set(deps))))
+    return '; '.join(labels), run_only, rtol_rules
 
 
 def materialise_data(data_dir, out):
@@ -94,12 +135,15 @@ def main():
     ap.add_argument('--expected', default=os.path.join(HERE, 'expected'))
     ap.add_argument('--example', default=os.path.join(HERE, '..', '..', 'example'))
     ap.add_argument('--threads', type=int, default=1)
+    ap.add_argument('--thread-rules', default=os.path.join(HERE, 'thread_rules.tsv'))
     ap.add_argument('--only', default='')
     ap.add_argument('--strict-xfail', action='store_true',
                     help='treat XPASS as a failure')
     ap.add_argument('--update', action='store_true',
                     help='write outputs of passing cases to --expected instead of comparing')
     a = ap.parse_args()
+    if a.update and a.threads != 1:
+        ap.error('--update writes references, which come from 1-thread runs only')
 
     gemma = os.path.abspath(a.gemma)
     out = os.path.abspath(a.out)
@@ -110,6 +154,8 @@ def main():
                OMP_NUM_THREADS=str(a.threads))
 
     cases = load_cases(a.cases)
+    rules = load_thread_rules(a.thread_rules)
+    run_only_ids = set()
     if a.only:
         keep = set(a.only.split(','))
         cases = [c for c in cases if c['id'] in keep]
@@ -120,7 +166,7 @@ def main():
     with open(res_path, 'w', newline='') as rf:
         w = csv.writer(rf)
         w.writerow(['case_id', 'command', 'mode', 'input_format', 'runtime_s',
-                    'peak_rss_kb', 'status', 'note'])
+                    'peak_rss_kb', 'status', 'rule', 'note', 'ignored_log_keys'])
         for c in cases:
             cid = c['id']
             ignore = tuple(k.strip() for k in (c.get('ignore') or '').split(';') if k.strip())
@@ -133,6 +179,10 @@ def main():
             cmdline = 'gemma ' + c['args']
             runtime = rss = ''
             note = ''
+            rule, run_only, rtol_rules = case_rules(c, a.threads, rules, run_only_ids)
+            if run_only:
+                run_only_ids.add(cid)
+            dropped = set()
             if missing:
                 status, note = 'skipped', 'needs ' + ','.join(missing)
             else:
@@ -150,20 +200,33 @@ def main():
                     if a.update:
                         save_expected(case_out, exp_dir)
                         status = 'pass'
+                    elif run_only:
+                        status, note = 'pass', 'ran; outputs not compared (%s)' % rule
                     elif not os.path.isdir(exp_dir):
                         status, note = 'FAIL', 'no reference in expected/'
                     else:
                         errors = []
-                        compare.compare_dirs(exp_dir, case_out, errors, ignore=ignore)
+                        compare.compare_dirs(exp_dir, case_out, errors, ignore=ignore,
+                                             rtol_rules=rtol_rules, dropped=dropped)
                         status = 'FAIL' if errors else 'pass'
                         note = '; '.join(errors[:3])
                         if errors:
                             with open(os.path.join(out, '_logs', cid + '.compare'), 'w') as f:
                                 f.write('\n'.join(errors) + '\n')
             counts[status] = counts.get(status, 0) + 1
-            w.writerow([cid, cmdline, c['mode'], c['format'], runtime, rss, status, note])
+            build_keys = sorted(dropped & compare.LOG_IGNORE_KEYS)
+            case_keys = sorted(dropped - compare.LOG_IGNORE_KEYS)
+            keys = '; '.join(build_keys + case_keys)
+            w.writerow([cid, cmdline, c['mode'], c['format'], runtime, rss, status, rule,
+                        note, keys])
             rf.flush()
-            print('%-28s %-7s %6ss %s' % (cid, status, runtime, note), flush=True)
+            print('%-28s %-7s %6ss %s%s' % (cid, status, runtime,
+                                            '[%s] ' % rule if rule else '', note), flush=True)
+            if dropped:
+                print('    ignored log keys: build/timing: %s%s'
+                      % (', '.join(build_keys) or '-',
+                         '; case (cases.tsv): ' + ', '.join(case_keys) if case_keys else ''),
+                      flush=True)
 
     print('summary: ' + ' '.join('%s=%d' % kv for kv in sorted(counts.items())))
     print('results: ' + res_path)
