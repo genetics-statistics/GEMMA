@@ -775,8 +775,8 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     for (int i = 0; i < ni_total; ++i) {
       ch_ptr = strtok(NULL, " ,\t");
       if (ch_ptr == NULL)
-        fail_msg(parse_where() + " (SNP " + rs + "): " + to_string(i) +
-                 " genotype value(s), but " + to_string(ni_total) +
+        fail_msg(parse_where() + ": too few genotypes for SNP " + rs + ": " +
+                 to_string(i) + " genotype value(s), but " + to_string(ni_total) +
                  " individuals in the phenotype file. Each line needs one genotype "
                  "per individual, in the order of the phenotype file (#282).");
       if (indicator_idv[i] == 0)
