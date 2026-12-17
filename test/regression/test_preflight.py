@@ -45,14 +45,17 @@ class Preflight(GemmaTest):
     def test_collinear_covariates(self):
         self.fixture()
         r = random.Random(5)
-        v = [r.gauss(0, 1) for _ in range(30)]
+        v = [round(r.gauss(0, 1), 4) for _ in range(30)]  # 2 * v is exact in %.4f
         self.write('c.txt', ''.join('1\t%.4f\t%.4f\t%.4f\n' % (x, r.gauss(0, 1), 2 * x)
                                     for x in v))
         p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-c', 'c.txt',
                             '-lm', '1'], 'cvt')
         self.assertIn('WARNING', p.stdout)
         self.assertIn('collinear', p.stdout)
-        self.assertIn('column 4', p.stdout)  # 2 x column 2: the last column in pivot order
+        # column 4 = 2 x column 2; pivoting decides which of the two is named first
+        self.assertTrue('column 2 is a linear combination of column(s) 4' in p.stdout or
+                        'column 4 is a linear combination of column(s) 2' in p.stdout,
+                        p.stdout)
 
     def test_full_rank_covariates_no_warning(self):
         _, _, cvt = self.fixture()

@@ -22,6 +22,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <sstream>
 #include <iostream>
 #include <string>
 #include <sys/stat.h>
@@ -73,6 +74,39 @@ void gemma_gsl_error_handler (const char * reason,
   cerr << "GSL ERROR: " << reason << " in " << file
        << " at line " << line << " errno " << gsl_errno <<endl;
   std::raise(SIGINT); // keep the stack trace for gdb
+}
+
+// Pre-flight check of K (#72): pairs of analysed individuals whose relatedness
+// correlation K_ij / sqrt(K_ii K_jj) is above 0.99 are duplicated samples (or clones,
+// identical twins, inbred lines of the same strain). Warning only.
+static void check_K_near_identical(const gsl_matrix *K) {
+  size_t n = K->size1, pairs = 0, first_i = 0, first_j = 0;
+  for (size_t i = 0; i < n; i++) {
+    double kii = gsl_matrix_get(K, i, i);
+    if (kii <= 0)
+      continue;
+    for (size_t j = i + 1; j < n; j++) {
+      double kjj = gsl_matrix_get(K, j, j);
+      if (kjj <= 0)
+        continue;
+      if (gsl_matrix_get(K, i, j) / sqrt(kii * kjj) > 0.99) {
+        if (pairs == 0) {
+          first_i = i;
+          first_j = j;
+        }
+        pairs++;
+      }
+    }
+  }
+  if (pairs > 0) {
+    std::ostringstream m;
+    m << "the relatedness matrix has " << pairs << " pair(s) of near-identical "
+      << "individuals (correlation above 0.99), e.g. analysed individuals "
+      << first_i + 1 << " and " << first_j + 1 << ": duplicated samples, clones or "
+      << "individuals of the same inbred strain. If they are duplicates, keep one of "
+      << "each pair (#72).";
+    warning_msg(m.str());
+  }
 }
 
 #if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
@@ -2590,6 +2624,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         cout << "error! fail to read kinship/relatedness file. " << endl;
         return;
       }
+      check_K_near_identical(G);
 
       // center matrix G
       CenterMatrix(G);
