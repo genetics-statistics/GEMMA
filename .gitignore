@@ -15,3 +15,4 @@ contrib/
 test/golden/output/
 test/golden/output/
 __pycache__/
+src/version.h
