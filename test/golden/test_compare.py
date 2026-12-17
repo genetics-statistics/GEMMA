@@ -129,6 +129,28 @@ class Files(unittest.TestCase):
         self.assertEqual(self.compare(ref, new, rtol_rules=[('*.assoc.txt', 1e-5)]), [])
         self.assertTrue(self.compare(ref, new, rtol_rules=[('*.log.txt', 1e-5)]))
 
+    def test_rtol_rule_by_column(self):
+        # "glob:col1,col2" applies only to the named columns (decision 1, v04)
+        ref = 'rs\tl_mle\tp_lrt\nrs1\t2.700000e-04\t5.000000e-01\n'
+        lam = 'rs\tl_mle\tp_lrt\nrs1\t2.701000e-04\t5.000000e-01\n'
+        pval = 'rs\tl_mle\tp_lrt\nrs1\t2.700000e-04\t5.001000e-01\n'
+        rules = [('*.assoc.txt:l_mle,l_remle', 1e-3)]
+        self.assertTrue(self.compare(ref, lam))
+        self.assertEqual(self.compare(ref, lam, rtol_rules=rules), [])
+        errors = self.compare(ref, pval, rtol_rules=rules)
+        self.assertTrue(any('column p_lrt' in e for e in errors), errors)
+        self.assertTrue(self.compare(ref, lam, rtol_rules=[('*.log.txt:l_mle', 1e-3)]))
+        # a relative difference above 1e-3 still fails
+        big = 'rs\tl_mle\tp_lrt\nrs1\t2.710000e-04\t5.000000e-01\n'
+        self.assertTrue(self.compare(ref, big, rtol_rules=rules))
+
+    def test_rtol_for_column(self):
+        rules = [('*.assoc.txt:l_mle,l_remle', 1e-3), ('*.assoc.txt', 1e-5)]
+        self.assertEqual(C.rtol_for('a.assoc.txt', rules, 'l_remle'), 1e-3)
+        self.assertEqual(C.rtol_for('a.assoc.txt', rules, 'beta'), 1e-5)
+        self.assertEqual(C.rtol_for('a.assoc.txt', rules[:1], 'beta'), C.RTOL)
+        self.assertEqual(C.rtol_for('a.assoc.txt', rules[:1]), C.RTOL)
+
     def test_fixed_point_column_vs_log_value(self):
         # decision 4 (v03): one unit in the last digit passes a %g log value, not af
         errors = self.compare('rs\taf\nrs1\t0.342\n', 'rs\taf\nrs1\t0.343\n')
@@ -181,9 +203,22 @@ class ThreadRules(unittest.TestCase):
         self.assertEqual(C.rtol_for('m.assoc.txt', rtol), 1e-5)
         self.assertEqual(C.rtol_for('m.log.txt', rtol), C.RTOL)
 
-    def test_lmm_unchanged(self):
-        self.assertEqual(R.case_rules(self.case('l', 'lmm'), 4, self.rules, set()),
-                         ('', False, []))
+    def test_lmm_lambda_rtol(self):
+        # decision 1 (v04): at more than 1 thread only l_mle and l_remle use rtol 1e-3
+        for mode in ('lmm', 'gxe'):
+            label, run_only, rtol = R.case_rules(self.case('l', mode), 4, self.rules, set())
+            self.assertFalse(run_only)
+            self.assertEqual(rtol, [('*.assoc.txt:l_mle,l_remle', 1e-3)])
+            self.assertEqual(C.rtol_for('l.assoc.txt', rtol, 'l_mle'), 1e-3)
+            self.assertEqual(C.rtol_for('l.assoc.txt', rtol, 'l_remle'), 1e-3)
+            for col in ('beta', 'se', 'p_wald', 'p_lrt', 'p_score', 'logl_H1'):
+                self.assertEqual(C.rtol_for('l.assoc.txt', rtol, col), C.RTOL)
+            self.assertEqual(C.rtol_for('l.log.txt', rtol, 'l_mle'), C.RTOL)
+
+    def test_other_modes_unchanged(self):
+        for mode in ('lm', 'kinship', 'eigen', 'vc', 'predict', 'filter'):
+            self.assertEqual(R.case_rules(self.case('x', mode), 4, self.rules, set()),
+                             ('', False, []))
 
     def test_run_only_is_inherited_by_dependants(self):
         c = self.case('p', 'predict', '-epm {out}/b/b.param.txt -k {out}/k/k.cXX.txt')
