@@ -4,7 +4,7 @@ import random
 import unittest
 
 from regress import GemmaTest, bimbam_fixture
-from test_308_failed_fit import make_fileset
+import test_309_safe_sqrt
 
 
 class ThreadsMvlmm(GemmaTest):
@@ -25,7 +25,7 @@ class ThreadsMvlmm(GemmaTest):
                        '-k', 'output/k.cXX.txt', '-lmm', mode], 'm' + mode)
 
     def test_plink(self):
-        make_fileset(self, 'd')
+        test_309_safe_sqrt.make_fileset(self, 'd', 100, 300, 3)
         r = random.Random(9)  # an independent second phenotype
         fam = open(self.path('d.fam')).read().splitlines()
         self.write('d.fam', '\n'.join('%s %.4f' % (ln, r.gauss(0, 1)) for ln in fam) + '\n')
