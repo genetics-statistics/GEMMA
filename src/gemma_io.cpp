@@ -634,6 +634,77 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
   return true;
 }
 
+SnpFilterCounts &snp_filter_counts() {
+  static SnpFilterCounts counts;
+  return counts;
+}
+
+void SnpFilterCounts::add(const string &chr, SnpFilter f) {
+  auto it = by_chr.find(chr);
+  if (it == by_chr.end()) {
+    chr_order.push_back(chr);
+    it = by_chr.insert(make_pair(chr, vector<size_t>(SF_N, 0))).first;
+  }
+  it->second[f]++;
+}
+
+size_t SnpFilterCounts::total(SnpFilter f) const {
+  size_t n = 0;
+  for (const auto &kv : by_chr)
+    n += kv.second[f];
+  return n;
+}
+
+size_t SnpFilterCounts::n_read() const {
+  size_t n = 0;
+  for (int f = 0; f < SF_N; f++)
+    n += total((SnpFilter)f);
+  return n;
+}
+
+// Filter report for stdout and the log: one "key = value" line per filter and, if
+// per_chr, one line per chromosome. Written only if genotypes were filtered.
+void WriteSnpFilterReport(ostream &out, const PARAM &cPar, bool per_chr) {
+  const SnpFilterCounts &c = snp_filter_counts();
+  if (c.n_read() == 0)
+    return;
+  const bool maf_on = cPar.maf_level != -1; // -notsnp switches -maf and -hwe off
+  const bool r2_on = c.total(SF_R2) > 0 || cPar.n_cvt > 1;
+  out << "## SNPs removed by each filter (a SNP is counted once, at the first "
+      << "filter it fails):" << endl;
+  out << "##   not in the -snps list = " << c.total(SF_SNPS) << endl;
+  out << "##   missingness above -miss " << cPar.miss_level << " = "
+      << c.total(SF_MISS) << endl;
+  if (maf_on)
+    out << "##   minor allele frequency below -maf " << cPar.maf_level << " = "
+        << c.total(SF_MAF) << endl;
+  out << "##   monomorphic = " << c.total(SF_MONO) << endl;
+  if (maf_on && cPar.hwe_level != 0)
+    out << "##   HWE p-value below -hwe " << cPar.hwe_level << " = "
+        << c.total(SF_HWE) << endl;
+  if (r2_on)
+    out << "##   r2 with the covariates above -r2 " << cPar.r2_level << " = "
+        << c.total(SF_R2) << endl;
+  out << "##   analyzed after filtering = " << c.total(SF_KEPT) << endl;
+  // beta is per copy of allele1 (BIMBAM column 2, PLINK .bim column 5) (#240, #248)
+  out << "## analyzed SNPs with allele1 frequency above 0.5 = "
+      << c.n_allele1_major << endl;
+  if (!per_chr)
+    return;
+  out << "## SNPs per chromosome (total, then removed by -snps, -miss, -maf, "
+      << "monomorphic, -hwe, -r2, then analyzed):" << endl;
+  for (const auto &chr : c.chr_order) {
+    const vector<size_t> &v = c.by_chr.at(chr);
+    size_t total = 0;
+    for (auto n : v)
+      total += n;
+    out << "##   chr " << chr << " = " << total;
+    for (auto n : v)
+      out << " " << n;
+    out << endl;
+  }
+}
+
 // Read bimbam mean genotype file, the first time, to obtain #SNPs for
 // analysis (ns_test) and total #SNP (ns_total).
 bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
@@ -718,6 +789,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
                        0,    -9, -9, 0,  0,     file_pos};
       snpInfo.push_back(sInfo);
       indicator_snp.push_back(0);
+      snp_filter_counts().add(mapRS2chr.count(rs) ? mapRS2chr[rs] : "-9", SF_SNPS);
 
       file_pos++;
       continue;
@@ -805,18 +877,21 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     // -miss flag
     if ((double)n_miss / (double)ni_test > miss_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_MISS);
       continue;
     }
 
     // -maf flag
     if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_MAF);
       continue;
     }
 
     // remove genotype lines that are identical to the one read before
     if (flag_poly != 1) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_MONO);
       continue;
     }
 
@@ -824,6 +899,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     if (hwe_level != 0 && maf_level != -1) {
       if (CalcHWE(n_0, n_2, n_1) < hwe_level) {
         indicator_snp.push_back(0);
+        snp_filter_counts().add(chr, SF_HWE);
         continue;
       }
     }
@@ -846,11 +922,15 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     // only one column, of 1s (-r2 flag)
     if (W->size2 != 1 && v_w / v_x > r2_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_R2);
       continue;
     }
 
     indicator_snp.push_back(1);
     ns_test++;
+    snp_filter_counts().add(chr, SF_KEPT);
+    if (maf > 0.5) // maf is the allele1 frequency here (#240)
+      snp_filter_counts().n_allele1_major++;
   }
 
   if (min_g != 0.0)
@@ -945,6 +1025,7 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
       snpInfo[t].maf = -9;
       snpInfo[t].file_position = t;
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_SNPS);
       continue;
     }
 
@@ -1006,22 +1087,26 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
 
     if ((double)n_miss / (double)ni_test > miss_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_MISS);
       continue;
     }
 
     if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_MAF);
       continue;
     }
 
     if ((n_0 + n_1) == 0 || (n_1 + n_2) == 0 || (n_2 + n_0) == 0) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_MONO);
       continue;
     }
 
     if (hwe_level != 0 && maf_level != -1) {
       if (CalcHWE(n_0, n_2, n_1) < hwe_level) {
         indicator_snp.push_back(0);
+        snp_filter_counts().add(snpInfo[t].chr, SF_HWE);
         continue;
       }
     }
@@ -1042,11 +1127,15 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
 
     if (W->size2 != 1 && v_w / v_x > r2_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_R2);
       continue;
     }
 
     indicator_snp.push_back(1);
     ns_test++;
+    snp_filter_counts().add(snpInfo[t].chr, SF_KEPT);
+    if (maf > 0.5) // maf is the allele1 frequency here (#240)
+      snp_filter_counts().n_allele1_major++;
   }
 
   gsl_vector_free(genotype);
