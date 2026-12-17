@@ -200,7 +200,11 @@ GitHub API. Pushing and `gh` will probably not work: test once with
 `git push --dry-run origin HEAD` and `gh auth status`. If pushing fails, commit to local
 branches and queue each PR as a file in `GEMMA/pr-queue/` (excluded from git via
 `.git/info/exclude`): line 1 `branch: <name>`, line 2 `title: <title>`, line 3
-`labels: <comma-separated or empty>`, line 4 blank, then the PR body. Xiang runs
+`labels: <comma-separated or empty>`, optional line 4 `base: <branch>` (default
+`master`; for stacked PRs the parent PR's branch), a blank line, then the PR body.
+Stacked PRs are merged with merge commits; head branches are deleted automatically, so
+GitHub retargets the children. The script updates existing remote branches with
+`--force-with-lease`. Xiang runs
 `doc/dev/push_prs.sh` from a normal shell to push them all and open the PRs.
 
 ### Session records
