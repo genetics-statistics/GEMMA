@@ -15,10 +15,12 @@ from test_308_failed_fit import make_fileset
 class Threads(GemmaTest):
     def same(self, args, name):
         for t in ('1', '4'):
-            self.gemma(args + ['-threads', t], '%s_t%s' % (name, t))
+            p = self.gemma(args + ['-threads', t], '%s_t%s' % (name, t))
         self.assertEqual(self.output(name + '_t1', '.assoc.txt'),
                          self.output(name + '_t4', '.assoc.txt'), name)
-        self.assertEqual(self.log_value(name + '_t4', 'SNP threads'), '4')
+        # builds without OpenMP warn and run in one thread
+        expect = '1' if 'built without OpenMP' in p.stdout else '4'
+        self.assertEqual(self.log_value(name + '_t4', 'SNP threads'), expect)
 
     def test_plink_lmm_modes(self):
         make_fileset(self, 'd')
