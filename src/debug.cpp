@@ -66,6 +66,23 @@ bool is_debug_data_mode() { return debug_data_mode; };
 bool is_debug_dump_mode() { return debug_dump_mode; };
 bool is_no_check_mode() { return !debug_check; };
 bool is_check_mode() { return debug_check; };
+
+static int gsl_snp_depth = 0;
+static size_t gsl_snp_errors = 0;
+static std::string gsl_snp_first;
+static size_t failed_snps = 0;
+
+void gsl_snp_scope_begin() { gsl_snp_depth++; }
+void gsl_snp_scope_end() { gsl_snp_depth--; }
+bool in_gsl_snp_scope() { return gsl_snp_depth > 0; }
+void gsl_snp_record_error(const char *reason, const char *file, int line) {
+  if (gsl_snp_errors++ == 0)
+    gsl_snp_first = std::string(reason) + " (" + file + ", line " + std::to_string(line) + ")";
+}
+size_t gsl_snp_error_count() { return gsl_snp_errors; }
+std::string gsl_snp_first_error() { return gsl_snp_first; }
+void count_failed_snp() { failed_snps++; }
+size_t failed_snp_count() { return failed_snps; }
 bool is_fpe_check_mode() { return debug_fpe_check; };
 bool is_strict_mode() { return debug_strict; };
 bool is_quiet_mode() { return debug_quiet; };
