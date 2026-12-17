@@ -155,7 +155,7 @@ std::istream &safeGetline(std::istream &is, std::string &t) {
 static void check_bimbam_genotype(const char *tok, const string &rs, int i,
                                   int n, const char *file) {
   if (tok == NULL) {
-    cerr << "**** FAILED: too few genotypes for SNP " << rs << " in " << file
+    cerr << "ERROR: too few genotypes for SNP " << rs << " in " << file
          << ": found " << i << ", expected " << n
          << " (one per individual in the phenotype file)" << endl;
     exit(EXIT_FAILURE);
@@ -165,7 +165,7 @@ static void check_bimbam_genotype(const char *tok, const string &rs, int i,
   char *end;
   double g = strtod(tok, &end);
   if (end == tok || *end != '\0' || !std::isfinite(g)) {
-    cerr << "**** FAILED: invalid genotype '" << tok << "' for SNP " << rs
+    cerr << "ERROR: invalid genotype '" << tok << "' for SNP " << rs
          << ", individual " << i + 1 << " in " << file
          << ": genotypes must be numbers (0 to 2) or NA for a missing value"
          << endl;
