@@ -1,0 +1,216 @@
+# GEMMA: instructions for Claude Code
+
+GEMMA (Genome-wide Efficient Mixed Model Association) is Xiang Zhou's software for linear
+mixed models in GWAS. This repository (`genetics-statistics/GEMMA`) is the main, actively
+maintained version. PanGEMMA is a separate project by Pjotr Prins: do not modify it, port
+code from it, or refer users to it unless Xiang asks.
+
+**Goal:** release GEMMA 1.0, a modernised, faster, easier-to-use GEMMA, with every open
+issue addressed. Work plan: `doc/dev/ROADMAP.md`. Issue queue: `doc/dev/ISSUE_TRIAGE.md`.
+Work arrives as `HANDOFF_gemma_<version>.md` files, one per phase or part of a phase; the
+current handoff defines the scope and the stopping point of a session.
+
+## Decisions already made by Xiang (do not ask again)
+
+1. **Backward compatibility.** All existing flags, input formats, output file names and
+   output columns keep working unchanged. New behaviour is opt-in through new flags.
+2. **Numerical reproducibility.** Every change reproduces v0.98.5 results within the
+   tolerance below on the golden tests. Only deliberate bug fixes may change results; each
+   such change is recorded in `test/golden/CHANGES.md` and `RELEASE-NOTES.md` with the
+   issue number and Xiang's approval.
+3. **Version.** The next release is GEMMA 1.0.
+4. **README.** Remove the "development has moved to PanGEMMA" note. GEMMA is maintained here.
+5. **Scope of 1.0.** Bug fixes, speed, CI, documentation, plus: multithreading; VCF/BCF,
+   BGEN and PLINK 2 (pgen) input; built-in LOCO; thin R and Python wrappers.
+6. **Golden references** (2026-12-16): at most 20 MB gzipped in the repo. Association,
+   BSLMM, VC and filtered log files in full; kinship and eigenvector matrices as a
+   deterministic summary (dimensions, trace, sum, Frobenius norm, max |entry|, fixed
+   row/column subsample) or on `-nind`/`-snps` subsets. Eigenvalues compared directly;
+   eigenvectors only after fixing each column's sign (or via U·diag(D)·Uᵀ).
+7. **Tooling** (2026-12-16): Catch2 v2.13.10 single header vendored in `contrib/` (no
+   download in CI, so offline package builds work). The old stale/support bots are not
+   activated (deleted); questions go to GitHub Discussions (enabled).
+8. **Repository settings** (2026-12-16): ruleset on `master`: PR required (0 approvals),
+   squash merges only, no force pushes or deletions. Required status checks are added by
+   Xiang once the new CI has run.
+
+## Codebase map (commit ce5e778)
+
+| Path | Contents |
+|---|---|
+| `src/gemma.cpp` (128 KB) | Command-line parsing, help text, dispatch to analyses |
+| `src/param.cpp/.h` | Parameters, checks, SNP/individual filtering (`CheckParam`, `ProcessCvtPhen`) |
+| `src/gemma_io.cpp/.h` | All readers/writers: BIMBAM, PLINK, phenotype, covariate, annotation, kinship |
+| `src/lmm.cpp/.h` | Univariate LMM (Zhou & Stephens 2012): eigendecomposition, λ optimisation (Brent/Newton), Wald/LRT/score tests, `-gxe`, `-loco` |
+| `src/mvlmm.cpp/.h` (166 KB) | Multivariate LMM (Zhou & Stephens 2014) |
+| `src/bslmm.cpp`, `bslmmdap.cpp` | BSLMM MCMC (Zhou, Carbonetto & Stephens 2013) |
+| `src/vc.cpp/.h` | Variance components: HE regression, REML AI, MQS with summary statistics (Zhou 2017) |
+| `src/lm.cpp`, `logistic.cpp`, `prdt.cpp`, `ldr.cpp`, `varcov.cpp` | Linear model, logistic, prediction, LDR, LD/var-cov |
+| `src/mathfunc.cpp`, `lapack.cpp`, `fastblas.cpp` | Numerical helpers (`safe_sqrt`, BLAS/LAPACK wrappers) |
+| `src/debug.cpp/.h` | `enforce` macros, floating-point exception checks |
+| `src/gzstream.*` | gzip stream reading (LGPL, vendored) |
+| `test/dev_tests.rb` | Ruby integration tests run by `make check` |
+| `test/*.sh`, `test/src/` | shunit2 suites (legacy), Catch 1.9.7 unit tests |
+| `test/data/` | Data for issues 26, 188, 243, correlated phenotypes |
+| `example/` | mouse_hs1940 (BIMBAM + PLINK), BXD, HLC |
+| `Makefile` | GSL 2.x, OpenBLAS, zlib; `-std=gnu++11`; targets `release`, `debug`, `static`, `check` |
+| `.github/workflows/c-cpp.yml` | CI (Ubuntu only; failing on master as of ce5e778) |
+| `doc/manual.tex/.pdf` | User manual (LaTeX) |
+
+## Non-negotiable rules
+
+**Golden tests before any change to `src/`.** Phase 0 builds a golden-output harness from
+the v0.98.5 code (commit ce5e778). No PR that changes `src/` merges unless
+`make golden-check` passes.
+
+**Tolerance.** Rows and row order must match exactly; string and integer columns must
+match exactly. Numeric columns: `|new − ref| ≤ 1e-10 + 1e-6·|ref|`. `nan` must match
+`nan`. Columns are compared by name, and a missing or renamed column is a hard failure,
+never a skip. BSLMM with a fixed `-seed` must give identical output as long as the
+sequence of random-number calls is unchanged; any change that alters RNG consumption
+needs Xiang's approval and a documented looser comparison of posterior summaries. If the
+1-thread vs multi-thread BLAS comparison in Phase 0 shows differences above this
+tolerance on unmodified code, report the numbers to Xiang; never loosen the tolerance
+on your own.
+
+**Threads must not change results.** Per-SNP parallel loops give output identical to
+the single-threaded run, in the same row order. Parallel reductions (e.g. kinship) use a
+fixed block order so results are within tolerance for any thread count. Golden tests run
+with 1 and 4 threads.
+
+**Small, single-purpose PRs.** One issue or one coherent change per PR. Never mix
+reformatting or refactoring with behaviour changes. A refactor PR must pass the golden
+tests unchanged.
+
+**Bug fixes are test-first.** Commit a failing regression test (minimal synthetic fixture),
+then the fix. Use `Fixes #NNN` in the PR body.
+
+**Statistical changes need Xiang.** Label the PR `needs-xiang` and do not merge it
+without his approval if it touches: likelihoods, optimisers or their settings, test
+statistics, estimators, defaults, RNG usage, or any change to golden outputs. Write the
+math in the PR description. Items already known to need this: #308, #309, #94, #292,
+PR #269, the built-in LOCO design, and any optimiser change in mvLMM.
+
+**Dependencies.** No new required dependencies. New input formats are optional at build
+time (e.g. `make WITH_HTSLIB=1`) or use small vendored libraries with GPL-3-compatible
+licences, recorded in `LICENSE`/`README`. The `Makefile` must keep working because
+Debian, Guix and Bioconda build with it.
+
+**GitHub etiquette.** Do not push to `master`; open PRs (or queue them, see below). Do not
+comment on or close issues until Xiang has approved the reply batch in `ISSUE_TRIAGE.md`
+section 4. Before posting any reply, verify every technical claim against the source
+code. Never commit user data from issues unless it is small, already public, and needed
+for a regression test; prefer synthetic fixtures.
+
+**Merge policy.** Xiang merges all PRs.
+Low-risk auto-merge: **off**. *(If Xiang changes this to "on", Claude Code may merge PRs
+that touch only `doc/`, `.github/`, `test/` or `README.md` once CI is green.)*
+
+**Keep records current.** Add every user-visible change under
+`## ChangeLog v1.0 (unreleased)` in `RELEASE-NOTES.md`. Tick boxes in `ROADMAP.md` as
+items land (in the PR that lands them).
+
+## Running on Bouchet (Yale YCRC)
+
+### Layout
+
+Everything for this project lives under one folder, and sessions start there, so the YCRC
+module (which only exposes the working directory) can see all of it.
+
+| What | Path (relative to the project folder) |
+|---|---|
+| Project folder (start sessions here) | `~/project_pi_xz735/xz735/claude_work/gemma/` |
+| Handoffs from Xiang | `HANDOFF_gemma_<version>.md` |
+| Git clone | `GEMMA/` |
+| Session state, dated entries | `PROJECT_STATUS.md` |
+| Log of files created outside git | `CHANGES_gemma.md` |
+| Job runs (one folder per run, never reused) | `runs/<tag>/` |
+| Return zips for Xiang | `returns/return_gemma_<version>.zip` |
+| Conda environment | `envs/gemma-dev` (+ `envs/gemma-dev.export.yml`) |
+| Simulated benchmark data | `data/bench/` |
+
+Scratch (`palmer_scratch`) is purged after 30 days; use it only for regenerable
+intermediates and copy anything needed into project space.
+
+### Where work runs
+
+- **Agent session** (1 CPU, 8 GB): editing, `git`, reading files, incremental builds after
+  small changes, a single GEMMA run on the example data, unit tests. Anything over about
+  5 CPU-minutes goes to a job.
+- **`devel`** (dev runs ≤ 2 h, ≤ 4 CPU / 60 GB): clean builds, `make check`,
+  `make golden-check`, sanitizer builds. The QOS allows **one submitted job per user
+  across all of Xiang's sessions** (other projects use it too). Check
+  `squeue --me -p devel -h` once before submitting; if a job is already there, submit to
+  `day` with a small request instead (e.g. `-c 4 --mem=16G -t 01:00:00`).
+- **`day`**: benchmarks and thread-scaling tests. Throttle arrays with `%8`.
+- Size `--time` and `--mem` at about 2× what `sacct` reported for the dev run.
+- Job scripts live in `GEMMA/doc/dev/slurm/` and activate
+  the project's `envs/gemma-dev` by absolute path.
+
+### Job discipline
+
+- **Freeze what a job runs.** At submission, build from a snapshot of a specific commit
+  (`git archive <sha>` into `runs/<tag>/src/`) or copy the binary to
+  `runs/<tag>/gemma_<shortsha>`, and copy the scripts into `runs/<tag>/`. Jobs never
+  read the live working tree, because you keep editing it.
+- **No polling.** After submitting, also submit
+  `sbatch --dependency=afterany:<ids>` that writes `runs/<tag>/STATUS_<tag>.txt` (state,
+  exit codes, `sacct` runtime and memory, pass/fail summary). Then continue with other
+  independent work and read the STATUS file when you need the result. If nothing
+  independent is left, record the job IDs in `PROJECT_STATUS.md` and stop. Never leave
+  the session watching `squeue`; maintenance reservations can hold jobs for days.
+- **Dev mode first for anything heavy.** Benchmarks and long runs start at the smallest
+  size; report runtime and memory from `sacct`, then stop and ask Xiang before scaling up.
+- **Failures don't abort a run.** Test/benchmark drivers skip a failed case, write tables
+  incrementally, and keep the `.out`/`.err` of every failure.
+- **Never overwrite.** Run tags and return versions are numeric (`v01`, `v02`, …; parts as
+  `v03_bench`). Never distinguish two tags by letter case only (Xiang's files sync to a
+  case-insensitive filesystem).
+- **Data rules.** Commercial coding agents are approved for low-risk data only. Use only
+  GEMMA's public example data, data attached to public GitHub issues, and simulated data.
+  Never read UKB, All of Us, MVP or any other individual-level data on the cluster.
+- Large downloads run as jobs, not in the agent session.
+
+### GitHub from inside the YCRC module
+
+The module hides SSH keys and strips token environment variables. Cloning and fetching
+the public repo over HTTPS works without credentials (including
+`git fetch origin pull/<n>/head:pr-<n>`), and issues can be read through the public
+GitHub API. Pushing and `gh` will probably not work: test once with
+`git push --dry-run origin HEAD` and `gh auth status`. If pushing fails, commit to local
+branches and queue each PR as a file in `GEMMA/pr-queue/` (excluded from git via
+`.git/info/exclude`): line 1 `branch: <name>`, line 2 `title: <title>`, line 3
+`labels: <comma-separated or empty>`, line 4 blank, then the PR body. Xiang runs
+`doc/dev/push_prs.sh` from a normal shell to push them all and open the PRs.
+
+### Session records
+
+- At the end of every session, add a dated entry to `PROJECT_STATUS.md`: what was done,
+  branches and queued PRs, running job IDs, what is next, decisions waiting for Xiang.
+- Log every file created outside git (environments, data, runs, returns) in
+  `CHANGES_gemma.md`.
+- At the end of each handoff, build `returns/return_gemma_<version>.zip` as the handoff
+  specifies: `REPORT_<version>.md` (numbers first, then caveats), CSV tables, STATUS files,
+  logs of every failed job, `CHANGES_gemma.md`, the list of branches/PRs, and the
+  environment export.
+- Claude Code keys history by absolute path; each handoff is self-contained, so start a
+  fresh conversation for a new handoff rather than resuming an old one.
+
+## Workflow
+
+- Build: `make -j` (release), `make debug`. Tests: `make check`; after Phase 0 also `make golden-check`.
+- Branch names: `fix/311-crlf`, `perf/kinship-blocked`, `feat/threads`, `docs/faq`, `ci/matrix`.
+- PR description: what and why; issues; golden-test result (pass, or the list of
+  deliberate changes); benchmark table for performance PRs; risks.
+- When blocked on a decision, record it in `PROJECT_STATUS.md`, label the PR
+  `needs-xiang`, and continue with the next independent item.
+
+## Methods references
+
+- Zhou X, Stephens M (2012). Genome-wide efficient mixed-model analysis for association studies. *Nat Genet* 44:821–824.
+- Zhou X, Carbonetto P, Stephens M (2013). Polygenic modeling with Bayesian sparse linear mixed models. *PLoS Genet* 9:e1003264.
+- Zhou X, Stephens M (2014). Efficient multivariate linear mixed model algorithms for genome-wide association studies. *Nat Methods* 11:407–409.
+- Zhou X (2017). A unified framework for variance component estimation with summary statistics in genome-wide association studies. *Ann Appl Stat* 11(4):2027–2051.
+
+Read the relevant paper's algorithm section before changing `lmm.cpp`, `mvlmm.cpp`,
+`bslmm.cpp` or `vc.cpp`, and cite the equation numbers you rely on in the PR.
