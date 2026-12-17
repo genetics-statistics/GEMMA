@@ -1,8 +1,9 @@
 """N2 (found by AddressSanitizer, v02): a -gxe (or -w) file with fewer rows than the
 phenotype file was read past the end of its vector in PARAM::ProcessCvtPhen and
 PARAM::CheckData (heap-buffer-overflow; undefined values decide which individuals are
-analysed).  Expected: no out-of-range read; a short file is still rejected by the existing check
-("number of rows in the gxe file do not match"), exit 1.  The out-of-range read itself is
+analysed).  Expected: no out-of-range read; a short file is still rejected, exit 1 (v03: with the N3 error
+naming the file and both row counts; v0.98.5: "number of rows in the gxe file do not
+match").  The out-of-range read itself is
 only visible to AddressSanitizer (job v02_sanitize2), so on v0.98.5 this test passes:
 it locks the behaviour that the fix must keep.
 """
@@ -25,7 +26,8 @@ class GxeLength(GemmaTest):
         p = self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-k', 'output/k.cXX.txt',
                         '-gxe', 'env.txt', '-lmm', '1'], 'short', check=False)
         self.assertEqual(p.returncode, 1, p.stdout[-1500:])
-        self.assertIn('number of rows in the gxe file do not match', p.stdout)
+        self.assertTrue('number of rows in the gxe file do not match' in p.stdout or
+                        ('ERROR' in p.stdout and 'env.txt' in p.stdout), p.stdout[-1500:])
 
     def test_full_gxe_file(self):
         self.write('env.txt', '\n'.join(str(i % 2) for i in range(40)) + '\n')
