@@ -32,6 +32,9 @@ class GenotypeTokens(GemmaTest):
             self.assertNotEqual(p.returncode, 0, '%s: exit 0\n%s' % (mode, p.stdout[-800:]))
             self.assertGreater(p.returncode, 0, '%s: killed by signal %d' % (mode, -p.returncode))
             self.assertIn(expect, p.stdout, '%s:\n%s' % (mode, p.stdout[-800:]))
+            # Phase 2 error style: one "ERROR:" line, no "**** FAILED:" (v04)
+            self.assertIn('ERROR: ', p.stdout, '%s:\n%s' % (mode, p.stdout[-800:]))
+            self.assertNotIn('**** FAILED', p.stdout, '%s:\n%s' % (mode, p.stdout[-800:]))
 
     def test_nan_token(self):
         lines = list(self.lines)
