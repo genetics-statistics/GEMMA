@@ -143,15 +143,15 @@ class Preflight(GemmaTest):
         # SNP with MAF 0.0025 gets about 100 times the weight of a common SNP
         self.rare_snp_fixture()
         p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '2', '-maf', '0'], 'k2')
-        self.assertIn('minor allele frequency below 0.01', p.stdout)
+        self.assertIn('are included in the standardized relatedness matrix', p.stdout)
         self.assertIn('1 SNP', p.stdout)
 
     def test_rare_snps_quiet_for_centred_K_and_default_maf(self):
         self.rare_snp_fixture()
         p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '1', '-maf', '0'], 'k1')
-        self.assertNotIn('minor allele frequency below', p.stdout)
+        self.assertNotIn('standardized relatedness matrix (-gk 2)', p.stdout)
         p = self.run_gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '2'], 'k2')
-        self.assertNotIn('minor allele frequency below', p.stdout)
+        self.assertNotIn('standardized relatedness matrix (-gk 2)', p.stdout)
 
 
 if __name__ == '__main__':
