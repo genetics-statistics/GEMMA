@@ -109,6 +109,35 @@ static void check_K_near_identical(const gsl_matrix *K) {
   }
 }
 
+// Pre-flight check of K (#72, "MAF problems"): the standardized relatedness matrix
+// (-gk 2) weights each SNP by 1 / (2p(1-p)), so SNPs with a very low minor allele
+// frequency (only possible when -maf is lowered below its default 0.01) can dominate
+// K. snpInfo[].maf holds the allele-1 frequency. Warning only.
+static void check_K_rare_snps(const PARAM &cPar) {
+  if (cPar.a_mode != M_KIN2)
+    return;
+  size_t rare = 0;
+  double min_maf = 1;
+  for (size_t t = 0; t < cPar.indicator_snp.size() && t < cPar.snpInfo.size(); t++) {
+    if (cPar.indicator_snp[t] == 0)
+      continue;
+    double f = cPar.snpInfo[t].maf;
+    double m = f < 0.5 ? f : 1 - f;
+    if (m < 0.01) {
+      rare++;
+      min_maf = m < min_maf ? m : min_maf;
+    }
+  }
+  if (rare > 0) {
+    std::ostringstream w;
+    w << rare << " SNP(s) with a minor allele frequency below 0.01 (lowest " << min_maf
+      << ") are included in the standardized relatedness matrix (-gk 2), which weights "
+      << "each SNP by 1/(2p(1-p)), so a few rare SNPs can dominate it. Use -maf 0.01 "
+      << "or the centred matrix (-gk 1) (#72).";
+    warning_msg(w.str());
+  }
+}
+
 #if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
 #include <openblas_config.h>
 #endif
@@ -1933,6 +1962,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
   // Generate Kinship matrix (optionally using LOCO)
   if (cPar.a_mode == M_KIN || cPar.a_mode == M_KIN2) {
     cout << "Calculating Relatedness Matrix ... " << endl;
+    check_K_rare_snps(cPar);
 
     gsl_matrix *G = gsl_matrix_safe_alloc(cPar.ni_total, cPar.ni_total);
     enforce_msg(G, "allocate G"); // just to be sure
