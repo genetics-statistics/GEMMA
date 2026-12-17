@@ -47,6 +47,11 @@ current handoff defines the scope and the stopping point of a session.
 12. **Uninitialised log values** (2026-12-16, v02) are fixed in 1.0: `ns_test` prints 0
     in `-vc` runs without genotypes; the BSLMM null-model `vg`/`ve` lines print `nan`
     (lines kept). Their keys then leave the `ignore` column of `test/golden/cases.tsv`.
+13. **λ and threads** (2026-12-17, v04): at more than 1 thread, the `l_mle` and `l_remle`
+    columns of LMM/GxE `*.assoc.txt` use relative tolerance 1e-3 (the likelihood can be
+    flat in λ). Everything else and all 1-thread comparisons are unchanged.
+14. **mvLMM golden case** (2026-12-17, v04): the 3-trait case uses a well-conditioned
+    trait combination; the old degenerate input is a regression test for a warning.
 
 ## Codebase map (commit ce5e778)
 
@@ -85,10 +90,10 @@ integer-form tokens or to scientific tokens with a zero mantissa). `nan` must ma
 never a skip. BSLMM with a fixed `-seed` must give identical output at 1 BLAS thread as
 long as the sequence of random-number calls is unchanged; any change that alters RNG
 consumption needs Xiang's approval and a documented looser comparison of posterior
-summaries. Thread rules (decisions 9 and 10) live in `test/golden/thread_rules.tsv`
+summaries. Thread rules (decisions 9, 10 and 13) live in `test/golden/thread_rules.tsv`
 (by mode, not by case): at more than 1 BLAS thread, BSLMM cases and the cases that read
-their outputs run without comparison, and mvLMM `*.assoc.txt` use relative tolerance
-1e-5. Log files are compared on their numeric lines except the build, version, BLAS,
+their outputs run without comparison, mvLMM `*.assoc.txt` use relative tolerance
+1e-5, and the LMM/GxE `l_mle`/`l_remle` columns use 1e-3. Log files are compared on their numeric lines except the build, version, BLAS,
 date and timing keys (exact list `LOG_IGNORE_KEYS` in `test/golden/compare.py`). Any
 other difference above tolerance, including a new thread-count dependence, is reported
 to Xiang; never loosen the tolerance on your own.
