@@ -80,6 +80,14 @@ bool test_forced_fit_failure(const std::string &rs, char fit);
 #else
 inline bool test_forced_fit_failure(const std::string &, char) { return false; }
 #endif
+
+// Test hook (-DGEMMA_TESTING only): with GEMMA_TEST_REPORT_THREADS set, the first
+// per-SNP batch prints the number of threads it runs in (v05 -threads tests).
+#ifdef GEMMA_TESTING
+void test_report_snp_threads(const char *what, int n);
+#else
+inline void test_report_snp_threads(const char *, int) {}
+#endif
 size_t failed_snp_count();
 struct GslSnpScope {
   GslSnpScope() { gsl_snp_scope_begin(); }

@@ -543,4 +543,14 @@ bool test_forced_fit_failure(const std::string &rs, char fit) {
   }();
   return fits.find(fit) != std::string::npos && snps.count(rs) > 0;
 }
+
+// See debug.h. Printed once per run.
+void test_report_snp_threads(const char *what, int n) {
+  static std::once_flag once;
+  if (std::getenv("GEMMA_TEST_REPORT_THREADS"))
+    std::call_once(once, [&] {
+      std::cerr << "**** TESTING: " << what << " per-SNP tests in " << n
+                << " thread(s)" << std::endl;
+    });
+}
 #endif
