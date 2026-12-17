@@ -4,6 +4,15 @@ see
 and
 [commits](https://github.com/genetics-statistics/GEMMA/commits/master).
 
+## ChangeLog v1.0 (unreleased)
+
+* CI: new GitHub Actions matrix (Ubuntu gcc/clang, macOS arm64) replacing the failing
+  `c-cpp.yml`; Travis configuration removed
+* Unit tests: vendored Catch2 v2.13.10 single header (`contrib/catch2-2.13.10/`, Boost
+  licence) replaces Catch 1.9.7, which no longer compiles with glibc >= 2.34; `make check`
+  no longer needs a system Catch (offline/package builds)
+* `test/dev_tests.rb` uses `Minitest::Test` (the `MiniTest` alias is gone in minitest >= 5.19)
+
 ## ChangeLog v0.98.6 (2021/--/--)
 
 * Added github-CI: https://github.com/genetics-statistics/GEMMA/actions

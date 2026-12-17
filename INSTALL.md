@@ -13,7 +13,8 @@ and it should give you the version.
 GEMMA runs on Linux, MAC OSX and Windows (with Docker). The runtime
 has the following dependencies:
 
-* C++ tool chain >= 5.5.0 (see Travis CI and we test with file .guix-dev-gcc-older)
+* C++ tool chain >= 5.5.0 (CI builds with current GCC and Clang, see
+  [.github/workflows/ci.yml](.github/workflows/ci.yml))
 * GNU Science library (GSL) 2.x (GEMMA dropped support for GSL 1.x)
 * blas/openblas
 * lapack
@@ -25,11 +26,11 @@ See below for installation on Guix.
 
 ### Debian and Ubuntu
 
-Travis-CI uses Ubuntu for testing. Check the test logs for version numbers.
+GitHub Actions builds and tests GEMMA on Ubuntu 24.04 (GCC and Clang) and macOS arm64
+(Homebrew). The packages it installs are listed in
+[.github/workflows/ci.yml](.github/workflows/ci.yml).
 
-[![Build Status](https://travis-ci.org/genetics-statistics/GEMMA.svg?branch=master)](https://travis-ci.org/genetics-statistics/GEMMA)
-
-Current settings can be found in [travis.yml](.travis.yml).
+[![CI](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml/badge.svg)](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml)
 
 ### Bioconda
 
@@ -79,7 +80,7 @@ on Linux, Windows and MacOS.
 ### Install from source
 
 Install listed dependencies (you may want to take hints from
-the Travis-CI [tests](./.travis.yml)) and run
+the CI [workflow](.github/workflows/ci.yml)) and run
 
 	make -j 4
 
