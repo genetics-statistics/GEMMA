@@ -38,6 +38,8 @@ Usage:
   compare.py --summary MATRIX        print the summary of a matrix file
   compare.py --rtol GLOB=RTOL ...    relative tolerance RTOL for files matching GLOB
                                      (the thread rules in thread_rules.tsv use this)
+  compare.py --atol GLOB=ATOL ...    values matching GLOB also pass when
+                                     |new - ref| <= ATOL (thread_rules.tsv atol=X)
 Exit status: 0 if everything matches, 1 otherwise.
 """
 import argparse
@@ -204,16 +206,18 @@ def within_last_digit(a, b):
     return d.is_finite() and d <= unit
 
 
-def num_tokens_match(a, b, rtol=RTOL, log=False):
+def num_tokens_match(a, b, rtol=RTOL, log=False, atol=None):
     """Reference token a and new token b of a numeric column: NA exactly, else within
-    the tolerance or (scientific tokens, or any log value) within one unit in the last
-    printed digit of a."""
+    the tolerance, or within atol (if given; finite values only), or (scientific tokens,
+    or any log value) within one unit in the last printed digit of a."""
     if NA in (a, b):
         return a == b
     try:
         r, n = to_float(a), to_float(b)
     except ValueError:
         return False
+    if atol is not None and math.isfinite(r) and math.isfinite(n) and abs(n - r) <= atol:
+        return True
     return close(r, n, rtol) or (last_digit_applies(a, log) and within_last_digit(a, b))
 
 
@@ -228,14 +232,14 @@ def list_pairs(rtoks, ntoks):
     return pairs
 
 
-def tokens_match(a, b, rtol=RTOL, log=False):
+def tokens_match(a, b, rtol=RTOL, log=False, atol=None):
     """Numeric tokens within tolerance, anything else (NA, integers, strings) exactly."""
     if is_number(a) and is_number(b) and not INT_RE.match(a):
-        return num_tokens_match(a, b, rtol, log)
+        return num_tokens_match(a, b, rtol, log, atol)
     return a == b
 
 
-def col_diff(rtoks, ntoks, rtol=RTOL, log=False):
+def col_diff(rtoks, ntoks, rtol=RTOL, log=False, atol=None):
     """(max abs diff, max rel diff, values outside tolerance) over a numeric column."""
     mabs = mrel = 0.0
     nbad = 0
@@ -252,7 +256,7 @@ def col_diff(rtoks, ntoks, rtol=RTOL, log=False):
                 nbad += 1
             continue
         r, n = to_float(a), to_float(b)
-        if not num_tokens_match(a, b, rtol, log):
+        if not num_tokens_match(a, b, rtol, log, atol):
             nbad += 1
         if math.isnan(r) or math.isnan(n) or math.isinf(r) or math.isinf(n):
             if not close(r, n):
@@ -360,22 +364,44 @@ def columns(path, ignore=(), dropped=None):
     return {h: [row[i] for row in body] for i, h in enumerate(header)}, len(body)
 
 
-def rtol_for(name, rtol_rules=()):
-    """Relative tolerance for output file `name`: the first matching (glob, rtol) rule."""
+def rtol_for(name, rtol_rules=(), column=None):
+    """Relative tolerance for `column` of output file `name`: the first matching rule.
+
+    A rule is (pattern, rtol); pattern is a file glob, or "glob:col1,col2" to apply the
+    rule to the named columns only (it never matches when `column` is None)."""
     for pattern, rtol in rtol_rules:
-        if fnmatch.fnmatch(name, pattern):
-            return rtol
+        glob, _, cols = pattern.partition(':')
+        if not fnmatch.fnmatch(name, glob):
+            continue
+        if cols and column not in cols.split(','):
+            continue
+        return rtol
     return RTOL
 
 
+def atol_for(name, atol_rules=(), column=None):
+    """Absolute tolerance for `column` of output file `name` (first matching rule, same
+    patterns as rtol_for), or None: a value also passes when |new - ref| <= atol."""
+    for pattern, atol in atol_rules:
+        glob, _, cols = pattern.partition(':')
+        if not fnmatch.fnmatch(name, glob):
+            continue
+        if cols and column not in cols.split(','):
+            continue
+        return atol
+    return None
+
+
 def compare_files(ref, new, errors, diffs=None, label=None, ignore=(), rtol_rules=(),
-                  dropped=None):
+                  dropped=None, atol_rules=()):
     """Compare NEW with REF; if REF is a matrix summary, NEW is the matrix itself.
 
-    rtol_rules: [(glob, rtol)] matched against the output file name (first match wins).
+    rtol_rules: [(glob, rtol)] matched against the output file name (first match wins);
+    "glob:col1,col2" restricts a rule to those columns.
+    atol_rules: [(glob, atol)], same patterns: values also pass when |new - ref| <= atol.
     dropped: a set that collects the log keys that were ignored."""
     label = label or os.path.basename(new)
-    rtol = rtol_for(output_name(os.path.basename(new)), rtol_rules)
+    out_name = output_name(os.path.basename(new))
     log = bool(LOG_RE.search(ref))
     try:
         rcols, rrows = columns(ref, ignore, dropped)
@@ -404,19 +430,21 @@ def compare_files(ref, new, errors, diffs=None, label=None, ignore=(), rtol_rule
         if c not in ncols:
             continue
         ntoks = ncols[c]
+        rtol = rtol_for(out_name, rtol_rules, c)
+        atol = atol_for(out_name, atol_rules, c)
         if len(ntoks) != len(rtoks):
             errors.append('%s: %s has %d values, expected %d' % (label, c, len(ntoks), len(rtoks)))
             continue
         kind = column_kind(rtoks)
         if diffs is not None and kind != 'str':
-            diffs.append((label, c) + col_diff(rtoks, ntoks, rtol, log))
+            diffs.append((label, c) + col_diff(rtoks, ntoks, rtol, log, atol))
         bad = []
         for i, (a, b) in enumerate(zip(rtoks, ntoks)):
             if kind == 'num':
-                ok = num_tokens_match(a, b, rtol, log)
+                ok = num_tokens_match(a, b, rtol, log, atol)
             elif kind == 'list':
                 ra, nb = a.split(','), b.split(',')
-                ok = len(ra) == len(nb) and all(tokens_match(x, y, rtol, log)
+                ok = len(ra) == len(nb) and all(tokens_match(x, y, rtol, log, atol)
                                                 for x, y in zip(ra, nb))
             else:
                 ok = a == b
@@ -443,7 +471,8 @@ def output_name(ref_name):
     return name
 
 
-def compare_dirs(ref, new, errors, diffs=None, ignore=(), rtol_rules=(), dropped=None):
+def compare_dirs(ref, new, errors, diffs=None, ignore=(), rtol_rules=(), dropped=None,
+                 atol_rules=()):
     rfiles = {output_name(f): f for f in os.listdir(ref)}
     nfiles = {output_name(f): f for f in os.listdir(new)} if os.path.isdir(new) else {}
     for name in sorted(rfiles):
@@ -451,7 +480,7 @@ def compare_dirs(ref, new, errors, diffs=None, ignore=(), rtol_rules=(), dropped
             errors.append('%s: MISSING output file' % name)
             continue
         compare_files(os.path.join(ref, rfiles[name]), os.path.join(new, nfiles[name]),
-                      errors, diffs, name, ignore, rtol_rules, dropped)
+                      errors, diffs, name, ignore, rtol_rules, dropped, atol_rules)
     for name in sorted(set(nfiles) - set(rfiles)):
         errors.append('%s: unexpected output file' % name)
 
@@ -467,6 +496,9 @@ def main():
                     help='print the summary of matrix file REF and exit')
     ap.add_argument('--rtol', action='append', default=[], metavar='GLOB=RTOL',
                     help='relative tolerance for output files matching GLOB (repeatable)')
+    ap.add_argument('--atol', action='append', default=[], metavar='GLOB=ATOL',
+                    help='values in files matching GLOB also pass when |new - ref| <= ATOL '
+                         '(repeatable)')
     ap.add_argument('ref')
     ap.add_argument('new', nargs='?')
     a = ap.parse_args()
@@ -474,6 +506,10 @@ def main():
     for r in a.rtol:
         pattern, _, val = r.rpartition('=')
         rtol_rules.append((pattern, float(val)))
+    atol_rules = []
+    for r in a.atol:
+        pattern, _, val = r.rpartition('=')
+        atol_rules.append((pattern, float(val)))
     if a.summary:
         for k, v in matrix_summary(a.ref):
             print('%s\t%s' % (k, v))
@@ -483,9 +519,10 @@ def main():
     errors, diffs = [], ([] if a.diff else None)
     ignore = tuple(a.ignore_log_key)
     if os.path.isdir(a.ref):
-        compare_dirs(a.ref, a.new, errors, diffs, ignore, rtol_rules)
+        compare_dirs(a.ref, a.new, errors, diffs, ignore, rtol_rules, atol_rules=atol_rules)
     else:
-        compare_files(a.ref, a.new, errors, diffs, ignore=ignore, rtol_rules=rtol_rules)
+        compare_files(a.ref, a.new, errors, diffs, ignore=ignore, rtol_rules=rtol_rules,
+                      atol_rules=atol_rules)
     if a.diff:
         print('file,column,max_abs_diff,max_rel_diff,n_outside_tolerance')
         for f, c, mabs, mrel, nbad in diffs:
