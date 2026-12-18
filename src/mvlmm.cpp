@@ -458,14 +458,25 @@ void UpdateV(const gsl_vector *eval, const gsl_matrix *U, const gsl_matrix *E,
   double delta;
 
   // Calculate the first part: UD^{-1}U^T and EE^T.
+  // The n rank-1 updates of the d x d matrix V_g are a plain loop (v06): one
+  // gsl_blas_dsyr call per individual made OpenBLAS (pthreads build) take its buffer
+  // lock n times per EM iteration, which serialised the per-SNP threads of -threads
+  // N. Same updates in the same order as dsyr: column j of the upper triangle gets
+  // (alpha x_j) x_i for i <= j, alpha = 1/delta_k, k = 1..n.
   for (size_t k = 0; k < n_size; k++) {
     delta = gsl_vector_get(eval, k);
     if (delta == 0) {
       continue;
     }
 
-    gsl_vector_const_view U_col = gsl_matrix_const_column(U, k);
-    gsl_blas_dsyr(CblasUpper, 1.0 / delta, &U_col.vector, V_g);
+    const double alpha = 1.0 / delta;
+    for (size_t j = 0; j < d_size; j++) {
+      const double t = alpha * gsl_matrix_get(U, j, k);
+      for (size_t i = 0; i <= j; i++) {
+        double *v = gsl_matrix_ptr(V_g, i, j);
+        *v += t * gsl_matrix_get(U, i, k);
+      }
+    }
   }
 
   gsl_blas_dsyrk(CblasUpper, CblasNoTrans, 1.0, E, 0.0, V_e);
