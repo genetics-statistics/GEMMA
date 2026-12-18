@@ -215,6 +215,9 @@ bool bimbam_line_to_x(const std::string &line, size_t ni_total,
                       const std::vector<int> &indicator_idv, size_t ni_test,
                       bool nan_is_missing, bool strict, double *x, size_t stride);
 
+// The n characters at s match the number pattern of enforce_is_float (-strict).
+bool looks_like_float(const char *s, size_t n);
+
 // First field of a BIMBAM line (the SNP id); false if the line has no field.
 bool bimbam_line_snp(const std::string &line, std::string &snp);
 

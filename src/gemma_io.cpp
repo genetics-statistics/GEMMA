@@ -4338,7 +4338,7 @@ void ReadFile_mref(const string &file_mref, gsl_matrix *S_mat,
 static inline bool bimbam_sep(char c) { return c == ' ' || c == ',' || c == '\t'; }
 
 // Same language as enforce_is_float: ^[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$
-static bool looks_like_float(const char *s, size_t n) {
+bool looks_like_float(const char *s, size_t n) {
   size_t i = 0, a = 0, b = 0;
   if (i < n && (s[i] == '+' || s[i] == '-'))
     i++;
