@@ -200,4 +200,28 @@ bool ReadFile_sample(const string &file_sample,
                      const vector<size_t> &p_column, vector<int> &indicator_cvt,
                      vector<vector<double>> &cvt, size_t &n_cvt);
 
+// Thread-safe genotype conversion for the parallel readers (v06). Both give exactly the
+// values of the serial readers in lmm.cpp / mvlmm.cpp: the genotypes of the individuals
+// with indicator_idv[i] != 0, in file order, with missing values replaced by the mean of
+// the others (summed in individual order). x has stride `stride` (a matrix column).
+
+// One BIMBAM line: fields separated by runs of ' ', ',' and '\t' (as strtok with
+// " , \t"); the three leading fields are skipped; "NA" is missing; numbers are read as
+// atof does. nan_is_missing: also treat a field that atof reads as nan as missing (the
+// LMM reader does). strict: a field read as 0.0 must look like a number (-strict).
+// Returns false if the line has too few fields or fails the strict check: the caller
+// then parses the line with the serial code, which reports the error as before.
+bool bimbam_line_to_x(const std::string &line, size_t ni_total,
+                      const std::vector<int> &indicator_idv, size_t ni_test,
+                      bool nan_is_missing, bool strict, double *x, size_t stride);
+
+// First field of a BIMBAM line (the SNP id); false if the line has no field.
+bool bimbam_line_snp(const std::string &line, std::string &snp);
+
+// One SNP of a PLINK .bed file (SNP-major, n_bit = ceil(ni_total / 4) bytes):
+// 00 -> 2, 10 -> 1, 11 -> 0, 01 -> missing.
+void plink_row_to_x(const unsigned char *row, size_t ni_total,
+                    const std::vector<int> &indicator_idv, size_t ni_test, double *x,
+                    size_t stride);
+
 #endif
