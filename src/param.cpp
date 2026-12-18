@@ -532,8 +532,8 @@ void PARAM::ReadFiles(void) {
     ProcessCvtPhen();
   }
 
-  // Compute setKSnps when -loco is passed in
-  if (!loco.empty()) {
+  // Compute setKSnps when -loco is passed in (-loco all: per chromosome, loco.cpp)
+  if (!loco.empty() && loco != "all") {
     LOCO_set_Snps(setKSnps, setGWASnps, mapRS2chr, loco);
   }
   return;
@@ -965,7 +965,22 @@ void PARAM::CheckParam(void) {
   enforce_fexists(file_gwasnps, "open file");
   enforce_fexists(file_anno, "open file");
 
-  if (!loco.empty()) {
+  if (loco == "all") {
+    // built-in LOCO (v06): the relatedness matrices are computed per chromosome
+    enforce_msg((a_mode >= 1 && a_mode <= 4) || a_mode == 9,
+                "-loco all works with -lmm 1, 2, 3, 4 and 9");
+    enforce_msg(p_column.size() <= 1, "-loco all works with one phenotype (-n)");
+    enforce_msg(file_kin.empty() && file_ku.empty() && file_kd.empty(),
+                "-loco all computes the relatedness matrix of every chromosome itself: "
+                "remove -k (and -d/-u)");
+    enforce_msg(file_gxe.empty(), "LOCO does not support GXE (yet)");
+    enforce_msg(file_weight.empty(), "-loco all does not support -widv");
+    enforce_msg(!file_bfile.empty() || !file_anno.empty(),
+                "-loco all with BIMBAM genotypes requires the annotation file (-a) "
+                "for the chromosomes");
+    enforce_msg(file_ksnps.empty(), "LOCO does not allow -ksnps switch");
+    enforce_msg(file_gwasnps.empty(), "LOCO does not allow -gwasnps switch");
+  } else if (!loco.empty()) {
     enforce_msg((a_mode >= 1 && a_mode <= 4) || a_mode == 9 || a_mode == 21 || a_mode == 22,
                 "LOCO only works with LMM and K");
     // enforce_msg(file_bfile.empty(), "LOCO does not work with PLink (yet)");
@@ -995,7 +1010,7 @@ void PARAM::CheckParam(void) {
 
   if ((a_mode == 1 || a_mode == 2 || a_mode == 3 || a_mode == 4 ||
        a_mode == 5 || a_mode == 9 || a_mode == 31) &&
-      (file_kin.empty() && (file_ku.empty() || file_kd.empty()))) {
+      (file_kin.empty() && (file_ku.empty() || file_kd.empty())) && loco != "all") {
     cout << "error! missing relatedness file. " << endl;
     error = true;
   }

@@ -33,6 +33,8 @@ lmm1_mouse_gxe	gxe	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs
 lmm1_mouse_plink_gxe	gxe	plink	pass	-bfile {ex}/mouse_hs1940 -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 -k {out}/kin_mouse_plink_gk1/kin_mouse_plink_gk1.cXX.txt -gxe {data}/mouse_env.txt -lmm 1	
 kin_mouse_loco	kinship	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -loco 1 -gk 1	
 lmm1_mouse_loco	lmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 -loco 1 -k {out}/kin_mouse_loco/kin_mouse_loco.cXX.txt -lmm 1	
+lmm4_mouse_loco_all	lmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 -loco all -lmm 4	
+lmm1_mouse_plink_loco_all	lmm	plink	pass	-bfile {ex}/mouse_hs1940 -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 -loco all -lmm 1	
 mvlmm1_mouse_2tr	mvlmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 6 -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -lmm 1	
 mvlmm2_mouse_2tr	mvlmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 6 -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -lmm 2	
 mvlmm3_mouse_2tr	mvlmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 6 -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -lmm 3	

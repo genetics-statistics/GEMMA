@@ -108,3 +108,15 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
   copies of phenotype 1, 4 and 5 are binary). References generated with v0.98.5
   (ce5e778, `run.py --update --only kin_hlc_gk2,mvlmm1_hlc_3tr`).
 - Approval: Xiang's decision 2 (HANDOFF v04); PR test/golden-lambda-mvlmm.
+
+## Built-in LOCO cases added (v06, 2026-12-18)
+
+- Added: `lmm4_mouse_loco_all` (BIMBAM, `-lmm 4 -loco all`, mouse_hs1940 with `-nind 400
+  -snps`) and `lmm1_mouse_plink_loco_all` (PLINK, `-lmm 1 -loco all`). Outputs:
+  `.assoc.txt`, `.loco.txt` (per-chromosome null models) and the log.
+- References generated with the feat/loco-all binary (`run.py --update --only ...`, job
+  v06_loco1). They are not v0.98.5 outputs (v0.98.5 has no `-loco all`); instead, every
+  chromosome's rows were checked against the two-step v0.98.5 workflow (`-gk 1 -loco c`,
+  then `-lmm -loco c -k`) with the golden comparator: BIMBAM mouse 19/19 chromosomes
+  equal, simulated n=5000 p=10k 10/10 (loco_equality_v06.csv).
+- No existing reference changes. Approval pending (needs-xiang, built-in LOCO design).

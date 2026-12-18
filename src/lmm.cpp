@@ -1547,6 +1547,132 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
 }
 
 
+// The serial v0.98.5 conversion of one BIMBAM line into column `col` of X: fields
+// split by strtok, "NA" (or a value read as nan) is missing and replaced by the mean of
+// the analysed individuals. Malformed lines abort with the usual parser message.
+void LMM::ConvertBimbamSerial(const std::string &line_in, gsl_matrix *X, size_t col,
+                              const char *infilen) {
+  std::string line = line_in;
+  std::vector<double> gs(ni_total);
+  char *ch_ptr = strtok_safe2((char *)line.c_str(), " , \t", infilen);
+  ch_ptr = strtok_safe2(NULL, " , \t", infilen); // skip column
+  ch_ptr = strtok_safe2(NULL, " , \t", infilen); // skip column
+  gs.assign(ni_total, nan("")); // wipe values
+  for (size_t i = 0; i < ni_total; ++i) {
+    ch_ptr = strtok_safe2(NULL, " , \t", infilen);
+    if (strcmp(ch_ptr, "NA") != 0) {
+      gs[i] = atof(ch_ptr);
+      if (is_strict_mode() && gs[i] == 0.0)
+        enforce_is_float(std::string(ch_ptr)); // only allow for NA and valid numbers
+    }
+  }
+  // drop missing idv and plug mean values for missing geno
+  double x_total = 0.0; // sum genotype values to compute x_mean
+  size_t pos = 0, n_miss = 0;
+  std::vector<char> x_miss(ni_test, 0);
+  for (size_t i = 0; i < ni_total; ++i) {
+    if (indicator_idv[i] == 0) // skip individual
+      continue;
+    double geno = gs[i];
+    if (isnan(geno)) {
+      x_miss[pos] = 1;
+      n_miss++;
+    } else {
+      gsl_matrix_set(X, pos, col, geno);
+      x_total += geno;
+    }
+    pos++;
+  }
+  enforce(pos == ni_test);
+  const double x_mean = x_total / (double)(ni_test - n_miss);
+  for (size_t i = 0; i < ni_test; ++i)
+    if (x_miss[i])
+      gsl_matrix_set(X, i, col, x_mean);
+}
+
+void LMM::ConvertBimbamLines(const std::vector<std::string> &lines, size_t l,
+                             gsl_matrix *X, const char *infilen) {
+  const int nt = n_threads > 1 ? n_threads : 1;
+  std::vector<char> bad(l, 0);
+  const bool strict = is_strict_mode();
+#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
+  for (long k = 0; k < (long)l; k++)
+    bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, true, strict,
+                               X->data + k, X->tda);
+  for (size_t k = 0; k < l; k++)
+    if (bad[k])
+      ConvertBimbamSerial(lines[k], X, k, infilen);
+}
+
+void LMM::ConvertPlinkRows(const unsigned char *rows, size_t n_bit, size_t l,
+                           gsl_matrix *X) {
+  const int nt = n_threads > 1 ? n_threads : 1;
+#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
+  for (long k = 0; k < (long)l; k++)
+    plink_row_to_x(rows + (size_t)k * n_bit, ni_total, indicator_idv, ni_test,
+                   X->data + k, X->tda);
+}
+
+void LMM::TestColumns(const gsl_matrix *U, gsl_matrix *Xlarge, gsl_matrix *UtXlarge,
+                      size_t l, const std::vector<std::string> &rs,
+                      const gsl_vector *eval, const gsl_matrix *UtW,
+                      const gsl_vector *Uty) {
+  gsl_matrix_view Xlarge_sub = gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
+  gsl_matrix_view UtXlarge_sub =
+      gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
+
+  clock_t time_start = clock();
+  fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0, &UtXlarge_sub.matrix);
+  time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+
+  gsl_matrix_set_zero(Xlarge);
+  TestBatch(&UtXlarge_sub.matrix, l, rs, eval, UtW, Uty);
+}
+
+void LMM::AnalyzeBimbamLines(const gsl_matrix *U, const gsl_vector *eval,
+                             const gsl_matrix *UtW, const gsl_vector *Uty,
+                             const std::vector<std::string> &lines,
+                             const std::vector<std::string> &rs, const char *infilen) {
+  const size_t msize = LMM_BATCH_SIZE;
+  const size_t inds = U->size1;
+  gsl_matrix *Xlarge = gsl_matrix_safe_alloc(inds, msize);
+  gsl_matrix *UtXlarge = gsl_matrix_safe_alloc(inds, msize);
+  gsl_matrix_set_zero(Xlarge);
+  std::vector<std::string> block(msize), block_rs(msize);
+  for (size_t s0 = 0; s0 < lines.size(); s0 += msize) {
+    const size_t l = std::min(msize, lines.size() - s0);
+    for (size_t k = 0; k < l; k++) {
+      block[k] = lines[s0 + k];
+      block_rs[k] = rs[s0 + k];
+    }
+    ConvertBimbamLines(block, l, Xlarge, infilen);
+    TestColumns(U, Xlarge, UtXlarge, l, block_rs, eval, UtW, Uty);
+  }
+  gsl_matrix_safe_free(Xlarge);
+  gsl_matrix_safe_free(UtXlarge);
+}
+
+void LMM::AnalyzePlinkRows(const gsl_matrix *U, const gsl_vector *eval,
+                           const gsl_matrix *UtW, const gsl_vector *Uty,
+                           const std::vector<unsigned char> &rows, size_t n_bit,
+                           const std::vector<std::string> &rs) {
+  const size_t msize = LMM_BATCH_SIZE;
+  const size_t inds = U->size1;
+  gsl_matrix *Xlarge = gsl_matrix_safe_alloc(inds, msize);
+  gsl_matrix *UtXlarge = gsl_matrix_safe_alloc(inds, msize);
+  gsl_matrix_set_zero(Xlarge);
+  std::vector<std::string> block_rs(msize);
+  for (size_t s0 = 0; s0 < rs.size(); s0 += msize) {
+    const size_t l = std::min(msize, rs.size() - s0);
+    for (size_t k = 0; k < l; k++)
+      block_rs[k] = rs[s0 + k];
+    ConvertPlinkRows(rows.data() + s0 * n_bit, n_bit, l, Xlarge);
+    TestColumns(U, Xlarge, UtXlarge, l, block_rs, eval, UtW, Uty);
+  }
+  gsl_matrix_safe_free(Xlarge);
+  gsl_matrix_safe_free(UtXlarge);
+}
+
 // BIMBAM genotypes. Lines are read serially (gzip decompression stays serial) in blocks
 // of up to LMM_BATCH_SIZE tested SNPs; with -threads N the lines of a block are converted
 // to genotype columns in parallel (v06). The conversion gives exactly the values of the
@@ -1587,71 +1713,10 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   CalcUab(UtW, Uty, Uab);
   std::vector<std::string> batch_rs(msize); // SNP names of the current batch
   std::vector<std::string> lines(msize);    // raw genotype lines of the current batch
-  const int nt = n_threads > 1 ? n_threads : 1;
-
-  // The serial v0.98.5 conversion of one line into column `col` of Xlarge: fields split
-  // by strtok, "NA" (or a value read as nan) is missing and replaced by the mean.
-  std::vector<double> gs(ni_total);
-  auto convert_serial = [&](std::string line, size_t col) {
-    char *ch_ptr = strtok_safe2((char *)line.c_str(), " , \t", infilen);
-    ch_ptr = strtok_safe2(NULL, " , \t", infilen); // skip column
-    ch_ptr = strtok_safe2(NULL, " , \t", infilen); // skip column
-    gs.assign(ni_total, nan("")); // wipe values
-    for (size_t i = 0; i < ni_total; ++i) {
-      ch_ptr = strtok_safe2(NULL, " , \t", infilen);
-      if (strcmp(ch_ptr, "NA") != 0) {
-        gs[i] = atof(ch_ptr);
-        if (is_strict_mode() && gs[i] == 0.0)
-          enforce_is_float(std::string(ch_ptr)); // only allow for NA and valid numbers
-      }
-    }
-    // drop missing idv and plug mean values for missing geno
-    double x_total = 0.0; // sum genotype values to compute x_mean
-    size_t pos = 0, n_miss = 0;
-    std::vector<char> x_miss(ni_test, 0);
-    for (size_t i = 0; i < ni_total; ++i) {
-      if (indicator_idv[i] == 0) // skip individual
-        continue;
-      double geno = gs[i];
-      if (isnan(geno)) {
-        x_miss[pos] = 1;
-        n_miss++;
-      } else {
-        gsl_matrix_set(Xlarge, pos, col, geno);
-        x_total += geno;
-      }
-      pos++;
-    }
-    enforce(pos == ni_test);
-    const double x_mean = x_total / (double)(ni_test - n_miss);
-    for (size_t i = 0; i < ni_test; ++i)
-      if (x_miss[i])
-        gsl_matrix_set(Xlarge, i, col, x_mean);
-  };
 
   auto batch_compute = [&](size_t l) {
-    // convert the lines of the batch (independent per SNP)
-    std::vector<char> bad(l, 0);
-    const bool strict = is_strict_mode();
-#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
-    for (long k = 0; k < (long)l; k++)
-      bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, true,
-                                 strict, Xlarge->data + k, Xlarge->tda);
-    for (size_t k = 0; k < l; k++)
-      if (bad[k])
-        convert_serial(lines[k], k);
-
-    gsl_matrix_view Xlarge_sub = gsl_matrix_submatrix(Xlarge, 0, 0, inds, l);
-    gsl_matrix_view UtXlarge_sub =
-        gsl_matrix_submatrix(UtXlarge, 0, 0, inds, l);
-
-    clock_t time_start = clock();
-    fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
-                   &UtXlarge_sub.matrix);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-    gsl_matrix_set_zero(Xlarge);
-    TestBatch(&UtXlarge_sub.matrix, l, batch_rs, eval, UtW, Uty);
+    ConvertBimbamLines(lines, l, Xlarge, infilen);
+    TestColumns(U, Xlarge, UtXlarge, l, batch_rs, eval, UtW, Uty);
   };
 
   const auto num_snps = indicator_snp.size();
@@ -1678,7 +1743,7 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     if (indicator_snp[t] == 0)
       continue;
     if (!bimbam_line_snp(line, snp))
-      convert_serial(line, 0); // no field at all: reports the error
+      ConvertBimbamSerial(line, Xlarge, 0, infilen); // no field at all: reports the error
 
     // check whether SNP is included in gwasnps (used by LOCO)
     if (process_gwasnps && gwasnps.count(snp) == 0)
@@ -1720,7 +1785,6 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   ifstream infile(file_bed.c_str(), ios::binary);
   enforce_msg(infile,"error reading genotype (.bed) file");
 
-  clock_t time_start = clock();
 
   int n_bit;
 
@@ -1735,7 +1799,6 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
   std::vector<std::string> batch_rs(msize); // SNP names of the current batch
-  const int nt = n_threads > 1 ? n_threads : 1;
 
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
@@ -1749,23 +1812,8 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   std::vector<unsigned char> rows((size_t)n_bit * msize); // .bed rows of the batch
 
   auto batch_compute = [&](size_t l) {
-#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
-    for (long k = 0; k < (long)l; k++)
-      plink_row_to_x(rows.data() + (size_t)k * n_bit, ni_total, indicator_idv, ni_test,
-                     Xlarge->data + k, Xlarge->tda);
-
-    gsl_matrix_view Xlarge_sub =
-        gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
-    gsl_matrix_view UtXlarge_sub =
-        gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
-
-    time_start = clock();
-    fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
-                   &UtXlarge_sub.matrix);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-    gsl_matrix_set_zero(Xlarge);
-    TestBatch(&UtXlarge_sub.matrix, l, batch_rs, eval, UtW, Uty);
+    ConvertPlinkRows(rows.data(), n_bit, l, Xlarge);
+    TestColumns(U, Xlarge, UtXlarge, l, batch_rs, eval, UtW, Uty);
   };
 
   size_t c = 0;
