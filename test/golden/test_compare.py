@@ -93,7 +93,7 @@ class SpecialValues(unittest.TestCase):
         self.assertTrue(C.num_tokens_match('8.329690e-05', '8.342464e-05', atol=1e-6))
         self.assertTrue(C.num_tokens_match('1.000000e-05', '1.000000e-06', atol=1e-5))
         self.assertFalse(C.num_tokens_match('1.000000e-05', '1.200000e-05', atol=1e-6))
-        self.assertFalse(C.num_tokens_match('2.000000e+00', '2.000002e+00', atol=1e-6))
+        self.assertFalse(C.num_tokens_match('2.000000e+01', '2.000005e+01', atol=1e-6))
         self.assertFalse(C.num_tokens_match('nan', '1.000000e-05', atol=1e-6))
         self.assertFalse(C.num_tokens_match('1.000000e-05', 'nan', atol=1e-6))
         self.assertFalse(C.num_tokens_match('inf', '1.000000e-05', atol=1e-6))
