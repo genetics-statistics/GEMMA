@@ -37,12 +37,28 @@ using namespace std;
 void ProgressBar(string str, double p, double total, double ratio = -1.0);
 
 std::istream &safeGetline(std::istream &is, std::string &t);
+std::istream &safe_get_line(std::istream &is, std::string &t);
 
 bool ReadFile_snps(const string file_snps, set<string> &setSnps);
 bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps);
 bool ReadFile_log(const string &file_log, double &pheno_mean);
 
 bool ReadFile_bim(const string &file_bim, vector<SNPINFO> &snpInfo);
+
+// SNPs removed by each filter of the first genotype pass (ReadFile_geno, ReadFile_bed),
+// in the order the filters are applied; a SNP is counted once, for the first filter
+// it fails (#278, #266, #234, #267).
+enum SnpFilter { SF_SNPS, SF_MISS, SF_MAF, SF_MONO, SF_HWE, SF_R2, SF_KEPT, SF_N };
+struct SnpFilterCounts {
+  vector<string> chr_order;                  // chromosomes in file order
+  map<string, vector<size_t>> by_chr;        // chromosome -> count per SnpFilter
+  size_t n_allele1_major = 0; // analyzed SNPs whose allele1 frequency is above 0.5
+  void add(const string &chr, SnpFilter f);
+  size_t total(SnpFilter f) const;
+  size_t n_read() const;
+};
+SnpFilterCounts &snp_filter_counts();
+void WriteSnpFilterReport(ostream &out, const PARAM &cPar, bool per_chr);
 bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
                   vector<vector<double>> &pheno, map<string, int> &mapID2num,
                   const vector<size_t> &p_column);
