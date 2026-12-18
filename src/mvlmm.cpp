@@ -3381,24 +3381,14 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_memcpy(V_e_null, V_e);
   gsl_matrix_memcpy(B_null, B);
 
-  // Start reading genotypes and analyze.
-  size_t csnp = 0, t_last = 0;
-  for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-    t_last++;
-  }
-  for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    safeGetline(infile, line).eof();
-    if (t % d_pace == 0 || t == (ns_total - 1)) {
-      ProgressBar("Reading SNPs", t, ns_total - 1);
-    }
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-
-    ch_ptr = strtok_safe((char *)line.c_str(), " , \t");
+  // Start reading genotypes and analyze. The lines of a block of up to msize tested
+  // SNPs are read serially and converted in parallel (-threads, v06) with exactly the
+  // values of the serial v0.98.5 code below (bimbam_line_to_x); a line the fast
+  // converter rejects goes through that serial code, which reports the error.
+  const int nt = n_threads > 1 ? n_threads : 1;
+  std::vector<std::string> lines(msize);
+  auto convert_serial = [&](std::string ln, size_t col) {
+    ch_ptr = strtok_safe((char *)ln.c_str(), " , \t");
     ch_ptr = strtok_safe(NULL, " , \t");
     ch_ptr = strtok_safe(NULL, " , \t");
 
@@ -3431,37 +3421,56 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
       if (gsl_vector_get(x_miss, i) == 0) {
         gsl_vector_set(x, i, x_mean);
       }
-      geno = gsl_vector_get(x, i);
     }
 
-    gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, csnp % msize);
+    gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, col);
     gsl_vector_memcpy(&Xlarge_col.vector, x);
+  };
+  auto batch_compute = [&](size_t l) {
+    std::vector<char> bad(l, 0);
+#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
+    for (long k = 0; k < (long)l; k++)
+      bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, false,
+                                 false, Xlarge->data + k, Xlarge->tda);
+    for (size_t k = 0; k < l; k++)
+      if (bad[k])
+        convert_serial(lines[k], k);
+
+    gsl_matrix_view Xlarge_sub =
+        gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
+    gsl_matrix_view UtXlarge_sub =
+        gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
+
+    time_start = clock();
+    fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
+               &UtXlarge_sub.matrix);
+    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+
+    gsl_matrix_set_zero(Xlarge);
+
+    TestBatch(&UtXlarge_sub.matrix, l, eval, X, Y, V_g_null, V_e_null, B_null,
+              logl_H0);
+  };
+
+  size_t csnp = 0, cb = 0; // tested SNPs read, SNPs in the current block
+  for (size_t t = 0; t < indicator_snp.size(); ++t) {
+    safeGetline(infile, line).eof();
+    if (t % d_pace == 0 || t == (ns_total - 1)) {
+      ProgressBar("Reading SNPs", t, ns_total - 1);
+    }
+    if (indicator_snp[t] == 0) {
+      continue;
+    }
+    lines[cb].swap(line);
+    cb++;
     csnp++;
-
-    if (csnp % msize == 0 || csnp == t_last) {
-      size_t l = 0;
-      if (csnp % msize == 0) {
-        l = msize;
-      } else {
-        l = csnp % msize;
-      }
-
-      gsl_matrix_view Xlarge_sub =
-          gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
-      gsl_matrix_view UtXlarge_sub =
-          gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
-
-      time_start = clock();
-      fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
-                 &UtXlarge_sub.matrix);
-      time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-      gsl_matrix_set_zero(Xlarge);
-
-      TestBatch(&UtXlarge_sub.matrix, l, eval, X, Y, V_g_null, V_e_null, B_null,
-                logl_H0);
+    if (cb == msize) {
+      batch_compute(cb);
+      cb = 0;
     }
   }
+  if (cb > 0)
+    batch_compute(cb);
   cout << endl;
 
   infile.close();
@@ -3522,8 +3531,7 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
   double logl_H0 = 0.0, logl_H1 = 0.0, p_wald = 0, p_lrt = 0, p_score = 0;
   double crt_a, crt_b, crt_c;
-  int n_bit, n_miss, ci_total, ci_test;
-  double geno, x_mean;
+  int n_bit;
   size_t c = 0;
   size_t n_size = UtY->size1, d_size = UtY->size2, c_size = UtW->size2;
   size_t dc_size = d_size * (c_size + 1), v_size = d_size * (d_size + 1) / 2;
@@ -3755,16 +3763,34 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
     b = ch[0];
   }
 
-  size_t csnp = 0, t_last = 0;
-  for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-    t_last++;
-  }
-  for (vector<SNPINFO>::size_type t = 0; t < snpInfo.size(); ++t) {
-    // cout << snpInfo[t].rs_number << endl;
+  // The .bed rows of a block of up to msize tested SNPs are read serially and decoded
+  // in parallel (-threads, v06) with the values of the serial v0.98.5 decoder.
+  const int nt = n_threads > 1 ? n_threads : 1;
+  std::vector<unsigned char> rows((size_t)n_bit * msize);
+  auto batch_compute = [&](size_t l) {
+#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
+    for (long k = 0; k < (long)l; k++)
+      plink_row_to_x(rows.data() + (size_t)k * n_bit, ni_total, indicator_idv, ni_test,
+                     Xlarge->data + k, Xlarge->tda);
 
+    gsl_matrix_view Xlarge_sub =
+        gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
+    gsl_matrix_view UtXlarge_sub =
+        gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
+
+    time_start = clock();
+    fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
+                   &UtXlarge_sub.matrix);
+    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+
+    gsl_matrix_set_zero(Xlarge);
+
+    TestBatch(&UtXlarge_sub.matrix, l, eval, X, Y, V_g_null, V_e_null, B_null,
+              logl_H0);
+  };
+
+  size_t cb = 0; // SNPs in the current block
+  for (vector<SNPINFO>::size_type t = 0; t < snpInfo.size(); ++t) {
     if (t % d_pace == 0 || t == snpInfo.size() - 1) {
       ProgressBar("Reading SNPs", t, snpInfo.size() - 1);
     }
@@ -3774,86 +3800,15 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
     // n_bit, and 3 is the number of magic numbers.
     infile.seekg(t * n_bit + 3);
-
-    // read genotypes
-    x_mean = 0.0;
-    n_miss = 0;
-    ci_total = 0;
-    ci_test = 0;
-    for (int i = 0; i < n_bit; ++i) {
-      infile.read(ch, 1);
-      b = ch[0];
-
-      // Minor allele homozygous: 2.0; major: 0.0;
-      for (size_t j = 0; j < 4; ++j) {
-        if ((i == (n_bit - 1)) && ci_total == (int)ni_total) {
-          break;
-        }
-        if (indicator_idv[ci_total] == 0) {
-          ci_total++;
-          continue;
-        }
-
-        if (b[2 * j] == 0) {
-          if (b[2 * j + 1] == 0) {
-            gsl_vector_set(x, ci_test, 2);
-            x_mean += 2.0;
-          } else {
-            gsl_vector_set(x, ci_test, 1);
-            x_mean += 1.0;
-          }
-        } else {
-          if (b[2 * j + 1] == 1) {
-            gsl_vector_set(x, ci_test, 0);
-          } else {
-            gsl_vector_set(x, ci_test, -9);
-            n_miss++;
-          }
-        }
-
-        ci_total++;
-        ci_test++;
-      }
-    }
-
-    x_mean /= (double)(ni_test - n_miss);
-
-    for (size_t i = 0; i < ni_test; ++i) {
-      geno = gsl_vector_get(x, i);
-      if (geno == -9) {
-        gsl_vector_set(x, i, x_mean);
-        geno = x_mean;
-      }
-    }
-
-    gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, csnp % msize);
-    gsl_vector_memcpy(&Xlarge_col.vector, x);
-    csnp++;
-
-    if (csnp % msize == 0 || csnp == t_last) {
-      size_t l = 0;
-      if (csnp % msize == 0) {
-        l = msize;
-      } else {
-        l = csnp % msize;
-      }
-
-      gsl_matrix_view Xlarge_sub =
-          gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
-      gsl_matrix_view UtXlarge_sub =
-          gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
-
-      time_start = clock();
-      fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
-                     &UtXlarge_sub.matrix);
-      time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-      gsl_matrix_set_zero(Xlarge);
-
-      TestBatch(&UtXlarge_sub.matrix, l, eval, X, Y, V_g_null, V_e_null, B_null,
-                logl_H0);
+    infile.read(reinterpret_cast<char *>(rows.data() + cb * n_bit), n_bit);
+    cb++;
+    if (cb == msize) {
+      batch_compute(cb);
+      cb = 0;
     }
   }
+  if (cb > 0)
+    batch_compute(cb);
   cout << endl;
 
   infile.close();
