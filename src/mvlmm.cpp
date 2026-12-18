@@ -29,8 +29,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gsl/gsl_blas.h"
 #include "gsl/gsl_cdf.h"
+#include "gsl/gsl_eigen.h"
 #include "gsl/gsl_linalg.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_min.h"
@@ -86,6 +91,8 @@ void MVLMM::CopyFromParam(PARAM &cPar) {
   indicator_idv = cPar.indicator_idv;
   indicator_snp = cPar.indicator_snp;
   snpInfo = cPar.snpInfo;
+
+  n_threads = cPar.n_threads;
 
   return;
 }
@@ -2969,6 +2976,173 @@ double PCRT(const size_t mode, const size_t d_size, const double p_value,
   return p_crt;
 }
 
+
+#ifdef OPENBLAS
+extern "C" {
+void openblas_set_num_threads(int num_threads);
+int openblas_get_num_threads(void);
+}
+#endif
+
+// Per-SNP mvLMM tests (v0.98.5 code of AnalyzeBimbam/AnalyzePlink, unchanged) for the
+// l SNPs in the columns of UtXlarge. With -threads > 1 every worker has its own
+// workspaces and its own copy of the design X; BLAS runs single-threaded inside the
+// region. Results are stored per SNP and appended in SNP order, so the output does not
+// depend on the number of threads.
+void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *eval,
+                      const gsl_matrix *X0, const gsl_matrix *Y,
+                      const gsl_matrix *V_g_null, const gsl_matrix *V_e_null,
+                      const gsl_matrix *B_null, double logl_H0) {
+  const size_t n_size = Y->size2, d_size = Y->size1, c_size = X0->size1 - 1;
+  const size_t dc_size = d_size * (c_size + 1), v_size = d_size * (d_size + 1) / 2;
+  std::vector<MPHSUMSTAT> res(l);
+  const int nt = n_threads > 1 ? n_threads : 1;
+  test_report_snp_threads("mvLMM", nt); // test hook (-DGEMMA_TESTING)
+  clock_t time_start = clock();
+#ifdef OPENBLAS
+  const int blas_prev = openblas_get_num_threads();
+  if (nt > 1)
+    openblas_set_num_threads(1);
+#endif
+#pragma omp parallel num_threads(nt) if (nt > 1)
+  {
+    gsl_matrix *U_hat = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *E_hat = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *OmegaU = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *OmegaE = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *UltVehiY = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *UltVehiBX = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *UltVehiU = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *UltVehiE = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *Hi_all = gsl_matrix_alloc(d_size, d_size * n_size);
+    gsl_matrix *Hiy_all = gsl_matrix_alloc(d_size, n_size);
+    gsl_matrix *xHi_all = gsl_matrix_alloc(dc_size, d_size * n_size);
+    gsl_matrix *Hessian = gsl_matrix_alloc(v_size * 2, v_size * 2);
+    gsl_matrix *X = gsl_matrix_alloc(c_size + 1, n_size);
+    gsl_matrix_memcpy(X, X0);
+    gsl_matrix *V_g = gsl_matrix_alloc(d_size, d_size);
+    gsl_matrix *V_e = gsl_matrix_alloc(d_size, d_size);
+    gsl_matrix *B = gsl_matrix_alloc(d_size, c_size + 1);
+    gsl_vector *beta = gsl_vector_alloc(d_size);
+    gsl_matrix *Vbeta = gsl_matrix_alloc(d_size, d_size);
+    gsl_matrix_view X_sub = gsl_matrix_submatrix(X, 0, 0, c_size, n_size);
+    gsl_vector_view X_row = gsl_matrix_row(X, c_size);
+    // the serial loop declares these once per run; they keep their initial value in
+    // the modes that do not compute them
+    double logl_H1 = 0.0, p_wald = 0, p_lrt = 0, p_score = 0;
+    double crt_a, crt_b, crt_c;
+
+#pragma omp for schedule(dynamic, 4)
+    for (long k = 0; k < (long)l; k++) {
+      gsl_vector_const_view UtXlarge_col = gsl_matrix_const_column(UtXlarge, k);
+      gsl_vector_memcpy(&X_row.vector, &UtXlarge_col.vector);
+
+      // Initial values.
+      gsl_matrix_memcpy(V_g, V_g_null);
+      gsl_matrix_memcpy(V_e, V_e_null);
+      gsl_matrix_memcpy(B, B_null);
+
+      // 3 is before 1.
+      if (a_mode == 3 || a_mode == 4) {
+        p_score = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g_null,
+                           V_e_null, UltVehiY, beta, Vbeta);
+        if (p_score < p_nr && crt == 1) {
+          logl_H1 = MphNR('R', 1, nr_prec * 10, eval, X, Y, Hi_all, xHi_all,
+                          Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
+          p_score = PCRT(3, d_size, p_score, crt_a, crt_b, crt_c);
+        }
+      }
+
+      if (a_mode == 2 || a_mode == 4) {
+        logl_H1 = MphEM('L', em_iter / 10, em_prec * 10, eval, X, Y, U_hat,
+                        E_hat, OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU,
+                        UltVehiE, V_g, V_e, B);
+
+        // Calculate beta and Vbeta.
+        p_lrt = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
+                         UltVehiY, beta, Vbeta);
+        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), (double)d_size);
+
+        if (p_lrt < p_nr) {
+          logl_H1 =
+              MphNR('L', nr_iter / 10, nr_prec * 10, eval, X, Y, Hi_all,
+                    xHi_all, Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
+
+          // Calculate beta and Vbeta.
+          p_lrt = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
+                           UltVehiY, beta, Vbeta);
+          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), (double)d_size);
+
+          if (crt == 1) {
+            p_lrt = PCRT(2, d_size, p_lrt, crt_a, crt_b, crt_c);
+          }
+        }
+      }
+
+      if (a_mode == 1 || a_mode == 4) {
+        logl_H1 = MphEM('R', em_iter / 10, em_prec * 10, eval, X, Y, U_hat,
+                        E_hat, OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU,
+                        UltVehiE, V_g, V_e, B);
+        p_wald = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
+                          UltVehiY, beta, Vbeta);
+
+        if (p_wald < p_nr) {
+          logl_H1 =
+              MphNR('R', nr_iter / 10, nr_prec * 10, eval, X, Y, Hi_all,
+                    xHi_all, Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
+          p_wald = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
+                            UltVehiY, beta, Vbeta);
+
+          if (crt == 1) {
+            p_wald = PCRT(1, d_size, p_wald, crt_a, crt_b, crt_c);
+          }
+        }
+      }
+
+      // Store summary data.
+      vector<double> v_beta(d_size), v_Vg, v_Ve, v_Vbeta;
+      for (size_t i = 0; i < d_size; i++) {
+        v_beta[i] = gsl_vector_get(beta, i);
+      }
+      for (size_t i = 0; i < d_size; i++) {
+        for (size_t j = i; j < d_size; j++) {
+          v_Vg.push_back(gsl_matrix_get(V_g, i, j));
+          v_Ve.push_back(gsl_matrix_get(V_e, i, j));
+          v_Vbeta.push_back(gsl_matrix_get(Vbeta, i, j));
+        }
+      }
+      MPHSUMSTAT SNPs = {v_beta, p_wald, p_lrt, p_score, v_Vg, v_Ve, v_Vbeta};
+      res[k] = SNPs;
+    }
+
+    gsl_matrix_free(U_hat);
+    gsl_matrix_free(E_hat);
+    gsl_matrix_free(OmegaU);
+    gsl_matrix_free(OmegaE);
+    gsl_matrix_free(UltVehiY);
+    gsl_matrix_free(UltVehiBX);
+    gsl_matrix_free(UltVehiU);
+    gsl_matrix_free(UltVehiE);
+    gsl_matrix_free(Hi_all);
+    gsl_matrix_free(Hiy_all);
+    gsl_matrix_free(xHi_all);
+    gsl_matrix_free(Hessian);
+    gsl_matrix_free(X);
+    gsl_matrix_free(V_g);
+    gsl_matrix_free(V_e);
+    gsl_matrix_free(B);
+    gsl_vector_free(beta);
+    gsl_matrix_free(Vbeta);
+  }
+#ifdef OPENBLAS
+  if (nt > 1)
+    openblas_set_num_threads(blas_prev);
+#endif
+  time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  for (size_t k = 0; k < l; k++)
+    sumStat.push_back(res[k]);
+}
+
 void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
                           const gsl_matrix *UtW, const gsl_matrix *UtY) {
   debug_msg("entering");
@@ -3284,94 +3458,8 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
 
       gsl_matrix_set_zero(Xlarge);
 
-      for (size_t i = 0; i < l; i++) {
-        gsl_vector_view UtXlarge_col = gsl_matrix_column(UtXlarge, i);
-        gsl_vector_memcpy(&X_row.vector, &UtXlarge_col.vector);
-
-        // Initial values.
-        gsl_matrix_memcpy(V_g, V_g_null);
-        gsl_matrix_memcpy(V_e, V_e_null);
-        gsl_matrix_memcpy(B, B_null);
-
-        time_start = clock();
-
-        // 3 is before 1.
-        if (a_mode == 3 || a_mode == 4) {
-          p_score = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g_null,
-                             V_e_null, UltVehiY, beta, Vbeta);
-          if (p_score < p_nr && crt == 1) {
-            logl_H1 = MphNR('R', 1, nr_prec * 10, eval, X, Y, Hi_all, xHi_all,
-                            Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
-            p_score = PCRT(3, d_size, p_score, crt_a, crt_b, crt_c);
-          }
-        }
-
-        if (a_mode == 2 || a_mode == 4) {
-          logl_H1 = MphEM('L', em_iter / 10, em_prec * 10, eval, X, Y, U_hat,
-                          E_hat, OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU,
-                          UltVehiE, V_g, V_e, B);
-
-          // Calculate beta and Vbeta.
-          p_lrt = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                           UltVehiY, beta, Vbeta);
-          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), (double)d_size);
-
-          if (p_lrt < p_nr) {
-            logl_H1 =
-                MphNR('L', nr_iter / 10, nr_prec * 10, eval, X, Y, Hi_all,
-                      xHi_all, Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
-
-            // Calculate beta and Vbeta.
-            p_lrt = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                             UltVehiY, beta, Vbeta);
-            p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), (double)d_size);
-
-            if (crt == 1) {
-              p_lrt = PCRT(2, d_size, p_lrt, crt_a, crt_b, crt_c);
-            }
-          }
-        }
-
-        if (a_mode == 1 || a_mode == 4) {
-          logl_H1 = MphEM('R', em_iter / 10, em_prec * 10, eval, X, Y, U_hat,
-                          E_hat, OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU,
-                          UltVehiE, V_g, V_e, B);
-          p_wald = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                            UltVehiY, beta, Vbeta);
-
-          if (p_wald < p_nr) {
-            logl_H1 =
-                MphNR('R', nr_iter / 10, nr_prec * 10, eval, X, Y, Hi_all,
-                      xHi_all, Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
-            p_wald = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                              UltVehiY, beta, Vbeta);
-
-            if (crt == 1) {
-              p_wald = PCRT(1, d_size, p_wald, crt_a, crt_b, crt_c);
-            }
-          }
-        }
-
-        time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-        // Store summary data.
-        for (size_t i = 0; i < d_size; i++) {
-          v_beta[i] = gsl_vector_get(beta, i);
-        }
-
-        c = 0;
-        for (size_t i = 0; i < d_size; i++) {
-          for (size_t j = i; j < d_size; j++) {
-            v_Vg[c] = gsl_matrix_get(V_g, i, j);
-            v_Ve[c] = gsl_matrix_get(V_e, i, j);
-            v_Vbeta[c] = gsl_matrix_get(Vbeta, i, j);
-            c++;
-          }
-        }
-
-        MPHSUMSTAT SNPs = {v_beta, p_wald, p_lrt, p_score, v_Vg, v_Ve, v_Vbeta};
-        sumStat.push_back(SNPs);
-      }
+      TestBatch(&UtXlarge_sub.matrix, l, eval, X, Y, V_g_null, V_e_null, B_null,
+                logl_H0);
     }
   }
   cout << endl;
@@ -3762,98 +3850,8 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
       gsl_matrix_set_zero(Xlarge);
 
-      for (size_t i = 0; i < l; i++) {
-        // double t = (double(clock()-time_start)/(double(CLOCKS_PER_SEC)));
-        // printf("%.2f ",t);
-        // if (i>10) exit(1);
-        // cout << i << "," << l  << endl;
-        gsl_vector_view UtXlarge_col = gsl_matrix_column(UtXlarge, i);
-        gsl_vector_memcpy(&X_row.vector, &UtXlarge_col.vector);
-
-        // Initial values.
-        gsl_matrix_memcpy(V_g, V_g_null);
-        gsl_matrix_memcpy(V_e, V_e_null);
-        gsl_matrix_memcpy(B, B_null);
-
-        time_start = clock();
-
-        // 3 is before 1.
-        if (a_mode == 3 || a_mode == 4) {
-          p_score = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g_null,
-                             V_e_null, UltVehiY, beta, Vbeta);
-
-          if (p_score < p_nr && crt == 1) {
-            logl_H1 = MphNR('R', 1, nr_prec * 10, eval, X, Y, Hi_all, xHi_all,
-                            Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
-            p_score = PCRT(3, d_size, p_score, crt_a, crt_b, crt_c);
-          }
-        }
-
-        if (a_mode == 2 || a_mode == 4) {
-          logl_H1 = MphEM('L', em_iter / 10, em_prec * 10, eval, X, Y, U_hat,
-                          E_hat, OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU,
-                          UltVehiE, V_g, V_e, B);
-
-          // Calculate beta and Vbeta.
-          p_lrt = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                           UltVehiY, beta, Vbeta);
-          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), (double)d_size);
-
-          if (p_lrt < p_nr) {
-            logl_H1 =
-                MphNR('L', nr_iter / 10, nr_prec * 10, eval, X, Y, Hi_all,
-                      xHi_all, Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
-
-            // Calculate beta and Vbeta.
-            p_lrt = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                             UltVehiY, beta, Vbeta);
-            p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), (double)d_size);
-            if (crt == 1) {
-              p_lrt = PCRT(2, d_size, p_lrt, crt_a, crt_b, crt_c);
-            }
-          }
-        }
-
-        if (a_mode == 1 || a_mode == 4) {
-          logl_H1 = MphEM('R', em_iter / 10, em_prec * 10, eval, X, Y, U_hat,
-                          E_hat, OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU,
-                          UltVehiE, V_g, V_e, B);
-          p_wald = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                            UltVehiY, beta, Vbeta);
-
-          if (p_wald < p_nr) {
-            logl_H1 =
-                MphNR('R', nr_iter / 10, nr_prec * 10, eval, X, Y, Hi_all,
-                      xHi_all, Hiy_all, V_g, V_e, Hessian, crt_a, crt_b, crt_c);
-            p_wald = MphCalcP(eval, &X_row.vector, &X_sub.matrix, Y, V_g, V_e,
-                              UltVehiY, beta, Vbeta);
-
-            if (crt == 1) {
-              p_wald = PCRT(1, d_size, p_wald, crt_a, crt_b, crt_c);
-            }
-          }
-        }
-
-        time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-        // Store summary data.
-        for (size_t i = 0; i < d_size; i++) {
-          v_beta[i] = gsl_vector_get(beta, i);
-        }
-
-        c = 0;
-        for (size_t i = 0; i < d_size; i++) {
-          for (size_t j = i; j < d_size; j++) {
-            v_Vg[c] = gsl_matrix_get(V_g, i, j);
-            v_Ve[c] = gsl_matrix_get(V_e, i, j);
-            v_Vbeta[c] = gsl_matrix_get(Vbeta, i, j);
-            c++;
-          }
-        }
-
-        MPHSUMSTAT SNPs = {v_beta, p_wald, p_lrt, p_score, v_Vg, v_Ve, v_Vbeta};
-        sumStat.push_back(SNPs);
-      }
+      TestBatch(&UtXlarge_sub.matrix, l, eval, X, Y, V_g_null, V_e_null, B_null,
+                logl_H0);
     }
   }
   cout << endl;
@@ -4886,4 +4884,89 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_free(se_B_null2);
 
   return;
+}
+
+// Smallest eigenvalue of the correlation matrix R = D^-1/2 V D^-1/2 of a d x d
+// covariance estimate V given as its upper triangle, row by row (the layout of
+// PARAM::Vg_mle_null and friends). R does not depend on the scale of the traits: its
+// eigenvalues lie in [0, d] for a positive semi-definite V, and the smallest is 0 when a
+// combination of traits has no variance in this component. A non-positive diagonal
+// element returns that element.
+double min_correlation_eigenvalue(const vector<double> &upper, size_t d) {
+  gsl_matrix *R = gsl_matrix_alloc(d, d);
+  size_t c = 0;
+  for (size_t i = 0; i < d; i++)
+    for (size_t j = i; j < d; j++, c++) {
+      gsl_matrix_set(R, i, j, upper[c]);
+      gsl_matrix_set(R, j, i, upper[c]);
+    }
+  double result = 0;
+  bool positive = true;
+  for (size_t i = 0; i < d; i++) {
+    double v = gsl_matrix_get(R, i, i);
+    if (!(v > 0)) {
+      result = v;
+      positive = false;
+      break;
+    }
+  }
+  if (positive) {
+    gsl_vector *s = gsl_vector_alloc(d);
+    for (size_t i = 0; i < d; i++)
+      gsl_vector_set(s, i, 1.0 / sqrt(gsl_matrix_get(R, i, i)));
+    for (size_t i = 0; i < d; i++)
+      for (size_t j = 0; j < d; j++)
+        gsl_matrix_set(R, i, j, gsl_matrix_get(R, i, j) * gsl_vector_get(s, i) *
+                                    gsl_vector_get(s, j));
+    gsl_vector *eval = gsl_vector_alloc(d);
+    gsl_eigen_symm_workspace *w = gsl_eigen_symm_alloc(d);
+    gsl_eigen_symm(R, eval, w);
+    result = gsl_vector_min(eval);
+    gsl_eigen_symm_free(w);
+    gsl_vector_free(eval);
+    gsl_vector_free(s);
+  }
+  gsl_matrix_free(R);
+  return result;
+}
+
+// The mvLMM null model has d(d+1) variance parameters (Vg and Ve) and d*c fixed
+// effects. With no more analysed individuals than that it is not identifiable.
+void check_mvlmm_sample_size(size_t n_ind, size_t d, size_t n_cvt) {
+  size_t n_par = d * (d + 1) + d * n_cvt;
+  if (n_ind <= n_par)
+    warning_msg("too few individuals for a " << d << "-trait mvLMM: " << n_ind
+                << " analysed individuals, but the null model has " << n_par
+                << " parameters (" << d * (d + 1) << " in Vg and Ve, " << d * n_cvt
+                << " fixed effects). Estimates will be unreliable; analyse fewer"
+                   " traits or more individuals.");
+}
+
+// Warn when a null-model estimate of Vg or Ve is nearly singular, i.e. some combination
+// of the traits has (almost) no variance in that component: typically duplicated or
+// derived phenotypes, or a binary trait that splits another. The ML fit can then run
+// to the boundary with a meaningless likelihood (old golden case mvlmm1_mouse_3tr).
+void check_mvlmm_null_fit(const PARAM &cPar) {
+  const size_t d = cPar.n_ph;
+  if (d < 2)
+    return;
+  const struct {
+    const char *name;
+    const vector<double> &v;
+  } est[] = {{"REML estimate of Vg", cPar.Vg_remle_null},
+             {"REML estimate of Ve", cPar.Ve_remle_null},
+             {"MLE estimate of Vg", cPar.Vg_mle_null},
+             {"MLE estimate of Ve", cPar.Ve_mle_null}};
+  for (const auto &e : est) {
+    if (e.v.size() != d * (d + 1) / 2)
+      continue;
+    double m = min_correlation_eigenvalue(e.v, d);
+    if (!(m >= MVLMM_SINGULAR_EIGENVALUE))
+      warning_msg("the " << e.name << " in the mvLMM null model is nearly singular"
+                  << " (smallest eigenvalue of its correlation matrix = " << m
+                  << ", threshold " << MVLMM_SINGULAR_EIGENVALUE << "): some"
+                  << " combination of the phenotypes has almost no variance in this"
+                  << " component, so the fit and its standard errors may be"
+                  << " unreliable. Check for duplicated or derived phenotypes in -n.");
+  }
 }
