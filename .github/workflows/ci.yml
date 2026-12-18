@@ -11,6 +11,8 @@ jobs:
   build-test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # macOS runners are slower (Homebrew install + build); GitHub's default is 360
+    timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 30 || 360 }}
     strategy:
       fail-fast: false
       matrix:
@@ -27,7 +29,7 @@ jobs:
     env:
       CXX: ${{ matrix.cxx }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Install dependencies (Ubuntu)
       if: runner.os == 'Linux'
@@ -71,7 +73,7 @@ jobs:
 
     - name: Keep golden outputs on failure
       if: failure() && hashFiles('test/golden/run.py') != ''
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: golden-output-${{ github.job }}-${{ matrix.name }}
         path: test/golden/output
@@ -83,6 +85,8 @@ jobs:
   golden-4threads:
     name: golden-4threads (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
+    # macOS runners are slower (Homebrew install + build); GitHub's default is 360
+    timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 30 || 360 }}
     strategy:
       fail-fast: false
       matrix:
@@ -99,7 +103,7 @@ jobs:
     env:
       CXX: ${{ matrix.cxx }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Install dependencies (Ubuntu)
       if: runner.os == 'Linux'
@@ -126,7 +130,7 @@ jobs:
 
     - name: Keep golden outputs on failure
       if: failure() && hashFiles('test/golden/run.py') != ''
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: golden-output-${{ github.job }}-${{ matrix.name }}
         path: test/golden/output

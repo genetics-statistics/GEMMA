@@ -19,7 +19,9 @@ Kinship and eigenvector matrices are stored in expected/ as summaries (compare.p
 Thread rules (thread_rules.tsv, by mode) apply when --threads >= min_threads:
   run-only     the case runs (crash check) but its outputs are not compared; a case that
                reads the outputs of a run-only case is run-only as well;
-  rtol=X       files matching the glob use relative tolerance X instead of 1e-6.
+  rtol=X       files matching the glob use relative tolerance X instead of 1e-6;
+               a glob written as "*.assoc.txt:l_mle,l_remle" limits the rule to those
+               columns.
 The rule applied to each case is written to results.csv (column `rule`), and the log keys
 ignored for each case are printed and written to results.csv (column `ignored_log_keys`).
 """

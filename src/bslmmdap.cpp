@@ -113,7 +113,7 @@ void ReadFile_hyb(const string &file_hyp, vector<double> &vec_sa2,
   string line;
   char *ch_ptr;
 
-  getline(infile, line);
+  safe_get_line(infile, line);
 
   while (!safeGetline(infile, line).eof()) {
     ch_ptr = strtok_safe((char *)line.c_str(), " , \t");
@@ -154,7 +154,7 @@ void ReadFile_bf(const string &file_bf, vector<string> &vec_rs,
 
   size_t bf_size = 0, flag_block;
 
-  getline(infile, line);
+  safe_get_line(infile, line);
 
   size_t t = 0;
   while (!safeGetline(infile, line).eof()) {
