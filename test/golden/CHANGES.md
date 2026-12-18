@@ -13,3 +13,37 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
   `test/regression/test_241_gxe_bimbam.py` checks that BIMBAM and PLINK input give the
   same p-values.
 - Approval: pending (PR fix/241-gxe-bimbam).
+## Uninitialised log values (decision 4, 2026-12-16)
+
+- Cases and files: `vc1_bxd`, `vc2_bxd`, `vc1_bxd_mk` (`*.log.txt`, key `number of
+  analyzed SNPs/var`); `bslmm1_mouse`, `bslmm2_mouse`, `bslmm3_mouse`, `bslmm1_mouse_k`
+  (`*.log.txt`, keys `vg estimate in the null model`, `ve estimate in the null model`).
+- Before (v0.98.5): uninitialised memory, e.g. `number of analyzed SNPs/var =
+  7093013486256942639`, `vg estimate in the null model = 1.26481e-321`; these keys were
+  in the `ignore` column of `cases.tsv`.
+- After: `number of analyzed SNPs/var = 0` (`-vc` without genotypes) and `vg/ve estimate
+  in the null model = nan` (BSLMM does not fit this null model); the `ignore` column is
+  now empty, so nothing is skipped. All other outputs of these cases are identical.
+- Also `number of total SNPs/var` (`ns_total`) in the same `-vc` runs: uninitialised in
+  v0.98.5 as well, but 0 on Bouchet by chance, so the references already hold `0`; Ubuntu
+  CI printed 2676586395008836901 and 8588208794388821362 (v04). Now initialised to 0;
+  references unchanged.
+- Approval: Xiang's decision 4 (HANDOFF v02); PR fix/uninit-log-values.
+## mvLMM 3-trait case replaced (decision 2, v04, 2026-12-17)
+
+- Removed: `mvlmm1_mouse_3tr` (`mouse_hs1940`, `-nind 400 -n 1 4 6`). Only 118 of the
+  400 individuals have all three phenotypes, phenotype 4 is a 0/1 split of phenotype 1,
+  and the ML null fit is degenerate: the ML estimate of Ve is singular (smallest
+  eigenvalue of its correlation matrix -2.2e-6; se(Ve) 1e-13 to 1e-16) and the "MLE
+  log-likelihood in the null model" was +1.01892e+07 on Bouchet but -4.364e+07 on Ubuntu
+  CI, with betas differing by up to 1.4e-3 and `Vbeta_2_3` by 3%. It is not a stable
+  reference. The input is kept as a regression test for the new degenerate-fit warning
+  (`test/regression/test_mvlmm_fit_checks.py`, branch feat/mvlmm-fit-checks).
+- Added: `mvlmm1_hlc_3tr` (`-bfile HLC -p HLC.simu.pheno.txt -snps HLC_snps.txt -n 4 6 14
+  -k kin_hlc_gk2.sXX.txt -lmm 1`): three continuous simulated traits, all 427
+  individuals analysed, 1387 SNPs. Null fit: REMLE / MLE log-likelihood -1986.53 /
+  -1988.28; smallest eigenvalue of the correlation matrix of Vg 0.647 and of Ve 0.512
+  (REML and ML). The mouse data have no third continuous trait (phenotypes 2 and 3 are
+  copies of phenotype 1, 4 and 5 are binary). References generated with v0.98.5
+  (ce5e778, `run.py --update --only kin_hlc_gk2,mvlmm1_hlc_3tr`).
+- Approval: Xiang's decision 2 (HANDOFF v04); PR test/golden-lambda-mvlmm.
