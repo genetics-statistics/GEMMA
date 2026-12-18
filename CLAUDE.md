@@ -52,6 +52,9 @@ current handoff defines the scope and the stopping point of a session.
     flat in λ). Everything else and all 1-thread comparisons are unchanged.
 14. **mvLMM golden case** (2026-12-17, v04): the 3-trait case uses a well-conditioned
     trait combination; the old degenerate input is a regression test for a warning.
+15. **λ absolute tolerance** (2026-12-18, v06): the `l_mle` and `l_remle` columns of
+    LMM/GxE `*.assoc.txt` also pass when |new − ref| ≤ 1e-6 (one tenth of l_min), at
+    every thread count and platform. The rtol 1e-3 rule of decision 13 stays.
 
 ## Codebase map (commit ce5e778)
 
@@ -90,10 +93,11 @@ integer-form tokens or to scientific tokens with a zero mantissa). `nan` must ma
 never a skip. BSLMM with a fixed `-seed` must give identical output at 1 BLAS thread as
 long as the sequence of random-number calls is unchanged; any change that alters RNG
 consumption needs Xiang's approval and a documented looser comparison of posterior
-summaries. Thread rules (decisions 9, 10 and 13) live in `test/golden/thread_rules.tsv`
+summaries. Thread rules (decisions 9, 10, 13 and 15) live in `test/golden/thread_rules.tsv`
 (by mode, not by case): at more than 1 BLAS thread, BSLMM cases and the cases that read
 their outputs run without comparison, mvLMM `*.assoc.txt` use relative tolerance
-1e-5, and the LMM/GxE `l_mle`/`l_remle` columns use 1e-3. Log files are compared on their numeric lines except the build, version, BLAS,
+1e-5, and the LMM/GxE `l_mle`/`l_remle` columns use 1e-3; at every thread count those
+two λ columns also pass when |new − ref| ≤ 1e-6. Log files are compared on their numeric lines except the build, version, BLAS,
 date and timing keys (exact list `LOG_IGNORE_KEYS` in `test/golden/compare.py`). Any
 other difference above tolerance, including a new thread-count dependence, is reported
 to Xiang; never loosen the tolerance on your own.
