@@ -25,10 +25,7 @@ making your changes to the code, and issuing a pull request.
 
 Currently, GEMMA provides a runnable Docker container for 64-bit
 MacOS, Windows and Linux platforms. GEMMA can be installed with
-Debian, Conda, Homebrew and GNU Guix. With Guix you find the latest
-version
-[here](http://git.genenetwork.org/guix-bioinformatics/guix-bioinformatics)
-as it is the version we use every day on http://genenetwork.org. For
+Debian, Conda, Homebrew and GNU Guix (guix install gemma). For
 installation instructions see also [INSTALL.md](INSTALL.md).  We use
 continuous integration builds on GitHub Actions for Linux and macOS (arm64). GEMMA builds on multiple architectures, see the
 [Debian build farm](https://buildd.debian.org/status/package.php?p=gemma).
@@ -210,7 +207,7 @@ the full text of the license.
 
 Both the source code for the
 [gzstream zlib wrapper](http://www.cs.unc.edu/Research/compgeom/gzstream/)
-and [shUnit2](https://github.com/genenetwork/shunit2) unit testing
+and [shUnit2](https://github.com/kward/shunit2) unit testing
 framework included in GEMMA are distributed under the
 [GNU Lesser General Public License](contrib/shunit2-2.0.3/doc/LGPL-2.1),
 either version 2.1 of the License, or (at your option) any later
@@ -291,9 +288,9 @@ published by the Software Carpentry initiative.
 
 The *GEMMA* software was developed by:
 
-[Xiang Zhou](http://www.xzlab.org)<br>
-Dept. of Biostatistics<br>
-University of Michigan<br>
+[Xiang Zhou](https://xiangzhou.github.io/)<br>
+Department of Statistics and Data Science<br>
+Yale University<br>
 
 and
 
