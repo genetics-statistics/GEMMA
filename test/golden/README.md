@@ -40,7 +40,7 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   GEMMA writes are ignored by exact name (`LOG_IGNORE_KEYS` in `compare.py`), and
   `run.py` prints the keys it ignored for each case.
   `compare.py --diff REF NEW` prints the max abs/rel difference per column.
-- `thread_rules.tsv`: rules by mode for runs with more than one BLAS thread
+- `thread_rules.tsv`: rules by mode, applied from `min_threads` BLAS threads on
   (`make golden-check GOLDEN_THREADS=4`):
   - `bslmm` (`-bslmm 1/2/3`): run but not compared. The MCMC accept/reject step depends
     on floating-point results, so chains differ between thread counts; BSLMM results are
@@ -52,8 +52,14 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
     tolerance 1e-3 (decision 1, v04). Where the likelihood is flat in λ (λ ≈ 2.7e-4 in
     `lmm2_bxd_cov`), the optimum moves by up to 1e-4 relative with the BLAS thread count
     while `logl_H1` and the p-values do not. All other columns keep 1e-6.
-  A `files` glob of the form `*.assoc.txt:l_mle,l_remle` limits a rule to those columns.
-  1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
+  - `lmm`, `gxe`, every thread count (`atol=1e-6`, Xiang, v06): `l_mle` and `l_remle`
+    also pass when |new − ref| ≤ 1e-6, one tenth of the lower bound l_min = 1e-5. Where
+    λ sits at that bound the optimum differs across platforms and BLAS builds
+    (`lmm1_bxd_cov`/`lmm4_bxd_cov` `l_remle` 1.470935e-05 on macOS CI vs reference
+    1.477904e-05) while every other column agrees.
+  A `files` glob of the form `*.assoc.txt:l_mle,l_remle` limits a rule to those columns;
+  an `atol` rule adds to the other rules (a value passes if any of them passes). Apart
+  from the λ `atol` rule, 1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
 - `test_compare.py`: unit tests for the comparator and thread rules (run first by
   `make golden-check`).
 - `run.py`: runs the matrix, writes `results.csv` (runtime, peak RSS, status, thread rule,
