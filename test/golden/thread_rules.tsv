@@ -3,3 +3,5 @@ bslmm	2	*	run-only	MCMC accept/reject depends on floating-point results: compare
 mvlmm	2	*.assoc.txt	rtol=1e-5	per-SNP optimiser convergence precision (Xiang, decision 2, 2026-12-16)
 lmm	2	*.assoc.txt:l_mle,l_remle	rtol=1e-3	lambda is poorly determined where the likelihood is flat (lambda ~ 2.7e-4 in lmm2_bxd_cov); logl_H1 and p-values unchanged (Xiang, decision 1, v04)
 gxe	2	*.assoc.txt:l_mle,l_remle	rtol=1e-3	as for lmm (Xiang, decision 1, v04)
+lmm	1	*.assoc.txt:l_mle,l_remle	atol=1e-6	lambda at the lower bound l_min = 1e-5 differs across platforms/BLAS (lmm1/4_bxd_cov l_remle 1.470935e-05 vs 1.477904e-05 on macOS CI); also passes when |difference| <= 1e-6 = l_min/10, at every thread count (Xiang, v06)
+gxe	1	*.assoc.txt:l_mle,l_remle	atol=1e-6	as for lmm (Xiang, v06)
