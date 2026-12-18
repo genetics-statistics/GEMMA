@@ -263,6 +263,55 @@ phenotype plus their variance–covariance entries, and the p-value is a joint t
 all phenotypes. For single-trait meta-analysis (e.g. METAL), use that phenotype's beta and
 the square root of its variance entry as the SE, or run the univariate LMM for that trait.
 
+**#301 (p-value gaps).** *(v02/v03 findings)* We simulated SNPs with smoothly increasing
+effect sizes and recomputed every p-value from GEMMA's own test statistics at 50-digit
+precision: GEMMA's p-values agree with the exact tail probabilities down to about
+1e-263 (|Δlog10 p| ≤ 4.3e-5), and the p-values of the simulated SNPs are continuous. So
+the gap does not come from precision loss, output formatting or the λ optimisation. Gaps
+between the top hits are expected when only a few loci are strongly associated: the
+p-values of the SNPs in each locus cluster together, and nothing lies between two loci.
+One note on the command: `-d plink_pca.eigenval -u plink_pca.eigenvec` are read as the
+eigenvalues and eigenvectors **of the relatedness matrix K**, not as principal
+components; they must come from `gemma -eigen` on the same K. Because `-k` was also
+given, GEMMA used K and ignored `-d`/`-u`, so the analysis did not adjust for the PCs. To
+adjust for PCs, add them as columns of a covariate file (`-c`, with a first column of 1s).
+
+**#267 (linkage groups missing).** *(v02/v03 findings)* We could not reproduce this:
+non-numeric chromosome names (lg01–lg26, scaffold names, X/Y/MT) are all kept in the
+output. The most likely cause is the default SNP filters (minor allele frequency
+`-maf 0.01` and missingness `-miss 0.05`): if every SNP on lg23–lg26 fails one of
+them, those groups disappear from the output. v1.0 reports how many SNPs each filter
+removed, per chromosome, on screen and in the log; with the current release, rerun with
+`-maf 0 -miss 1` to check. Each filter can be disabled: `-maf 0`, `-miss 1`, `-hwe 0`,
+`-r2 1`.
+
+**#298 (binary 0/1).** *(v02/v03 findings)* GEMMA itself reads 0 in the sixth column of
+a `.fam` file as a phenotype value; only `-9` and `NA` mean missing. The drop from 624
+to 107 individuals comes from PLINK: for case/control traits PLINK uses 1 = control,
+2 = case and treats 0 as missing, so `plink --make-bed` writes the controls as `-9`.
+With only cases left the phenotype is constant and the model cannot be fitted (hence
+`se(pve) = -nan` and "Brent did not converge"). Coding the trait as 1/2 is correct for
+GEMMA: the LMM is fitted to the numeric values, and shifting 0/1 to 1/2 changes only the
+intercept, not `beta`, `se` or the p-values. Alternatively give the phenotype in a
+separate `-p` file. v1.0 stops with a clear message when the phenotype is constant and
+points to this coding issue.
+
+**#190 (`Bad RS format`).** *(v02 finding)* The message is caused by a blank (or
+whitespace-only) line in the annotation file given with `-a`, for example an empty line
+at the end of the file, or by a gzipped `-a` file, which the current release does not
+decompress. Remove the blank line or decompress the file. v1.0 skips blank lines and
+reads gzipped annotation files.
+
+**#254 (`-predict` gives NA).** *(v02 finding)* `-predict` predicts the phenotype of
+individuals whose phenotype is `NA` in the phenotype file used for the BSLMM fit (the
+test set). If no phenotype is `NA`, there is nobody to predict; the current release then
+prints "will be ignored" for every SNP and writes NA. Mark the individuals to predict as
+`NA` in the phenotype file. v1.0 stops with a clear message in this case.
+
+**#94 (`Calcab`).** *(v02 finding)* We checked every use: `ab` is only read when
+`e_mode` is non-zero, and every caller sets `e_mode = 0`, so `Calcab()` not being called
+has no effect on any result. The unused code is removed in v1.0 (no change in output).
+
 **#291 (Google group).** The Google group is no longer reachable. Support has moved to
 GitHub Discussions: <link once enabled>. Please post questions there.
 

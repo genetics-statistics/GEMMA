@@ -21,7 +21,8 @@
 #     then a blank line, then the PR body (markdown)
 # A branch that already exists on GitHub is updated with --force-with-lease (it refuses
 # if the remote branch changed since it was last fetched). An existing PR gets its base
-# updated if it differs. Processed files are moved to pr-queue/done/.
+# updated if it differs, its body replaced by the queue file's body, and the queue
+# file's labels added. Processed files are moved to pr-queue/done/.
 
 set -euo pipefail
 
@@ -65,7 +66,7 @@ for f in "${files[@]}"; do
     else
       echo "    would push new branch"
     fi
-    echo "    would open PR against $base (labels: ${labels:-none})"
+    echo "    would open PR against $base, or update the existing PR's body/base (labels: ${labels:-none})"
     continue
   fi
 
@@ -85,29 +86,32 @@ for f in "${files[@]}"; do
     continue
   fi
 
+  body=$(mktemp)
+  tail -n +"$body_start" "$f" > "$body"
+  label_args=()
+  if [[ -n "$labels" ]]; then
+    IFS=',' read -ra label_list <<< "$labels"
+    for l in "${label_list[@]}"; do
+      l=$(echo "$l" | xargs)              # trim spaces
+      [[ -z "$l" ]] && continue
+      gh label create "$l" >/dev/null 2>&1 || true   # create if missing
+      label_args+=(--label "$l")
+    done
+  fi
   if gh pr view "$branch" >/dev/null 2>&1; then
     current=$(gh pr view "$branch" --json baseRefName -q .baseRefName)
+    edit=(--body-file "$body")
+    for ((k = 1; k < ${#label_args[@]}; k += 2)); do edit+=(--add-label "${label_args[k]}"); done
     if [[ "$current" != "$base" ]]; then
-      gh pr edit "$branch" --base "$base"
-      echo "    PR already exists; branch updated, base changed $current -> $base."
+      edit+=(--base "$base")
+      echo "    PR already exists; branch updated, base changed $current -> $base, body updated."
     else
-      echo "    PR already exists; branch updated."
+      echo "    PR already exists; branch and body updated."
     fi
+    gh pr edit "$branch" "${edit[@]}"
   else
-    body=$(mktemp)
-    tail -n +"$body_start" "$f" > "$body"
-    args=(--base "$base" --head "$branch" --title "$title" --body-file "$body")
-    if [[ -n "$labels" ]]; then
-      IFS=',' read -ra label_list <<< "$labels"
-      for l in "${label_list[@]}"; do
-        l=$(echo "$l" | xargs)              # trim spaces
-        [[ -z "$l" ]] && continue
-        gh label create "$l" >/dev/null 2>&1 || true   # create if missing
-        args+=(--label "$l")
-      done
-    fi
-    gh pr create "${args[@]}"
-    rm -f "$body"
+    gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body" "${label_args[@]}"
   fi
+  rm -f "$body"
   mv "$f" "$QUEUE/done/"
 done

@@ -40,8 +40,6 @@ public:
   size_t n_cvt;
   const gsl_vector *eval;
   const gsl_matrix *Uab;
-  const gsl_vector *ab;
-  size_t e_mode;
 };
 
 typedef std::tuple<string,std::vector<double> > SnpNameValues;
