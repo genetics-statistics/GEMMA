@@ -4332,3 +4332,140 @@ void ReadFile_mref(const string &file_mref, gsl_matrix *S_mat,
 
   return;
 }
+
+// ---- Thread-safe genotype conversion for the parallel readers (v06) ----
+
+static inline bool bimbam_sep(char c) { return c == ' ' || c == ',' || c == '\t'; }
+
+// Same language as enforce_is_float: ^[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$
+static bool looks_like_float(const char *s, size_t n) {
+  size_t i = 0, a = 0, b = 0;
+  if (i < n && (s[i] == '+' || s[i] == '-'))
+    i++;
+  while (i < n && isdigit((unsigned char)s[i])) {
+    i++;
+    a++;
+  }
+  if (i < n && s[i] == '.') {
+    i++;
+    while (i < n && isdigit((unsigned char)s[i])) {
+      i++;
+      b++;
+    }
+    if (b == 0)
+      return false;
+  } else if (a == 0) {
+    return false;
+  }
+  if (i < n && (s[i] == 'e' || s[i] == 'E')) {
+    i++;
+    if (i < n && (s[i] == '+' || s[i] == '-'))
+      i++;
+    size_t e = 0;
+    while (i < n && isdigit((unsigned char)s[i])) {
+      i++;
+      e++;
+    }
+    if (e == 0)
+      return false;
+  }
+  return i == n;
+}
+
+bool bimbam_line_snp(const std::string &line, std::string &snp) {
+  const char *p = line.c_str();
+  while (*p && bimbam_sep(*p))
+    p++;
+  if (!*p)
+    return false;
+  const char *t = p;
+  while (*p && !bimbam_sep(*p))
+    p++;
+  snp.assign(t, p - t);
+  return true;
+}
+
+bool bimbam_line_to_x(const std::string &line, size_t ni_total,
+                      const std::vector<int> &indicator_idv, size_t ni_test,
+                      bool nan_is_missing, bool strict, double *x, size_t stride) {
+  thread_local std::vector<unsigned char> miss;
+  miss.assign(ni_test, 0);
+  const char *p = line.c_str();
+  for (int f = 0; f < 3; f++) { // SNP id and the two allele fields
+    while (*p && bimbam_sep(*p))
+      p++;
+    if (!*p)
+      return false;
+    while (*p && !bimbam_sep(*p))
+      p++;
+  }
+  double sum = 0.0;
+  size_t n_miss = 0, c = 0;
+  for (size_t i = 0; i < ni_total; ++i) {
+    while (*p && bimbam_sep(*p))
+      p++;
+    if (!*p)
+      return false;
+    const char *t = p;
+    while (*p && !bimbam_sep(*p))
+      p++;
+    const size_t len = p - t;
+    const bool na = (len == 2 && t[0] == 'N' && t[1] == 'A');
+    double d = 0.0;
+    if (!na) {
+      d = strtod(t, NULL); // = atof of the NUL-terminated field: strtod stops at a separator
+      if (strict && d == 0.0 && !looks_like_float(t, len))
+        return false;
+    }
+    if (indicator_idv[i] == 0)
+      continue;
+    if (c >= ni_test)
+      return false;
+    if (na || (nan_is_missing && std::isnan(d))) {
+      miss[c] = 1;
+      n_miss++;
+    } else {
+      x[c * stride] = d;
+      sum += d;
+    }
+    c++;
+  }
+  if (c != ni_test)
+    return false;
+  const double mean = sum / (double)(ni_test - n_miss);
+  for (size_t k = 0; k < ni_test; ++k)
+    if (miss[k])
+      x[k * stride] = mean;
+  return true;
+}
+
+void plink_row_to_x(const unsigned char *row, size_t ni_total,
+                    const std::vector<int> &indicator_idv, size_t ni_test, double *x,
+                    size_t stride) {
+  thread_local std::vector<unsigned char> miss;
+  miss.assign(ni_test, 0);
+  double sum = 0.0;
+  size_t n_miss = 0, c = 0;
+  for (size_t i = 0; i < ni_total; ++i) {
+    if (indicator_idv[i] == 0)
+      continue;
+    const int code = (row[i >> 2] >> (2 * (i & 3))) & 3;
+    if (code == 0) { // 00: two copies of the first allele
+      x[c * stride] = 2.0;
+      sum += 2.0;
+    } else if (code == 2) { // 10: heterozygous
+      x[c * stride] = 1.0;
+      sum += 1.0;
+    } else if (code == 3) { // 11
+      x[c * stride] = 0.0;
+    } else { // 01: missing
+      miss[c] = 1;
+      n_miss++;
+    }
+    c++;
+  }
+  const double mean = sum / (double)(ni_test - n_miss);
+  for (size_t k = 0; k < ni_test; ++k)
+    if (miss[k])
+      x[k * stride] = mean;
+}

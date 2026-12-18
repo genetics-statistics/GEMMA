@@ -1547,12 +1547,20 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
 }
 
 
-void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
-                  const gsl_matrix *U, const gsl_vector *eval,
-                  const gsl_matrix *UtW, const gsl_vector *Uty,
-                  const gsl_matrix *W, const gsl_vector *y,
-                  const set<string> gwasnps) {
-  clock_t time_start = clock();
+// BIMBAM genotypes. Lines are read serially (gzip decompression stays serial) in blocks
+// of up to LMM_BATCH_SIZE tested SNPs; with -threads N the lines of a block are converted
+// to genotype columns in parallel (v06). The conversion gives exactly the values of the
+// serial v0.98.5 reader (bimbam_line_to_x); a line it rejects is converted by that serial
+// code (convert_serial), which reports a malformed line with the same message as before.
+void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
+                        const gsl_matrix *UtW, const gsl_vector *Uty,
+                        const gsl_matrix *W, const gsl_vector *y,
+                        const set<string> gwasnps) {
+  debug_msg(file_geno);
+  auto infilen = file_geno.c_str();
+
+  igzstream infile(infilen, igzstream::in);
+  enforce_msg(infile, "error reading genotype file");
 
   write(W, "W");
   write(y, "y");
@@ -1566,13 +1574,9 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
 
   const size_t inds = U->size1;
   enforce(inds == ni_test);
-  gsl_vector *x = gsl_vector_safe_alloc(inds); // #inds
-  gsl_vector *x_miss = gsl_vector_safe_alloc(inds);
-  gsl_vector *Utx = gsl_vector_safe_alloc(U->size2);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
 
   // Create a large matrix with LMM_BATCH_SIZE columns for batched processing
-  // const size_t msize=(process_gwasnps ? 1 : LMM_BATCH_SIZE);
   const size_t msize = LMM_BATCH_SIZE;
   gsl_matrix *Xlarge = gsl_matrix_safe_alloc(inds, msize);
   gsl_matrix *UtXlarge = gsl_matrix_safe_alloc(inds, msize);
@@ -1582,25 +1586,72 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
   std::vector<std::string> batch_rs(msize); // SNP names of the current batch
+  std::vector<std::string> lines(msize);    // raw genotype lines of the current batch
+  const int nt = n_threads > 1 ? n_threads : 1;
 
-  // start reading genotypes and analyze
-  size_t c = 0;
+  // The serial v0.98.5 conversion of one line into column `col` of Xlarge: fields split
+  // by strtok, "NA" (or a value read as nan) is missing and replaced by the mean.
+  std::vector<double> gs(ni_total);
+  auto convert_serial = [&](std::string line, size_t col) {
+    char *ch_ptr = strtok_safe2((char *)line.c_str(), " , \t", infilen);
+    ch_ptr = strtok_safe2(NULL, " , \t", infilen); // skip column
+    ch_ptr = strtok_safe2(NULL, " , \t", infilen); // skip column
+    gs.assign(ni_total, nan("")); // wipe values
+    for (size_t i = 0; i < ni_total; ++i) {
+      ch_ptr = strtok_safe2(NULL, " , \t", infilen);
+      if (strcmp(ch_ptr, "NA") != 0) {
+        gs[i] = atof(ch_ptr);
+        if (is_strict_mode() && gs[i] == 0.0)
+          enforce_is_float(std::string(ch_ptr)); // only allow for NA and valid numbers
+      }
+    }
+    // drop missing idv and plug mean values for missing geno
+    double x_total = 0.0; // sum genotype values to compute x_mean
+    size_t pos = 0, n_miss = 0;
+    std::vector<char> x_miss(ni_test, 0);
+    for (size_t i = 0; i < ni_total; ++i) {
+      if (indicator_idv[i] == 0) // skip individual
+        continue;
+      double geno = gs[i];
+      if (isnan(geno)) {
+        x_miss[pos] = 1;
+        n_miss++;
+      } else {
+        gsl_matrix_set(Xlarge, pos, col, geno);
+        x_total += geno;
+      }
+      pos++;
+    }
+    enforce(pos == ni_test);
+    const double x_mean = x_total / (double)(ni_test - n_miss);
+    for (size_t i = 0; i < ni_test; ++i)
+      if (x_miss[i])
+        gsl_matrix_set(Xlarge, i, col, x_mean);
+  };
 
-  auto batch_compute = [&](size_t l) { // using a C++ closure
-    // Compute SNPs in batch, note the computations are independent per SNP
-    // debug_msg("enter batch_compute");
+  auto batch_compute = [&](size_t l) {
+    // convert the lines of the batch (independent per SNP)
+    std::vector<char> bad(l, 0);
+    const bool strict = is_strict_mode();
+#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
+    for (long k = 0; k < (long)l; k++)
+      bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, true,
+                                 strict, Xlarge->data + k, Xlarge->tda);
+    for (size_t k = 0; k < l; k++)
+      if (bad[k])
+        convert_serial(lines[k], k);
+
     gsl_matrix_view Xlarge_sub = gsl_matrix_submatrix(Xlarge, 0, 0, inds, l);
     gsl_matrix_view UtXlarge_sub =
         gsl_matrix_submatrix(UtXlarge, 0, 0, inds, l);
 
-    time_start = clock();
+    clock_t time_start = clock();
     fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
                    &UtXlarge_sub.matrix);
     time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     gsl_matrix_set_zero(Xlarge);
     TestBatch(&UtXlarge_sub.matrix, l, batch_rs, eval, UtW, Uty);
-    // debug_msg("exit batch_compute");
   };
 
   const auto num_snps = indicator_snp.size();
@@ -1611,135 +1662,44 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
   }
   const size_t progress_step = (num_snps/50>d_pace ? num_snps/50 : d_pace);
 
-  for (size_t t = 0; t < num_snps; ++t) {
+  // index of the last tested line: lines after it are not read (as in v0.98.5)
+  size_t t_end = 0;
+  for (size_t t = 0; t < num_snps; ++t)
+    if (indicator_snp[t] != 0)
+      t_end = t + 1;
+
+  size_t c = 0; // SNPs in the current batch
+  std::string line, snp;
+  for (size_t t = 0; t < t_end; ++t) {
     if (t % progress_step == 0 || t == (num_snps - 1)) {
       ProgressBar("Reading SNPs", t, num_snps - 1);
     }
+    safeGetline(infile, line); // also read SNPs that are skipped
     if (indicator_snp[t] == 0)
       continue;
-
-    auto tup = fetch_snp(t);
-    auto snp = get<0>(tup);
-    auto gs = get<1>(tup);
+    if (!bimbam_line_snp(line, snp))
+      convert_serial(line, 0); // no field at all: reports the error
 
     // check whether SNP is included in gwasnps (used by LOCO)
     if (process_gwasnps && gwasnps.count(snp) == 0)
       continue;
 
-    // drop missing idv and plug mean values for missing geno
-    double x_total = 0.0; // sum genotype values to compute x_mean
-    uint pos = 0;         // position in target vector
-    uint n_miss = 0;
-    gsl_vector_set_zero(x_miss);
-    for (size_t i = 0; i < ni_total; ++i) {
-      // get the genotypes per individual and compute stats per SNP
-      if (indicator_idv[i] == 0) // skip individual
-        continue;
-
-      double geno = gs[i];
-      if (isnan(geno)) {
-        gsl_vector_set(x_miss, pos, 1.0);
-        n_miss++;
-      } else {
-        gsl_vector_set(x, pos, geno);
-        x_total += geno;
-      }
-      pos++;
-    }
-    enforce(pos == ni_test);
-
-    const double x_mean = x_total/(double)(ni_test - n_miss);
-
-    // plug x_mean back into missing values
-    for (size_t i = 0; i < ni_test; ++i) {
-      if (gsl_vector_get(x_miss, i) == 1.0) {
-        gsl_vector_set(x, i, x_mean);
-      }
-    }
-
-    /* this is what below GxE does
-    for (size_t i = 0; i < ni_test; ++i) {
-      auto geno = gsl_vector_get(x, i);
-      if (std::isnan(geno)) {
-        gsl_vector_set(x, i, x_mean);
-        geno = x_mean;
-      }
-      if (x_mean > 1.0) {
-        gsl_vector_set(x, i, 2 - geno);
-      }
-    }
-    */
-    enforce(x->size == ni_test);
-
-    // copy genotype values for SNP into Xlarge cache
-    gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, c % msize);
-    gsl_vector_safe_memcpy(&Xlarge_col.vector, x);
-    batch_rs[c % msize] = snp;
-    c++; // count SNPs going in
-
-    if (c % msize == 0) {
-      batch_compute(msize);
+    lines[c].swap(line);
+    batch_rs[c] = snp;
+    c++;
+    if (c == msize) {
+      batch_compute(c);
+      c = 0;
     }
   }
-
-  batch_compute(c % msize);
+  if (c > 0)
+    batch_compute(c);
   ProgressBar("Reading SNPs", num_snps - 1, num_snps - 1);
-  // cout << "Counted SNPs " << c << " sumStat " << sumStat.size() << endl;
   cout << endl;
 
-  gsl_vector_safe_free(x);
-  gsl_vector_safe_free(x_miss);
-  gsl_vector_safe_free(Utx);
   gsl_matrix_safe_free(Uab);
-
   gsl_matrix_safe_free(Xlarge);
   gsl_matrix_safe_free(UtXlarge);
-
-}
-
-void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
-                        const gsl_matrix *UtW, const gsl_vector *Uty,
-                        const gsl_matrix *W, const gsl_vector *y,
-                        const set<string> gwasnps) {
-  debug_msg(file_geno);
-  auto infilen = file_geno.c_str();
-
-  igzstream infile(infilen, igzstream::in);
-  enforce_msg(infile, "error reading genotype file");
-  size_t prev_line = 0;
-
-  std::vector <double> gs;
-  gs.resize(ni_total);
-
-  // fetch_snp is a callback function for every SNP row
-  std::function<SnpNameValues(size_t)>  fetch_snp = [&](size_t num) {
-    string line;
-    while (prev_line <= num) {
-      // also read SNPs that were skipped
-      safeGetline(infile, line);
-      prev_line++;
-    }
-    char *ch_ptr = strtok_safe2((char *)line.c_str(), " , \t",infilen);
-    // enforce_msg(ch_ptr, "Parsing BIMBAM genofile"); // ch_ptr should not be NULL
-
-    auto snp = string(ch_ptr);
-    ch_ptr = strtok_safe2(NULL, " , \t",infilen); // skip column
-    ch_ptr = strtok_safe2(NULL, " , \t",infilen); // skip column
-
-    gs.assign (ni_total,nan("")); // wipe values
-
-    for (size_t i = 0; i < ni_total; ++i) {
-      ch_ptr = strtok_safe2(NULL, " , \t",infilen);
-      if (strcmp(ch_ptr, "NA") != 0) {
-        gs[i] = atof(ch_ptr);
-        if (is_strict_mode() && gs[i] == 0.0)
-          enforce_is_float(std::string(ch_ptr)); // only allow for NA and valid numbers
-      }
-    }
-    return std::make_tuple(snp,gs);
-  };
-
-  LMM::Analyze(fetch_snp,U,eval,UtW,Uty,W,y,gwasnps);
 
   infile.close();
   infile.clear();
@@ -1747,6 +1707,9 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
 
 #include "eigenlib.h"
 
+// PLINK genotypes. The .bed rows of a block of up to LMM_BATCH_SIZE tested SNPs are read
+// serially and decoded into genotype columns in parallel with -threads N (v06); the
+// values are those of the serial v0.98.5 decoder (plink_row_to_x).
 void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
                        const gsl_matrix *UtW, const gsl_vector *Uty,
                        const gsl_matrix *W, const gsl_vector *y,
@@ -1759,20 +1722,11 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
   clock_t time_start = clock();
 
-  char ch[1];
-  bitset<8> b;
-
-  double lambda_mle = 0, lambda_remle = 0, beta = 0, se = 0, p_wald = 0;
-  double p_lrt = 0, p_score = 0;
-  double logl_H1 = 0.0;
-  int n_bit, n_miss, ci_total, ci_test;
-  double geno, x_mean;
+  int n_bit;
 
   // Calculate basic quantities.
   size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
-  gsl_vector *x = gsl_vector_alloc(U->size1);
-  gsl_vector *Utx = gsl_vector_alloc(U->size2);
   gsl_matrix *Uab = gsl_matrix_alloc(U->size2, n_index);
 
   // Create a large matrix.
@@ -1781,6 +1735,7 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
   std::vector<std::string> batch_rs(msize); // SNP names of the current batch
+  const int nt = n_threads > 1 ? n_threads : 1;
 
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
@@ -1791,19 +1746,29 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   } else {
     n_bit = ni_total / 4 + 1;
   }
+  std::vector<unsigned char> rows((size_t)n_bit * msize); // .bed rows of the batch
 
-  // Print the first three magic numbers.
-  for (int i = 0; i < 3; ++i) {
-    infile.read(ch, 1);
-    b = ch[0];
-  }
+  auto batch_compute = [&](size_t l) {
+#pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
+    for (long k = 0; k < (long)l; k++)
+      plink_row_to_x(rows.data() + (size_t)k * n_bit, ni_total, indicator_idv, ni_test,
+                     Xlarge->data + k, Xlarge->tda);
 
-  size_t c = 0, t_last = 0;
-  for (size_t t = 0; t < snpInfo.size(); ++t) {
-    if (indicator_snp[t] == 0)
-      continue;
-    t_last++;
-  }
+    gsl_matrix_view Xlarge_sub =
+        gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
+    gsl_matrix_view UtXlarge_sub =
+        gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
+
+    time_start = clock();
+    fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
+                   &UtXlarge_sub.matrix);
+    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+
+    gsl_matrix_set_zero(Xlarge);
+    TestBatch(&UtXlarge_sub.matrix, l, batch_rs, eval, UtW, Uty);
+  };
+
+  size_t c = 0;
   for (vector<SNPINFO>::size_type t = 0; t < snpInfo.size(); ++t) {
     if (t % d_pace == 0 || t == snpInfo.size() - 1) {
       ProgressBar("Reading SNPs  ", t, snpInfo.size() - 1);
@@ -1814,89 +1779,19 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
     // n_bit, and 3 is the number of magic numbers.
     infile.seekg(t * n_bit + 3);
-
-    // Read genotypes.
-    x_mean = 0.0;
-    n_miss = 0;
-    ci_total = 0;
-    ci_test = 0;
-    for (int i = 0; i < n_bit; ++i) {
-      infile.read(ch, 1);
-      b = ch[0];
-
-      // Minor allele homozygous: 2.0; major: 0.0.
-      for (size_t j = 0; j < 4; ++j) {
-        if ((i == (n_bit - 1)) && ci_total == (int)ni_total) {
-          break;
-        }
-        if (indicator_idv[ci_total] == 0) {
-          ci_total++;
-          continue;
-        }
-
-        if (b[2 * j] == 0) {
-          if (b[2 * j + 1] == 0) {
-            gsl_vector_set(x, ci_test, 2);
-            x_mean += 2.0;
-          } else {
-            gsl_vector_set(x, ci_test, 1);
-            x_mean += 1.0;
-          }
-        } else {
-          if (b[2 * j + 1] == 1) {
-            gsl_vector_set(x, ci_test, 0);
-          } else {
-            gsl_vector_set(x, ci_test, -9);
-            n_miss++;
-          }
-        }
-
-        ci_total++;
-        ci_test++;
-      }
-    }
-
-    x_mean /= (double)(ni_test - n_miss);
-
-    for (size_t i = 0; i < ni_test; ++i) {
-      geno = gsl_vector_get(x, i);
-      if (geno == -9) {
-        gsl_vector_set(x, i, x_mean);
-        geno = x_mean;
-      }
-    }
-
-    gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, c % msize);
-    gsl_vector_memcpy(&Xlarge_col.vector, x);
-    batch_rs[c % msize] = snpInfo[t].rs_number;
+    infile.read(reinterpret_cast<char *>(rows.data() + c * n_bit), n_bit);
+    batch_rs[c] = snpInfo[t].rs_number;
     c++;
 
-    if (c % msize == 0 || c == t_last) {
-      size_t l = 0;
-      if (c % msize == 0) {
-        l = msize;
-      } else {
-        l = c % msize;
-      }
-
-      gsl_matrix_view Xlarge_sub =
-          gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
-      gsl_matrix_view UtXlarge_sub =
-          gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
-
-      time_start = clock();
-      fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
-                     &UtXlarge_sub.matrix);
-      time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-      gsl_matrix_set_zero(Xlarge);
-      TestBatch(&UtXlarge_sub.matrix, l, batch_rs, eval, UtW, Uty);
+    if (c == msize) {
+      batch_compute(c);
+      c = 0;
     }
   }
+  if (c > 0)
+    batch_compute(c);
   cout << endl;
 
-  gsl_vector_free(x);
-  gsl_vector_free(Utx);
   gsl_matrix_free(Uab);
 
   gsl_matrix_free(Xlarge);
