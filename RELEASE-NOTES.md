@@ -6,12 +6,96 @@ and
 
 ## ChangeLog v1.0 (unreleased)
 
-* CI: new GitHub Actions matrix (Ubuntu gcc/clang, macOS arm64) replacing the failing
-  `c-cpp.yml`; Travis configuration removed
+Everything since 0.98.5 (ce5e778). Issue numbers refer to
+https://github.com/genetics-statistics/GEMMA/issues.
+
+### Deliberate changes to output files
+
+Result files (`*.assoc.txt`, `*.param.txt`, kinship, ...) are unchanged except for the
+bug fixes listed here; every change is recorded with its cases in
+`test/golden/CHANGES.md`.
+
+* `-lmm` with a SNP whose likelihood fit fails: the row now has `nan` for the values of
+  the failed fit instead of numbers carried over from the previous SNP (#308, #280).
+* `-lmm` when Newton's method does not converge near the lower bound of lambda: the fit is
+  refined from Brent's bracketed root instead of being discarded, so such SNPs get a fit
+  instead of `nan` (#273; 2 SNPs in the BXD example with covariates).
+* Standard errors whose variance estimate is negative beyond round-off (below -1e-12) are
+  written as `nan` instead of the square root of the absolute value (#309).
+* `-gxe` with BIMBAM genotypes now reads the genotype file and gives results (it failed in
+  0.98.5) (#241, #261).
+* Log files: values that were printed from uninitialised memory now print 0 or `nan`:
+  the SNP counts and "number of total individuals in the reference" in `-vc` runs without
+  genotypes or with summary statistics, and the null-model `vg`/`ve` lines of BSLMM.
+* Log files, additive only: a report of the SNPs removed by each filter and per
+  chromosome after "number of analyzed SNPs/var" (#278, #266, #234, #267), the number of
+  analysed SNPs whose allele1 has frequency above 0.5 (#240, #235, #248), and an
+  end-of-run list of warnings ("## WARNING (N times): ..."). No existing log line changed.
+
+### Fixes
+
+* CRLF line endings and a last line without newline are read correctly in every text
+  input (#311, #310).
+* Clear errors instead of crashes or silent garbage for NaN, non-numeric or missing
+  BIMBAM genotypes (#141), short genotype lines (#282), a `.fam` or phenotype file without
+  the column requested by `-n` (#279), no analysable individual (#262), missing input
+  files, `-predict` without missing phenotypes (#254) and `-lmm 9` with more than one
+  phenotype (#255). Errors start with `ERROR:`, name the file, line and field, and exit
+  with status 1.
+* GSL errors in single-SNP tests are counted and reported; a failed null model stops the
+  run with a message, unless the requested test does not use it (#275, #274).
+* No read past the end of a covariate, `-gxe` or weight file that is shorter than the
+  phenotype file; a run whose analysed individuals lack a row stops with an error naming
+  the file and both row counts.
+* Annotation files: blank lines are skipped and gzipped files are read (#190).
+* Large matrix products are split into blocks that fit 32-bit BLAS integers (#120).
+* Kinship (`-gk`) with BIMBAM input no longer leaks about 30 bytes per genotype (3.3 GB for
+  1,000 individuals and 100,000 SNPs); memory is now the n x n matrix plus one 20,000-SNP
+  block. PLINK `.bed` rows are decoded with a lookup table. The matrices are unchanged.
+* macOS: the `feenableexcept` polyfill is restricted to x86_64, so GEMMA builds on Apple
+  silicon (#307).
+
+### New checks and messages (warnings only; runs that succeed in 0.98.5 still succeed)
+
+* Pre-flight checks: collinear covariates, naming the redundant columns (#306, #276, #175,
+  #270); constant phenotypes, with the PLINK case/control hint for `.fam` files (#298);
+  phenotype variance below 1e-6 (suggests rescaling); covariate, `-gxe` or weight files
+  with fewer rows than the phenotype file; strongly correlated phenotypes in mvLMM (#252,
+  #249); near-identical individuals in the relatedness matrix and rare SNPs in the
+  standardized relatedness matrix (#72).
+* mvLMM: warnings when the null estimate of Vg or Ve is nearly singular (smallest
+  eigenvalue of its correlation matrix below 1e-6) and when there are not more analysed
+  individuals than null-model parameters.
+* A note with the number of SNPs whose allele1 is the major allele; the help text
+  documents that `beta` is the effect per copy of allele1 (#240, #235, #248).
+* All warnings are repeated in a summary at the end of the run and in the log.
+* `--help [topic]` and `--version`.
+
+### Code
+
+* Unused `Calcab`/`ab` code and `e_mode` removed from the univariate LMM (#94).
+* `src/version.h` is generated from `VERSION` (now `1.0.0-dev`).
+
+### Testing and CI
+
+* CI: GitHub Actions on Ubuntu (gcc, clang) and macOS arm64 (macos-15), on every pull
+  request, with golden tests at 1 and 4 BLAS threads; Travis removed. Node 24 versions of
+  `actions/checkout` and `actions/upload-artifact`.
+* Golden-output tests against 0.98.5 (`make golden-check`): 55 cases, tolerance
+  1e-10 + 1e-6 |ref| or one unit in the last printed digit; thread rules for BSLMM, mvLMM
+  and the lambda columns (`test/golden/README.md`).
+* Regression tests for every fixed issue (`make regression-check`).
+* Benchmarks on simulated data (`make bench`, `test/bench/`).
 * Unit tests: vendored Catch2 v2.13.10 single header (`contrib/catch2-2.13.10/`, Boost
   licence) replaces Catch 1.9.7, which no longer compiles with glibc >= 2.34; `make check`
-  no longer needs a system Catch (offline/package builds)
-* `test/dev_tests.rb` uses `Minitest::Test` (the `MiniTest` alias is gone in minitest >= 5.19)
+  no longer needs a system Catch (offline/package builds).
+* `test/dev_tests.rb` uses `Minitest::Test` (the `MiniTest` alias is gone in minitest >= 5.19).
+
+### Documentation
+
+* README: GEMMA is maintained in this repository; support questions go to GitHub
+  Discussions.
+* Developer documents in `doc/dev/` (roadmap, issue triage, environment, Slurm scripts).
 
 ## ChangeLog v0.98.6 (2021/--/--)
 
