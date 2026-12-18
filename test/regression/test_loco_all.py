@@ -64,7 +64,8 @@ class LocoAll(GemmaTest):
 
     def write_plink(self, prefix):
         code = {0: 3, 1: 2, 2: 0, None: 1}
-        pheno = open(self.path('p.txt')).read().split('\n')
+        with open(self.path('p.txt')) as f:
+            pheno = f.read().split('\n')
         self.write(prefix + '.fam', ''.join(
             'f%d i%d 0 0 1 %s\n' % (i + 1, i + 1, '-9' if pheno[i] == 'NA' else pheno[i])
             for i in range(N)))
@@ -122,10 +123,11 @@ class LocoAll(GemmaTest):
             new_header, new = self.table('all' + mode)
             self.assertEqual(new_header, header)
             self.assert_rows_equal(header, ref, new_header, new)
-            # rows in genotype-file order
+            # rows in genotype-file order (SNPs that pass the filters)
             order = [ln.split('\t')[1] for ln in
                      self.output('all' + mode, '.assoc.txt').splitlines()[1:]]
-            self.assertEqual(order, ['rs%d' % (j + 1) for j in range(M)])
+            self.assertEqual(order, [rs for rs in ['rs%d' % (j + 1) for j in range(M)]
+                                     if rs in ref])
             loco = self.output('all' + mode, '.loco.txt').splitlines()
             self.assertEqual([ln.split('\t')[0] for ln in loco[1:]], ['1', '2', '3'])
             self.assertTrue(all(ln.split('\t')[3] == 'ok' for ln in loco[1:]), loco)
