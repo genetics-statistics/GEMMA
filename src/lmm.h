@@ -118,6 +118,29 @@ public:
   void TestBatch(const gsl_matrix *UtXlarge, size_t l,
                  const std::vector<std::string> &rs, const gsl_vector *eval,
                  const gsl_matrix *UtW, const gsl_vector *Uty);
+
+  // Genotype columns of a block of SNPs (v06): the first l BIMBAM lines (converted in
+  // parallel; a line the fast converter rejects goes through the serial v0.98.5 code,
+  // which reports errors) or .bed rows, into the first l columns of X.
+  void ConvertBimbamSerial(const std::string &line, gsl_matrix *X, size_t col,
+                           const char *infilen);
+  void ConvertBimbamLines(const std::vector<std::string> &lines, size_t l, gsl_matrix *X,
+                          const char *infilen);
+  void ConvertPlinkRows(const unsigned char *rows, size_t n_bit, size_t l, gsl_matrix *X);
+  // U^T X for the first l columns, then the per-SNP tests (TestBatch).
+  void TestColumns(const gsl_matrix *U, gsl_matrix *Xlarge, gsl_matrix *UtXlarge,
+                   size_t l, const std::vector<std::string> &rs, const gsl_vector *eval,
+                   const gsl_matrix *UtW, const gsl_vector *Uty);
+  // Built-in LOCO (-loco all, v06): test the SNPs given by their raw BIMBAM lines or
+  // .bed rows (n_bit bytes each), in that order; results appended to sumStat.
+  void AnalyzeBimbamLines(const gsl_matrix *U, const gsl_vector *eval,
+                          const gsl_matrix *UtW, const gsl_vector *Uty,
+                          const std::vector<std::string> &lines,
+                          const std::vector<std::string> &rs, const char *infilen);
+  void AnalyzePlinkRows(const gsl_matrix *U, const gsl_vector *eval,
+                        const gsl_matrix *UtW, const gsl_vector *Uty,
+                        const std::vector<unsigned char> &rows, size_t n_bit,
+                        const std::vector<std::string> &rs);
   SUMSTAT TestGxeSnp(const gsl_matrix *U, const gsl_vector *eval,
                      const gsl_vector *Uty, const gsl_vector *env, gsl_vector *x,
                      double x_mean, gsl_matrix *UtW_expand, gsl_vector *Utx,
