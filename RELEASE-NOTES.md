@@ -47,6 +47,9 @@ bug fixes listed here; every change is recorded with its cases in
 * No read past the end of a covariate, `-gxe` or weight file that is shorter than the
   phenotype file; a run whose analysed individuals lack a row stops with an error naming
   the file and both row counts.
+* `-lmm` and multivariate `-lmm` with `-threads N`: the genotype lines (BIMBAM) or `.bed`
+  rows (PLINK) of each block of 20,000 SNPs are converted to numbers in parallel (gzip
+  decompression stays serial); the values are exactly those of the serial reader.
 * Annotation files: blank lines are skipped and gzipped files are read (#190).
 * Large matrix products are split into blocks that fit 32-bit BLAS integers (#120).
 * macOS: the `feenableexcept` polyfill is restricted to x86_64, so GEMMA builds on Apple
