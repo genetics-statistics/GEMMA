@@ -66,6 +66,11 @@ bug fixes listed here; every change is recorded with its cases in
 * A note with the number of SNPs whose allele1 is the major allele; the help text
   documents that `beta` is the effect per copy of allele1 (#240, #235, #248).
 * All warnings are repeated in a summary at the end of the run and in the log.
+* `-loco all`: leave-one-chromosome-out for every chromosome in one run (BIMBAM with `-a`,
+  or PLINK). Each chromosome's relatedness matrix is (S - S_c)/(p - p_c) from per-SNP sums
+  (as `-gk 1`), with one eigendecomposition per chromosome; one `.assoc.txt` and the
+  per-chromosome null models in `<prefix>.loco.txt`. Chromosomes without tested SNPs are
+  reported and skipped (#145). `-loco <chr>` is unchanged.
 * `-threads N`: the univariate per-SNP tests (`-lmm`, `-loco`, `-gxe`) run in N OpenMP
   threads (default `OMP_NUM_THREADS`, else 1); the output does not depend on N. Built
   with OpenMP when the compiler supports it (`make WITH_OPENMP=0` to disable).
