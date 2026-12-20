@@ -52,6 +52,9 @@ bug fixes listed here; every change is recorded with its cases in
   decompression stays serial); the values are exactly those of the serial reader.
 * Annotation files: blank lines are skipped and gzipped files are read (#190).
 * Large matrix products are split into blocks that fit 32-bit BLAS integers (#120).
+* Kinship (`-gk`) with BIMBAM input no longer leaks about 30 bytes per genotype (3.3 GB for
+  1,000 individuals and 100,000 SNPs); memory is now the n x n matrix plus one 20,000-SNP
+  block. PLINK `.bed` rows are decoded with a lookup table. The matrices are unchanged.
 * macOS: the `feenableexcept` polyfill is restricted to x86_64, so GEMMA builds on Apple
   silicon (#307).
 

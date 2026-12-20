@@ -2,6 +2,7 @@
 """Run GEMMA benchmark cases on simulated data and record wall time and peak memory.
 
 For each data size (n, p) and each mode, runs `--gemma` with `--threads` BLAS threads
+(OPENBLAS_NUM_THREADS and OMP_NUM_THREADS, so GEMMA >= 1.0 also uses them for -threads)
 and appends one row per run to <out>/bench.csv:
 
     mode,n,p,traits,binary,threads,wall_s,maxrss_mb,exit
@@ -133,7 +134,12 @@ def compare(a):
                 # decision 9: BSLMM is compared at 1 BLAS thread only
                 w.writerow([mode, n, p, a.threads, 'n/a', 'BSLMM compared at 1 thread only'])
                 continue
-            rules = [('*.assoc.txt', 1e-5)] if mode == 'mvlmm' and a.threads > 1 else []
+            # thread rules of test/golden/thread_rules.tsv (decisions 10 and 13)
+            rules = []
+            if a.threads > 1 and mode == 'mvlmm':
+                rules = [('*.assoc.txt', 1e-5)]
+            elif a.threads > 1 and mode == 'lmm':
+                rules = [('*.assoc.txt:l_mle,l_remle', 1e-3)]
             errors = []
             if mode == 'gk':
                 with tempfile.NamedTemporaryFile('w', suffix='.cXX.txt.summary.tsv',
