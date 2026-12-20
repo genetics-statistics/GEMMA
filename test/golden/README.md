@@ -60,8 +60,26 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   A `files` glob of the form `*.assoc.txt:l_mle,l_remle` limits a rule to those columns;
   an `atol` rule adds to the other rules (a value passes if any of them passes). Apart
   from the λ `atol` rule, 1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
-- `test_compare.py`: unit tests for the comparator and thread rules (run first by
-  `make golden-check`).
+- `mcmc_rules.tsv` (decision 16, 2026-12-20): BSLMM chains also depend on the OpenBLAS
+  kernel and library versions (CPU model of the machine), so `bslmm1_mouse`,
+  `bslmm1_mouse_k`, `bslmm3_mouse` and `predict1_mouse` are compared exactly only when
+  `GEMMA_GOLDEN_REFERENCE=1` is set (the reference toolchain: Bouchet `envs/gemma-dev`,
+  1 BLAS thread; set by `doc/dev/slurm/env_setup.sh`). Elsewhere (CI, other machines) they
+  get summary checks (`compare.compare_mcmc`):
+  - `bslmm-linear` (`bslmm1_mouse`, `bslmm1_mouse_k`): log, `param.txt`, `gamma.txt` and
+    the `hyp.txt` chain columns h, rho, pi, n_gamma at the normal tolerance; the posterior
+    means of `pve` and `pge` within 0.01; `bv.txt` with the same NA rows, finite, and
+    Pearson r >= 0.995 with the reference;
+  - `predict` (`predict1_mouse`): log normal; `prdt.txt` same NA rows, finite, r >= 0.995;
+  - `bslmm-structure` (`bslmm3_mouse`, probit): same files, columns, rows and NA positions,
+    finite values, `hyp.txt` h/pve/rho/pge in [0, 1]; log normal except the chain values
+    "estimated mean" (finite) and "acceptance ratio" (in [0, 1]); no correlation threshold.
+  Observed across 5 non-reference kernel/library combinations: pve/pge means within
+  0.0012, bv r >= 0.9991, prediction r >= 0.9993. `bslmm2_mouse` is deterministic and
+  compared exactly everywhere. From 2 BLAS threads on the `bslmm` thread rule (run-only)
+  still applies.
+- `test_compare.py`, `test_mcmc_policy.py`: unit tests for the comparator, thread rules and
+  MCMC policy (run first by `make golden-check`).
 - `run.py`: runs the matrix, writes `results.csv` (runtime, peak RSS, status, thread rule,
   ignored log keys) and keeps
   stdout/stderr of every case in `<out>/_logs/`.
