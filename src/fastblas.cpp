@@ -19,7 +19,9 @@
 */
 
 #include <algorithm>    // std::min
+#include <climits>
 #include <cmath>
+#include <cstdlib>
 #include <iomanip>
 #include <vector>
 #include "debug.h"
@@ -170,7 +172,32 @@ void fast_cblas_dgemm(const enum CBLAS_ORDER Order,
 }
 
 /*
-    Helper function fast_cblas_dgemm converts a GEMMA layout to cblas_dgemm.
+    Largest side of one cblas_dgemm block. BLAS takes 32-bit int dimensions
+    (#120: 6000 individuals x 560K SNPs overflowed), so every product is split
+    into blocks of at most 46340 rows, columns and inner terms; then even the
+    product of two sides fits in an int (46340^2 < 2^31). The environment
+    variable GEMMA_DGEMM_BLOCK (for tests) forces a smaller block.
+*/
+static size_t dgemm_block_size() {
+  static size_t block = 0;
+  if (block == 0) {
+    block = 46340;
+    const char *e = getenv("GEMMA_DGEMM_BLOCK");
+    if (e != NULL && atol(e) > 0 && (size_t)atol(e) < block) {
+      block = (size_t)atol(e);
+      cerr << "**** INFO: GEMMA_DGEMM_BLOCK=" << block
+           << ": matrix products are split into blocks of at most " << block
+           << " (testing)" << endl;
+    }
+  }
+  return block;
+}
+
+/*
+    Helper function fast_cblas_dgemm converts a GEMMA layout to cblas_dgemm,
+    in blocks (see dgemm_block_size). A product whose sides all fit in one block
+    is a single call, exactly as before. Splitting the inner dimension K changes
+    the order of summation (rounding only).
 */
 static void fast_cblas_dgemm(const char *TransA, const char *TransB, const double alpha,
                              const gsl_matrix *A, const gsl_matrix *B, const double beta,
@@ -185,26 +212,35 @@ static void fast_cblas_dgemm(const char *TransA, const char *TransB, const doubl
   const size_t MBx = (transB == CblasNoTrans) ? B->size1 : B->size2;
   const size_t NB  = (transB == CblasNoTrans) ? B->size2 : B->size1;
 
-  if (M == MA && N == NB && NA == MBx) {  /* [MxN] = [MAxNA][MBxNB] */
-
-    auto K = NA;
-
-    // Check for (integer) overflows
-    enforce(M>0);
-    enforce(N>0);
-    enforce(K>0);
-
-    // check_int_mult_overflow(560000,8000);
-    check_int_mult_overflow(M,K);
-    check_int_mult_overflow(N,K);
-    check_int_mult_overflow(M,N);
-
-    cblas_dgemm (CblasRowMajor, transA, transB, M, N, NA,
-                 alpha, A->data, A->tda, B->data, B->tda, beta,
-                 C->data, C->tda);
-
-  } else {
+  if (!(M == MA && N == NB && NA == MBx)) {  /* [MxN] = [MAxNA][MBxNB] */
     fail_msg("Range error in dgemm");
+  }
+  const size_t K = NA;
+  enforce(M>0);
+  enforce(N>0);
+  enforce(K>0);
+  // leading dimensions are passed as int and cannot be split
+  enforce_msg(A->tda <= (size_t)INT_MAX && B->tda <= (size_t)INT_MAX &&
+              C->tda <= (size_t)INT_MAX,
+              "matrix row too long for 32-bit BLAS (more than 2^31-1 columns)");
+
+  const size_t bs = dgemm_block_size();
+  for (size_t i0 = 0; i0 < M; i0 += bs) {
+    const size_t mi = std::min(bs, M - i0);
+    for (size_t j0 = 0; j0 < N; j0 += bs) {
+      const size_t nj = std::min(bs, N - j0);
+      for (size_t k0 = 0; k0 < K; k0 += bs) {
+        const size_t kk = std::min(bs, K - k0);
+        const double *a = (transA == CblasNoTrans) ? A->data + i0 * A->tda + k0
+                                                   : A->data + k0 * A->tda + i0;
+        const double *b = (transB == CblasNoTrans) ? B->data + k0 * B->tda + j0
+                                                   : B->data + j0 * B->tda + k0;
+        double *c = C->data + i0 * C->tda + j0;
+        cblas_dgemm(CblasRowMajor, transA, transB, (int)mi, (int)nj, (int)kk,
+                    alpha, a, (int)A->tda, b, (int)B->tda,
+                    (k0 == 0) ? beta : 1.0, c, (int)C->tda);
+      }
+    }
   }
 }
 
