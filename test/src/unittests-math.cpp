@@ -11,6 +11,9 @@
 #include "fastblas.h"
 #include "fastopenblas.h"
 #include "param.h"
+#include "gemma_io.h"
+#include <cstring>
+#include <random>
 
 using namespace std;
 
@@ -226,4 +229,33 @@ TEST_CASE("safe_sqrt round-off threshold (#309, decision 2)", "[math]") {
   REQUIRE(std::isnan(safe_sqrt(-1.0)));
   REQUIRE(safe_sqrt_negative_count() == n0 + 4);
   REQUIRE(std::isnan(safe_sqrt(nan(""))));
+}
+
+// v07: fast exact parser for genotype tokens; must return exactly strtod's value and end
+TEST_CASE("geno_strtod equals strtod", "[parse]") {
+  std::vector<std::string> toks = {"0", "1", "2", "0.0", "1.000", "2.", ".5", "0.5", "0.1",
+    "0.123", "1.999", "-0", "-1.25", "+2", "0.333333333333333", "123456789012345",
+    "9007199254740993", "0.1234567890123456789", "1e-3", "1E2", "nan", "inf", "0x1A",
+    "NA", "", ".", "-", "1.2.3", "12abc", "00012", "0.000001", "1234.5678"};
+  std::mt19937_64 r(42);
+  for (int k = 0; k < 20000; ++k) {
+    const int digits = 1 + r() % 17, frac = r() % 12;
+    std::string s = std::to_string(r() % 1000000000000000000ULL).substr(0, digits);
+    if (frac) {
+      std::string f = std::to_string(r());
+      s += "." + f.substr(0, frac);
+    }
+    toks.push_back(s);
+  }
+  for (const auto &t : toks) {
+    for (const char *sep : {"", ",", " ", "\t"}) {
+      std::string line = t + sep + "7";
+      char *e1, *e2;
+      const double a = strtod(line.c_str(), &e1);
+      const double b = geno_strtod(line.c_str(), &e2);
+      INFO("token '" << t << "' sep '" << sep << "'");
+      REQUIRE(e1 == e2);
+      REQUIRE(std::memcmp(&a, &b, sizeof a) == 0); // bitwise, incl. -0.0 and nan payload
+    }
+  }
 }
