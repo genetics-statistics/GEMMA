@@ -238,11 +238,9 @@ void LMM::WriteFiles() {
    that supplementary information; when a=n_cvt+1, v_a=x; and when
    a=n_cvt+2, v_a=y.
 
-   e_mode determines which model the algorithm is fitting: when
-   e_mode==1, it computes all the above quantities for the alternative
-   model (with the random effects term); when e_mode==0, it compute
-   these quantities for the null model (without the random effects
-   term).  Note that e==0 is only used here.
+   GEMMA only computes these quantities for the null model (without the
+   random effects term). The alternative-model variant (e_mode = 1, which
+   read a vector ab from Calcab) was never used and has been removed (#94).
 
    These quantities were computed based on the initial GEMMA paper,
    and the goal is to finally compute y P_x y, y P_x P_xy,
@@ -253,35 +251,30 @@ void LMM::WriteFiles() {
    make computation a little slower, but will make the code much
    easier to follow and easier to modify
 
-   a typical call sends n_cvt a vector
-   Hi_eval, a vector ab and a matrix Uab.
+   a typical call sends n_cvt, a vector Hi_eval and a matrix Uab.
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
 
 (gdb) p Uab->size1
 $1 = 247
 (gdb) p n_cvt
 $2 = 1
-(gdb) p e_mode
-$3 = 0
 (gdb) p Uab->size2
 $4 = 6
 (gdb) p Hi_eval->size
 $5 = 247
-(gdb) p ab->size
-$6 = 6
 (gdb) p Pab->size1
 $7 = 3
 (gdb) p Pab->size2
 $8 = 6
 
-  Hi_eval [0..ind] x Uab [ind, n_index] x ab [n_index]
+  Hi_eval [0..ind] x Uab [ind, n_index]
 
 Iterating through a dataset Hi_eval differs and Uab (last row)
  */
 
-void CalcPab(const size_t n_cvt, const size_t e_mode, const gsl_vector *Hi_eval,
-             const gsl_matrix *Uab, const gsl_vector *unused, gsl_matrix *Pab) {
+void CalcPab(const size_t n_cvt, const gsl_vector *Hi_eval, const gsl_matrix *Uab,
+             gsl_matrix *Pab) {
 
 #if !defined NDEBUG
   size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2; // result size
@@ -292,21 +285,18 @@ void CalcPab(const size_t n_cvt, const size_t e_mode, const gsl_vector *Hi_eval,
   assert(Pab->size1 == n_cvt+2);
   assert(Pab->size2 == n_index);
   assert(Hi_eval->size == ni_test);
-  // assert(ab->size == n_index);
 #endif // DEBUG
 
-  // compute Hi_eval (inds)  * Uab  (inds x n_index) * ab (n_index) and return in Pab (cvt x n_index).
+  // compute Hi_eval (inds) * Uab (inds x n_index) and return in Pab (cvt x n_index).
 
   double p_ab = 0.0;
 
   write("CalcPab");
   write(Hi_eval,"Hi_eval");
   write(Uab,"Uab");
-  // write(ab,"ab");
   if (is_check_mode())
     assert(!has_nan(Hi_eval));
   assert(!has_nan(Uab));
-  // assert(!has_nan(ab));
 
   for (size_t p = 0; p <= n_cvt + 1; ++p) {        // p walks rows phenotypes + covariates
     for (size_t a = p + 1; a <= n_cvt + 2; ++a) {  // a walks cols in p+1..rest
@@ -316,10 +306,6 @@ void CalcPab(const size_t n_cvt, const size_t e_mode, const gsl_vector *Hi_eval,
           // cout << "p is 0 " << index_ab; // walk row 0
           gsl_vector_const_view Uab_col = gsl_matrix_const_column(Uab, index_ab); // get the column
           gsl_blas_ddot(Hi_eval, &Uab_col.vector, &p_ab); // dot product with H_eval
-          if (e_mode != 0) { // if not null model (defunct right now)
-            if (! is_legacy_mode()) assert(false); // disabling to see when it is used; allow with legacy mode
-            p_ab = gsl_vector_get(unused, index_ab) - p_ab; // was ab
-          }
           // cout << p << "r, index_ab " << index_ab << ":" << p_ab << endl;
           gsl_matrix_set(Pab, 0, index_ab, p_ab);
           write(Pab,"Pab int");
@@ -356,9 +342,9 @@ void CalcPab(const size_t n_cvt, const size_t e_mode, const gsl_vector *Hi_eval,
   return;
 }
 
-void CalcPPab(const size_t n_cvt, const size_t e_mode,
+void CalcPPab(const size_t n_cvt,
               const gsl_vector *HiHi_eval, const gsl_matrix *Uab,
-              const gsl_vector *unused_ab, const gsl_matrix *Pab, gsl_matrix *PPab) {
+              const gsl_matrix *Pab, gsl_matrix *PPab) {
   size_t index_ab, index_aw, index_bw, index_ww;
   double p2_ab;
   double ps2_ab, ps_aw, ps_bw, ps_ww, ps2_aw, ps2_bw, ps2_ww;
@@ -366,7 +352,6 @@ void CalcPPab(const size_t n_cvt, const size_t e_mode,
   write("CalcPPab");
   write(HiHi_eval,"Hi_eval");
   write(Uab,"Uab");
-  // write(ab,"ab");
 
   for (size_t p = 0; p <= n_cvt + 1; ++p) {
     for (size_t a = p + 1; a <= n_cvt + 2; ++a) {
@@ -376,11 +361,6 @@ void CalcPPab(const size_t n_cvt, const size_t e_mode,
           gsl_vector_const_view Uab_col =
               gsl_matrix_const_column(Uab, index_ab);
           gsl_blas_ddot(HiHi_eval, &Uab_col.vector, &p2_ab);
-          if (e_mode != 0) {
-            assert(false);
-            p2_ab = p2_ab - gsl_vector_get(unused_ab, index_ab) +
-                    2.0 * gsl_matrix_safe_get(Pab, 0, index_ab);
-          }
           gsl_matrix_set(PPab, 0, index_ab, p2_ab);
         } else {
           index_aw = GetabIndex(a, p, n_cvt);
@@ -415,9 +395,9 @@ void CalcPPab(const size_t n_cvt, const size_t e_mode,
   return;
 }
 
-void CalcPPPab(const size_t n_cvt, const size_t e_mode,
+void CalcPPPab(const size_t n_cvt,
                const gsl_vector *HiHiHi_eval, const gsl_matrix *Uab,
-               const gsl_vector *unused_ab, const gsl_matrix *Pab,
+               const gsl_matrix *Pab,
                const gsl_matrix *PPab, gsl_matrix *PPPab) {
   size_t index_ab, index_aw, index_bw, index_ww;
   double p3_ab;
@@ -435,12 +415,6 @@ void CalcPPPab(const size_t n_cvt, const size_t e_mode,
           gsl_vector_const_view Uab_col =
               gsl_matrix_const_column(Uab, index_ab);
           gsl_blas_ddot(HiHiHi_eval, &Uab_col.vector, &p3_ab);
-          if (e_mode != 0) {
-            assert(false);
-            p3_ab = gsl_vector_get(unused_ab, index_ab) - p3_ab +
-                    3.0 * gsl_matrix_get(PPab, 0, index_ab) -
-                    3.0 * gsl_matrix_get(Pab, 0, index_ab);
-          }
           gsl_matrix_set(PPPab, 0, index_ab, p3_ab);
         } else {
           index_aw = GetabIndex(a, p, n_cvt);
@@ -503,11 +477,7 @@ double LogL_f(double l, void *params) {
 
   gsl_vector_safe_memcpy(v_temp, p->eval);
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -516,7 +486,7 @@ double LogL_f(double l, void *params) {
     logdet_h += safe_log(fabs(d));
   }
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
 
   double c =
       0.5 * (double)ni_test * (safe_log((double)ni_test) - safe_log(2 * M_PI) - 1.0);
@@ -565,11 +535,7 @@ double LogL_dev1(double l, void *params) {
 
   gsl_vector_safe_memcpy(v_temp, p->eval);
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -579,23 +545,16 @@ double LogL_dev1(double l, void *params) {
   gsl_vector_set_all(v_temp, 1.0);
   gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
 
-  if (p->e_mode != 0) {
-    trace_Hi = (double)ni_test - trace_Hi;
-  }
 
   /*
 (gdb) p Uab->size1
 $1 = 247
 (gdb) p n_cvt
 $2 = 1
-(gdb) p e_mode
-$3 = 0
 (gdb) p Uab->size2
 $4 = 6
 (gdb) p Hi_eval->size
 $5 = 247
-(gdb) p ab->size
-$6 = 6
 (gdb) p Pab->size1
 $7 = 3
 (gdb) p Pab->size2
@@ -604,7 +563,6 @@ $8 = 6
 
 #if !defined NDEBUG
   auto Uab = p->Uab;
-  auto ab = p->ab;
   assert(n_index == (n_cvt + 2 + 1) * (n_cvt + 2) / 2);
   assert(Uab->size1 == ni_test);
   assert(Uab->size2 == n_index); // n_cvt == 1 -> n_index == 6?
@@ -612,14 +570,12 @@ $8 = 6
   assert(Pab->size1 == n_cvt+2);
   assert(Pab->size2 == n_index);
 
-  assert(ab->size == n_index);
 
-  assert(p->e_mode == 0);
   assert(Hi_eval->size == ni_test);
 #endif // DEBUG
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
-  CalcPPab(n_cvt, p->e_mode, HiHi_eval, p->Uab, p->ab, Pab, PPab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
+  CalcPPab(n_cvt, HiHi_eval, p->Uab, Pab, PPab);
 
   double trace_HiK = ((double)ni_test - trace_Hi) / l;
 
@@ -665,11 +621,7 @@ double LogL_dev2(double l, void *params) {
 
   gsl_vector_safe_memcpy(v_temp, p->eval);
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -682,14 +634,10 @@ double LogL_dev2(double l, void *params) {
   gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
   gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
 
-  if (p->e_mode != 0) {
-    trace_Hi = (double)ni_test - trace_Hi;
-    trace_HiHi = 2 * trace_Hi + trace_HiHi - (double)ni_test;
-  }
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
-  CalcPPab(n_cvt, p->e_mode, HiHi_eval, p->Uab, p->ab, Pab, PPab);
-  CalcPPPab(n_cvt, p->e_mode, HiHiHi_eval, p->Uab, p->ab, Pab, PPab, PPPab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
+  CalcPPab(n_cvt, HiHi_eval, p->Uab, Pab, PPab);
+  CalcPPPab(n_cvt, HiHiHi_eval, p->Uab, Pab, PPab, PPPab);
 
   double trace_HiKHiK = ((double)ni_test + trace_HiHi - 2 * trace_Hi) / (l * l);
 
@@ -742,11 +690,7 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
 
   gsl_vector_safe_memcpy(v_temp, p->eval);
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -759,14 +703,10 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
   gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
   gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
 
-  if (p->e_mode != 0) {
-    trace_Hi = (double)ni_test - trace_Hi;
-    trace_HiHi = 2 * trace_Hi + trace_HiHi - (double)ni_test;
-  }
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
-  CalcPPab(n_cvt, p->e_mode, HiHi_eval, p->Uab, p->ab, Pab, PPab);
-  CalcPPPab(n_cvt, p->e_mode, HiHiHi_eval, p->Uab, p->ab, Pab, PPab, PPPab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
+  CalcPPab(n_cvt, HiHi_eval, p->Uab, Pab, PPab);
+  CalcPPPab(n_cvt, HiHiHi_eval, p->Uab, Pab, PPab, PPPab);
 
   double trace_HiK = ((double)ni_test - trace_Hi) / l;
   double trace_HiKHiK = ((double)ni_test + trace_HiHi - 2 * trace_Hi) / (l * l);
@@ -822,11 +762,7 @@ double LogRL_f(double l, void *params) {
 
   gsl_vector_safe_memcpy(v_temp, p->eval);
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -835,9 +771,9 @@ double LogRL_f(double l, void *params) {
     logdet_h += safe_log(fabs(d));
   }
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
   gsl_vector_set_all(v_temp, 1.0);
-  CalcPab(n_cvt, p->e_mode, v_temp, p->Uab, p->ab, Iab);
+  CalcPab(n_cvt, v_temp, p->Uab, Iab);
 
   // Calculate |WHiW|-|WW|.
   logdet_hiw = 0.0;
@@ -891,11 +827,7 @@ double LogRL_dev1(double l, void *params) {
   // write(p->eval, "p->eval");
   gsl_vector_safe_memcpy(v_temp, p->eval); // initialize with eval
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -905,14 +837,10 @@ double LogRL_dev1(double l, void *params) {
   gsl_vector_set_all(v_temp, 1.0);
   gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
 
-  if (p->e_mode != 0) {
-    trace_Hi = (double)ni_test - trace_Hi;
-  }
 
   write(p->eval, "p->eval2");
-  write(p->ab, "p->ab");
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
-  CalcPPab(n_cvt, p->e_mode, HiHi_eval, p->Uab, p->ab, Pab, PPab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
+  CalcPPab(n_cvt, HiHi_eval, p->Uab, Pab, PPab);
 
   // Calculate tracePK and trace PKPK.
   double trace_P = trace_Hi;
@@ -971,11 +899,7 @@ double LogRL_dev2(double l, void *params) {
 
   gsl_vector_safe_memcpy(v_temp, p->eval);
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -988,14 +912,10 @@ double LogRL_dev2(double l, void *params) {
   gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
   gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
 
-  if (p->e_mode != 0) {
-    trace_Hi = (double)ni_test - trace_Hi;
-    trace_HiHi = 2 * trace_Hi + trace_HiHi - (double)ni_test;
-  }
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
-  CalcPPab(n_cvt, p->e_mode, HiHi_eval, p->Uab, p->ab, Pab, PPab);
-  CalcPPPab(n_cvt, p->e_mode, HiHiHi_eval, p->Uab, p->ab, Pab, PPab, PPPab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
+  CalcPPab(n_cvt, HiHi_eval, p->Uab, Pab, PPab);
+  CalcPPPab(n_cvt, HiHiHi_eval, p->Uab, Pab, PPab, PPPab);
 
   // Calculate tracePK and trace PKPK.
   double trace_P = trace_Hi, trace_PP = trace_HiHi;
@@ -1061,11 +981,7 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
 
   gsl_vector_safe_memcpy(v_temp, p->eval);
   gsl_vector_scale(v_temp, l);
-  if (p->e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
@@ -1078,14 +994,10 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
   gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
   gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
 
-  if (p->e_mode != 0) {
-    trace_Hi = (double)ni_test - trace_Hi;
-    trace_HiHi = 2 * trace_Hi + trace_HiHi - (double)ni_test;
-  }
 
-  CalcPab(n_cvt, p->e_mode, Hi_eval, p->Uab, p->ab, Pab);
-  CalcPPab(n_cvt, p->e_mode, HiHi_eval, p->Uab, p->ab, Pab, PPab);
-  CalcPPPab(n_cvt, p->e_mode, HiHiHi_eval, p->Uab, p->ab, Pab, PPab, PPPab);
+  CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
+  CalcPPab(n_cvt, HiHi_eval, p->Uab, Pab, PPab);
+  CalcPPPab(n_cvt, HiHiHi_eval, p->Uab, Pab, PPab, PPPab);
 
   // Calculate tracePK and trace PKPK.
   double trace_P = trace_Hi, trace_PP = trace_HiHi;
@@ -1124,6 +1036,16 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
   return;
 }
 
+// True if a test this mode reports came out nan for the current SNP (#275).
+static bool snp_test_failed(int a_mode, double p_wald, double p_lrt,
+                            double p_score) {
+  bool wald = a_mode == M_LMM1 || a_mode == M_LMM4;
+  bool lrt = a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9;
+  bool score = a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9;
+  return (wald && std::isnan(p_wald)) || (lrt && std::isnan(p_lrt)) ||
+         (score && std::isnan(p_score));
+}
+
 void LMM::CalcRLWald(const double l, const FUNC_PARAM &params, double &beta,
                      double &se, double &p_wald) {
   size_t n_cvt = params.n_cvt;
@@ -1137,15 +1059,11 @@ void LMM::CalcRLWald(const double l, const FUNC_PARAM &params, double &beta,
 
   gsl_vector_safe_memcpy(v_temp, params.eval);
   gsl_vector_scale(v_temp, l);
-  if (params.e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
-  CalcPab(n_cvt, params.e_mode, Hi_eval, params.Uab, params.ab, Pab);
+  CalcPab(n_cvt, Hi_eval, params.Uab, Pab);
 
   size_t index_yy = GetabIndex(n_cvt + 2, n_cvt + 2, n_cvt);
   size_t index_xx = GetabIndex(n_cvt + 1, n_cvt + 1, n_cvt);
@@ -1180,15 +1098,11 @@ void LMM::CalcRLScore(const double l, const FUNC_PARAM &params, double &beta,
 
   gsl_vector_safe_memcpy(v_temp, params.eval);
   gsl_vector_scale(v_temp, l);
-  if (params.e_mode == 0) {
-    gsl_vector_set_all(Hi_eval, 1.0);
-  } else {
-    gsl_vector_safe_memcpy(Hi_eval, v_temp);
-  }
+  gsl_vector_set_all(Hi_eval, 1.0);
   gsl_vector_add_constant(v_temp, 1.0);
   gsl_vector_div(Hi_eval, v_temp);
 
-  CalcPab(n_cvt, params.e_mode, Hi_eval, params.Uab, params.ab, Pab);
+  CalcPab(n_cvt, Hi_eval, params.Uab, Pab);
 
   size_t index_yy = GetabIndex(n_cvt + 2, n_cvt + 2, n_cvt);
   size_t index_xx = GetabIndex(n_cvt + 1, n_cvt + 1, n_cvt);
@@ -1279,88 +1193,6 @@ void CalcUab(const gsl_matrix *UtW, const gsl_vector *Uty,
   return;
 }
 
-void Calcab(const gsl_matrix *W, const gsl_vector *y, gsl_vector *ab) {
-  write(W,"W");
-  write(y,"y");
-
-  gsl_vector_set_zero(ab); // not sure, but emulates v95 behaviour
-
-  size_t n_cvt = W->size2;
-
-  gsl_vector *v_a = gsl_vector_safe_alloc(y->size);
-  gsl_vector *v_b = gsl_vector_safe_alloc(y->size);
-
-  double d;
-
-  for (size_t a = 1; a <= n_cvt + 2; ++a) {
-    if (a == n_cvt + 1) {
-      continue;
-    }
-
-    if (a == n_cvt + 2) {
-      gsl_vector_safe_memcpy(v_a, y);
-    } else {
-      gsl_vector_const_view W_col = gsl_matrix_const_column(W, a - 1);
-      gsl_vector_safe_memcpy(v_a, &W_col.vector);
-    }
-    write(v_a,"v_a");
-
-    for (size_t b = a; b >= 1; --b) {
-      if (b == n_cvt + 1) {
-        continue;
-      }
-
-      auto index_ab = GetabIndex(a, b, n_cvt);
-
-      if (b == n_cvt + 2) {
-        gsl_vector_safe_memcpy(v_b, y);
-      } else {
-        gsl_vector_const_view W_col = gsl_matrix_const_column(W, b - 1);
-        gsl_vector_safe_memcpy(v_b, &W_col.vector);
-      }
-
-      write(v_b,"v_b");
-      gsl_blas_ddot(v_a, v_b, &d);
-      gsl_vector_set(ab, index_ab, d);
-    }
-  }
-
-  write(ab,"ab");
-
-  gsl_vector_safe_free(v_a);
-  gsl_vector_safe_free(v_b);
-  return;
-}
-
-void Calcab(const gsl_matrix *W, const gsl_vector *y, const gsl_vector *x,
-            gsl_vector *ab) {
-  size_t index_ab;
-  size_t n_cvt = W->size2;
-
-  gsl_vector_set_zero(ab); // not sure, but emulates v95 behaviour
-
-  double d;
-  gsl_vector *v_b = gsl_vector_safe_alloc(y->size);
-
-  for (size_t b = 1; b <= n_cvt + 2; ++b) {
-    index_ab = GetabIndex(n_cvt + 1, b, n_cvt);
-
-    if (b == n_cvt + 2) {
-      gsl_vector_safe_memcpy(v_b, y);
-    } else if (b == n_cvt + 1) {
-      gsl_vector_safe_memcpy(v_b, x);
-    } else {
-      gsl_vector_const_view W_col = gsl_matrix_const_column(W, b - 1);
-      gsl_vector_safe_memcpy(v_b, &W_col.vector);
-    }
-
-    gsl_blas_ddot(x, v_b, &d);
-    gsl_vector_set(ab, index_ab, d);
-  }
-
-  gsl_vector_safe_free(v_b);
-  return;
-}
 
 void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
                       const gsl_matrix *UtW, const gsl_vector *Utx,
@@ -1390,10 +1222,9 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector *y = gsl_vector_safe_alloc(U->size1);
   gsl_vector *Uty = gsl_vector_safe_alloc(U->size2);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
-  gsl_vector *ab = gsl_vector_safe_alloc(n_index);
 
   // Header.
-  getline(infile, line);
+  safe_get_line(infile, line);
 
   for (size_t t = 0; t < ng_total; t++) {
     safeGetline(infile, line).eof();
@@ -1426,7 +1257,7 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
     gsl_matrix_set_zero(Uab);
 
     CalcUab(UtW, Uty, Uab);
-    FUNC_PARAM param0 = {false, ni_test, n_cvt, eval, Uab, ab, 0};
+    FUNC_PARAM param0 = {false, ni_test, n_cvt, eval, Uab};
 
     if (a_mode == M_LMM2 || a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9) {
       CalcLambda('L', param0, l_min, l_max, n_region, l_H0, logl_H0);
@@ -1434,7 +1265,10 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
 
     // Calculate alternative.
     CalcUab(UtW, Uty, Utx, Uab);
-    FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab, ab, 0};
+    FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab};
+    GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+    p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
     // 3 is before 1.
     if (a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9) {
@@ -1443,17 +1277,28 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == M_LMM1 || a_mode == M_LMM4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      if (isnan(logl_H1) || isnan(lambda_remle)) {
+        // failed fit: no Wald test, nothing carried over (#308)
+        lambda_remle = beta = se = p_wald = nan("");
+      } else {
+        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      }
     }
 
     if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      if (isnan(logl_H1) || isnan(lambda_mle)) {
+        lambda_mle = p_lrt = nan(""); // failed fit (#308)
+      } else {
+        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      }
     }
 
     time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
+    if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
+      count_failed_snp();
     SUMSTAT SNPs = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
     sumStat.push_back(SNPs);
   }
@@ -1462,7 +1307,6 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector_safe_free(y);
   gsl_vector_safe_free(Uty);
   gsl_matrix_safe_free(Uab);
-  gsl_vector_free(ab); // unused
 
   infile.close();
   infile.clear();
@@ -1494,7 +1338,6 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
   gsl_vector *x_miss = gsl_vector_safe_alloc(inds);
   gsl_vector *Utx = gsl_vector_safe_alloc(U->size2);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
-  gsl_vector *ab = gsl_vector_safe_alloc(n_index);
 
   // Create a large matrix with LMM_BATCH_SIZE columns for batched processing
   // const size_t msize=(process_gwasnps ? 1 : LMM_BATCH_SIZE);
@@ -1506,6 +1349,7 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
   gsl_matrix_set_zero(Xlarge);
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
+  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
 
   // start reading genotypes and analyze
   size_t c = 0;
@@ -1531,7 +1375,8 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
       CalcUab(UtW, Uty, Utx, Uab);
 
       time_start = clock();
-      FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab, ab, 0};
+      FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab};
+      GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
 
       double lambda_mle = 0.0, lambda_remle = 0.0, beta = 0.0, se = 0.0, p_wald = 0.0;
       double p_lrt = 0.0, p_score = 0.0;
@@ -1545,17 +1390,32 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
       if (a_mode == M_LMM1 || a_mode == M_LMM4) {
         // for univariate a_mode is 1
         CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+        if (test_forced_fit_failure(batch_rs[i], 'R'))
+          lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+        if (isnan(logl_H1) || isnan(lambda_remle)) {
+          // failed fit: no Wald test, nothing carried over (#308)
+          lambda_remle = beta = se = p_wald = nan("");
+        } else {
+          CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+        }
       }
 
       if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
         CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+        if (test_forced_fit_failure(batch_rs[i], 'L'))
+          lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+        if (isnan(logl_H1) || isnan(lambda_mle)) {
+          lambda_mle = p_lrt = nan(""); // failed fit (#308)
+        } else {
+          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+        }
       }
 
       time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
       // Store summary data.
+      if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
+        count_failed_snp();
       SUMSTAT SNPs = {beta,   se,    lambda_remle, lambda_mle,
                       p_wald, p_lrt, p_score, logl_H1};
       sumStat.push_back(SNPs);
@@ -1634,6 +1494,7 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
     // copy genotype values for SNP into Xlarge cache
     gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, c % msize);
     gsl_vector_safe_memcpy(&Xlarge_col.vector, x);
+    batch_rs[c % msize] = snp;
     c++; // count SNPs going in
 
     if (c % msize == 0) {
@@ -1650,7 +1511,6 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
   gsl_vector_safe_free(x_miss);
   gsl_vector_safe_free(Utx);
   gsl_matrix_safe_free(Uab);
-  gsl_vector_free(ab); // unused
 
   gsl_matrix_safe_free(Xlarge);
   gsl_matrix_safe_free(UtXlarge);
@@ -1734,13 +1594,13 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector *x = gsl_vector_alloc(U->size1);
   gsl_vector *Utx = gsl_vector_alloc(U->size2);
   gsl_matrix *Uab = gsl_matrix_alloc(U->size2, n_index);
-  gsl_vector *ab = gsl_vector_alloc(n_index);
 
   // Create a large matrix.
   size_t msize = LMM_BATCH_SIZE;
   gsl_matrix *Xlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
+  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
 
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
@@ -1828,6 +1688,7 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
     gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, c % msize);
     gsl_vector_memcpy(&Xlarge_col.vector, x);
+    batch_rs[c % msize] = snpInfo[t].rs_number;
     c++;
 
     if (c % msize == 0 || c == t_last) {
@@ -1857,7 +1718,10 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
         CalcUab(UtW, Uty, Utx, Uab);
 
         time_start = clock();
-        FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab, ab, 0};
+        FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab};
+        GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+        lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+        p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
         // 3 is before 1, for beta.
         if (a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9) {
@@ -1865,23 +1729,33 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
         }
 
         if (a_mode == M_LMM1 || a_mode == M_LMM4) {
-          CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle,
-                     logl_H1);
-          if (!isnan(logl_H1))
+          CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+          if (test_forced_fit_failure(batch_rs[i], 'R'))
+            lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+          if (isnan(logl_H1) || isnan(lambda_remle)) {
+            // failed fit: no Wald test, nothing carried over (#308)
+            lambda_remle = beta = se = p_wald = nan("");
+          } else {
             CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+          }
         }
 
         if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
           CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+          if (test_forced_fit_failure(batch_rs[i], 'L'))
+            lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+          if (isnan(logl_H1) || isnan(lambda_mle)) {
+            lambda_mle = p_lrt = nan(""); // failed fit (#308)
+          } else {
+            p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+          }
         }
 
         time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
         // Store summary data.
-        if (isnan(logl_H1)) { // invalidate values
-          p_wald = p_lrt = logl_H1;
-        }
+        if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
+          count_failed_snp();
         SUMSTAT SNPs = {beta,   se,    lambda_remle, lambda_mle,
                         p_wald, p_lrt, p_score, logl_H1};
         sumStat.push_back(SNPs);
@@ -1893,7 +1767,6 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector_free(x);
   gsl_vector_free(Utx);
   gsl_matrix_free(Uab);
-  gsl_vector_free(ab);
 
   gsl_matrix_free(Xlarge);
   gsl_matrix_free(UtXlarge);
@@ -1911,22 +1784,20 @@ void MatrixCalcLR(const gsl_matrix *U, const gsl_matrix *UtX,
   gsl_vector *w = gsl_vector_safe_alloc(Uty->size);
   gsl_matrix *Utw = gsl_matrix_safe_alloc(Uty->size, 1);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(Uty->size, 6);
-  gsl_vector *ab = gsl_vector_safe_alloc(6);
 
-  gsl_vector_set_zero(ab);
   gsl_vector_set_all(w, 1.0);
   gsl_vector_view Utw_col = gsl_matrix_column(Utw, 0);
   gsl_blas_dgemv(CblasTrans, 1.0, U, w, 0.0, &Utw_col.vector);
 
   CalcUab(Utw, Uty, Uab);
-  FUNC_PARAM param0 = {true, Uty->size, 1, K_eval, Uab, ab, 0};
+  FUNC_PARAM param0 = {true, Uty->size, 1, K_eval, Uab};
 
   CalcLambda('L', param0, l_min, l_max, n_region, lambda0, logl_H0);
 
   for (size_t i = 0; i < UtX->size2; ++i) {
     gsl_vector_const_view UtX_col = gsl_matrix_const_column(UtX, i);
     CalcUab(Utw, Uty, &UtX_col.vector, Uab);
-    FUNC_PARAM param1 = {false, UtX->size1, 1, K_eval, Uab, ab, 0};
+    FUNC_PARAM param1 = {false, UtX->size1, 1, K_eval, Uab};
 
     CalcLambda('L', param1, l_min, l_max, n_region, lambda1, logl_H1);
     log_lr = logl_H1 - logl_H0;
@@ -1937,7 +1808,6 @@ void MatrixCalcLR(const gsl_matrix *U, const gsl_matrix *UtX,
   gsl_vector_safe_free(w);
   gsl_matrix_safe_free(Utw);
   gsl_matrix_safe_free(Uab);
-  gsl_vector_free(ab); // unused
 
   return;
 }
@@ -2077,6 +1947,28 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
         }
       } while (status == GSL_CONTINUE && iter2 < max_iter && l > l_min && l < l_max);
 
+      if (status != GSL_SUCCESS) {
+        // Newton did not reach its tolerance, e.g. it cycles or steps out of
+        // range next to l_min (#273, N1). Refine Brent's root in this bracket to
+        // the same relative tolerance (1e-5) and use it, instead of discarding
+        // the whole fit. Only reached where v0.98.5 returned nan.
+        gsl_root_fsolver_set((gsl_root_fsolver*)s_f, &F, lambda_lh[i].first,
+                             lambda_lh[i].second);
+        uint iter3 = 0;
+        do {
+          iter3++;
+          status = gsl_root_fsolver_iterate((gsl_root_fsolver*)s_f);
+          if (status != GSL_SUCCESS)
+            break;
+          status = gsl_root_test_interval(gsl_root_fsolver_x_lower(s_f),
+                                          gsl_root_fsolver_x_upper(s_f), 0, 1e-5);
+        } while (status == GSL_CONTINUE && iter3 < max_iter);
+        if (status == GSL_SUCCESS)
+          l_temp = gsl_root_fsolver_root(s_f);
+        else
+          debug_msg("Brent refinement did not converge");
+      }
+
       // cleanup
       gsl_set_error_handler(handler);
 
@@ -2160,21 +2052,18 @@ void CalcLambda(const char func_name, const gsl_vector *eval,
   // cout << "n_cvt " << n_cvt << ", ni_test " << ni_test << ", n_index " << n_index << endl;
 
   gsl_matrix *Uab = gsl_matrix_safe_alloc(ni_test, n_index);
-  gsl_vector *ab = gsl_vector_safe_alloc(n_index);
 
   gsl_matrix_set_zero(Uab);
   write(UtW,"UtW");
   write(Uty,"Uty");
   CalcUab(UtW, Uty, Uab);
   write(Uab,"Uab");
-  Calcab(UtW, Uty, ab);
 
-  FUNC_PARAM param0 = {true, ni_test, n_cvt, eval, Uab, ab, 0};
+  FUNC_PARAM param0 = {true, ni_test, n_cvt, eval, Uab};
 
   CalcLambda(func_name, param0, l_min, l_max, n_region, lambda, logl_H0);
 
   gsl_matrix_safe_free(Uab);
-  gsl_vector_free(ab); // unused
 
   return;
 }
@@ -2187,12 +2076,11 @@ void CalcPve(const gsl_vector *eval, const gsl_matrix *UtW,
   size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   gsl_matrix *Uab = gsl_matrix_safe_alloc(ni_test, n_index);
-  gsl_vector *ab = gsl_vector_safe_alloc(n_index);
 
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
 
-  FUNC_PARAM param0 = {true, ni_test, n_cvt, eval, Uab, ab, 0};
+  FUNC_PARAM param0 = {true, ni_test, n_cvt, eval, Uab};
 
   double se = safe_sqrt(-1.0 / LogRL_dev2(lambda, &param0));
 
@@ -2200,13 +2088,11 @@ void CalcPve(const gsl_vector *eval, const gsl_matrix *UtW,
   pve_se = trace_G / ((trace_G * lambda + 1.0) * (trace_G * lambda + 1.0)) * se;
 
   gsl_matrix_safe_free(Uab);
-  gsl_vector_free(ab); // unused
   return;
 }
 
 // Obtain REML estimate for Vg and Ve using lambda_remle.
 // Obtain beta and se(beta) for coefficients.
-// ab is not used when e_mode==0.
 void CalcLmmVgVeBeta(const gsl_vector *eval, const gsl_matrix *UtW,
                      const gsl_vector *Uty, const double lambda, double &vg,
                      double &ve, gsl_vector *beta, gsl_vector *se_beta) {
@@ -2215,7 +2101,6 @@ void CalcLmmVgVeBeta(const gsl_vector *eval, const gsl_matrix *UtW,
 
   write(Uty, "VgVe Uty");
   gsl_matrix *Uab = gsl_matrix_safe_alloc(ni_test, n_index);
-  gsl_vector *ab = gsl_vector_safe_alloc(n_index);
   gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
   gsl_vector *Hi_eval = gsl_vector_safe_alloc(eval->size);
   gsl_vector *v_temp = gsl_vector_safe_alloc(eval->size);
@@ -2250,7 +2135,7 @@ void CalcLmmVgVeBeta(const gsl_vector *eval, const gsl_matrix *UtW,
   LUInvert(WHiW, pmt, Vbeta);
 
   // Calculate vg and ve.
-  CalcPab(n_cvt, 0, Hi_eval, Uab, ab, Pab);
+  CalcPab(n_cvt, Hi_eval, Uab, Pab);
 
   size_t index_yy = GetabIndex(n_cvt + 2, n_cvt + 2, n_cvt);
   double P_yy = gsl_matrix_safe_get(Pab, n_cvt, index_yy);
@@ -2268,7 +2153,6 @@ void CalcLmmVgVeBeta(const gsl_vector *eval, const gsl_matrix *UtW,
 
   gsl_matrix_safe_free(Uab);
   gsl_matrix_free(Pab);
-  gsl_vector_free(ab); // ab is unused
   gsl_vector_safe_free(Hi_eval);
   gsl_vector_safe_free(v_temp);
   gsl_matrix_safe_free(HiW);
@@ -2310,7 +2194,6 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector *x_miss = gsl_vector_safe_alloc(U->size1);
   gsl_vector *Utx = gsl_vector_safe_alloc(U->size2);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
-  gsl_vector *ab = gsl_vector_safe_alloc(n_index);
 
   gsl_matrix *UtW_expand = gsl_matrix_safe_alloc(U->size1, UtW->size2 + 2);
   gsl_matrix_view UtW_expand_mat =
@@ -2380,14 +2263,17 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
     CalcUab(UtW_expand, Uty, Uab);
 
     if (a_mode == 2 || a_mode == 4) {
-      FUNC_PARAM param0 = {true, ni_test, n_cvt + 2, eval, Uab, ab, 0};
+      FUNC_PARAM param0 = {true, ni_test, n_cvt + 2, eval, Uab};
       CalcLambda('L', param0, l_min, l_max, n_region, lambda_mle, logl_H0);
     }
 
     CalcUab(UtW_expand, Uty, Utx, Uab);
 
     time_start = clock();
-    FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab, ab, 0};
+    FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab};
+    GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+    p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
     // 3 is before 1.
     if (a_mode == 3 || a_mode == 4 || a_mode == 9) {
@@ -2396,12 +2282,25 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 1 || a_mode == 4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'R'))
+        lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+      if (isnan(logl_H1) || isnan(lambda_remle)) {
+        // failed fit: no Wald test, nothing carried over (#308)
+        lambda_remle = beta = se = p_wald = nan("");
+      } else {
+        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      }
     }
 
     if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'L'))
+        lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+      if (isnan(logl_H1) || isnan(lambda_mle)) {
+        lambda_mle = p_lrt = nan(""); // failed fit (#308)
+      } else {
+        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      }
     }
 
     if (x_mean > 1) {
@@ -2411,6 +2310,8 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
     time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
+    if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
+      count_failed_snp();
     SUMSTAT SNPs = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
     sumStat.push_back(SNPs);
   }
@@ -2420,7 +2321,6 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector_safe_free(x_miss);
   gsl_vector_safe_free(Utx);
   gsl_matrix_safe_free(Uab);
-  gsl_vector_free(ab); // unused
 
   gsl_matrix_safe_free(UtW_expand);
 
@@ -2459,7 +2359,6 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector *x = gsl_vector_safe_alloc(U->size1);
   gsl_vector *Utx = gsl_vector_safe_alloc(U->size2);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
-  gsl_vector *ab = gsl_vector_safe_alloc(n_index);
 
   gsl_matrix *UtW_expand = gsl_matrix_safe_alloc(U->size1, UtW->size2 + 2);
   gsl_matrix_view UtW_expand_mat =
@@ -2558,14 +2457,17 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
     CalcUab(UtW_expand, Uty, Uab);
 
     if (a_mode == 2 || a_mode == 4) {
-      FUNC_PARAM param0 = {true, ni_test, n_cvt + 2, eval, Uab, ab, 0};
+      FUNC_PARAM param0 = {true, ni_test, n_cvt + 2, eval, Uab};
       CalcLambda('L', param0, l_min, l_max, n_region, lambda_mle, logl_H0);
     }
 
     CalcUab(UtW_expand, Uty, Utx, Uab);
 
     time_start = clock();
-    FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab, ab, 0};
+    FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab};
+    GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+    p_wald = p_lrt = p_score = logl_H1 = 0.0;
 
     // 3 is before 1, for beta.
     if (a_mode == 3 || a_mode == 4 || a_mode == 9) {
@@ -2574,12 +2476,25 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
 
     if (a_mode == 1 || a_mode == 4) {
       CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'R'))
+        lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+      if (isnan(logl_H1) || isnan(lambda_remle)) {
+        // failed fit: no Wald test, nothing carried over (#308)
+        lambda_remle = beta = se = p_wald = nan("");
+      } else {
+        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+      }
     }
 
     if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
       CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      if (test_forced_fit_failure(snpInfo[t].rs_number, 'L'))
+        lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+      if (isnan(logl_H1) || isnan(lambda_mle)) {
+        lambda_mle = p_lrt = nan(""); // failed fit (#308)
+      } else {
+        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+      }
     }
 
     if (x_mean > 1) {
@@ -2589,6 +2504,8 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
     time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
+    if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
+      count_failed_snp();
     SUMSTAT SNPs = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
     sumStat.push_back(SNPs);
   }
@@ -2597,7 +2514,6 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector_safe_free(x);
   gsl_vector_safe_free(Utx);
   gsl_matrix_safe_free(Uab);
-  gsl_vector_free(ab); // unused
 
   gsl_matrix_safe_free(UtW_expand);
 

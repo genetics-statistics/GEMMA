@@ -221,7 +221,9 @@ branches and queue each PR as a file in `GEMMA/pr-queue/` (excluded from git via
 `master`; for stacked PRs the parent PR's branch), a blank line, then the PR body.
 Stacked PRs are merged with merge commits; head branches are deleted automatically, so
 GitHub retargets the children. The script updates existing remote branches with
-`--force-with-lease`. Xiang runs
+`--force-with-lease`; for a PR that already exists it updates the base, replaces the body
+with the queue file's body and adds the labels, so a queue file can also carry an updated
+description. Xiang runs
 `doc/dev/push_prs.sh` from a normal shell to push them all and open the PRs.
 
 ### Session records
