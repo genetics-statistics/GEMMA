@@ -225,6 +225,7 @@ public:
 
   // vc-related parameters.
   size_t n_block;
+  int n_threads; // -threads (v05); 0 until Assign sets the default
 
   // Summary statistics.
   bool error;
