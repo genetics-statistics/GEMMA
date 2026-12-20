@@ -10,3 +10,6 @@ export LIBRARY_PATH="$CONDA_PREFIX/lib"
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"
+# The reference toolchain for the golden tests: BSLMM/predict cases compared exactly
+# (decision 16, test/golden/mcmc_rules.tsv)
+export GEMMA_GOLDEN_REFERENCE=1
