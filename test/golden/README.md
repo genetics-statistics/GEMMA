@@ -42,7 +42,7 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   GEMMA writes are ignored by exact name (`LOG_IGNORE_KEYS` in `compare.py`), and
   `run.py` prints the keys it ignored for each case.
   `compare.py --diff REF NEW` prints the max abs/rel difference per column.
-- `thread_rules.tsv`: rules by mode for runs with more than one BLAS thread
+- `thread_rules.tsv`: rules by mode, applied from `min_threads` BLAS threads on
   (`make golden-check GOLDEN_THREADS=4`):
   - `bslmm` (`-bslmm 1/2/3`): run but not compared. The MCMC accept/reject step depends
     on floating-point results, so chains differ between thread counts; BSLMM results are
@@ -50,9 +50,38 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
     read BSLMM outputs (`-predict`) are run-only as well.
   - `mvlmm`: `*.assoc.txt` columns use relative tolerance 1e-5 (the per-SNP optimiser's
     convergence precision).
-  1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
-- `test_compare.py`: unit tests for the comparator and thread rules (run first by
-  `make golden-check`).
+  - `lmm`, `gxe`: the `l_mle` and `l_remle` columns of `*.assoc.txt` use relative
+    tolerance 1e-3 (decision 1, v04). Where the likelihood is flat in λ (λ ≈ 2.7e-4 in
+    `lmm2_bxd_cov`), the optimum moves by up to 1e-4 relative with the BLAS thread count
+    while `logl_H1` and the p-values do not. All other columns keep 1e-6.
+  - `lmm`, `gxe`, every thread count (`atol=1e-6`, Xiang, v06): `l_mle` and `l_remle`
+    also pass when |new − ref| ≤ 1e-6, one tenth of the lower bound l_min = 1e-5. Where
+    λ sits at that bound the optimum differs across platforms and BLAS builds
+    (`lmm1_bxd_cov`/`lmm4_bxd_cov` `l_remle` 1.470935e-05 on macOS CI vs reference
+    1.477904e-05) while every other column agrees.
+  A `files` glob of the form `*.assoc.txt:l_mle,l_remle` limits a rule to those columns;
+  an `atol` rule adds to the other rules (a value passes if any of them passes). Apart
+  from the λ `atol` rule, 1-thread comparisons are unchanged. `results.csv` records the rule applied per case.
+- `mcmc_rules.tsv` (decision 16, 2026-12-20): BSLMM chains also depend on the OpenBLAS
+  kernel and library versions (CPU model of the machine), so `bslmm1_mouse`,
+  `bslmm1_mouse_k`, `bslmm3_mouse` and `predict1_mouse` are compared exactly only when
+  `GEMMA_GOLDEN_REFERENCE=1` is set (the reference toolchain: Bouchet `envs/gemma-dev`,
+  1 BLAS thread; set by `doc/dev/slurm/env_setup.sh`). Elsewhere (CI, other machines) they
+  get summary checks (`compare.compare_mcmc`):
+  - `bslmm-linear` (`bslmm1_mouse`, `bslmm1_mouse_k`): log, `param.txt`, `gamma.txt` and
+    the `hyp.txt` chain columns h, rho, pi, n_gamma at the normal tolerance; the posterior
+    means of `pve` and `pge` within 0.01; `bv.txt` with the same NA rows, finite, and
+    Pearson r >= 0.995 with the reference;
+  - `predict` (`predict1_mouse`): log normal; `prdt.txt` same NA rows, finite, r >= 0.995;
+  - `bslmm-structure` (`bslmm3_mouse`, probit): same files, columns, rows and NA positions,
+    finite values, `hyp.txt` h/pve/rho/pge in [0, 1]; log normal except the chain values
+    "estimated mean" (finite) and "acceptance ratio" (in [0, 1]); no correlation threshold.
+  Observed across 5 non-reference kernel/library combinations: pve/pge means within
+  0.0012, bv r >= 0.9991, prediction r >= 0.9993. `bslmm2_mouse` is deterministic and
+  compared exactly everywhere. From 2 BLAS threads on the `bslmm` thread rule (run-only)
+  still applies.
+- `test_compare.py`, `test_mcmc_policy.py`: unit tests for the comparator, thread rules and
+  MCMC policy (run first by `make golden-check`).
 - `run.py`: runs the matrix, writes `results.csv` (runtime, peak RSS, status, thread rule,
   ignored log keys) and keeps
   stdout/stderr of every case in `<out>/_logs/`.
