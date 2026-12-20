@@ -63,6 +63,30 @@ def load_thread_rules(path):
     return rows
 
 
+def is_reference_toolchain(env=None):
+    """GEMMA_GOLDEN_REFERENCE=1: the reference toolchain (Bouchet envs/gemma-dev, decision
+    16), where the MCMC cases are compared exactly."""
+    env = os.environ if env is None else env
+    return env.get('GEMMA_GOLDEN_REFERENCE') == '1'
+
+
+def load_mcmc_rules(path):
+    """{case id: check kind} from mcmc_rules.tsv (decision 16)."""
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        rows = [r for r in csv.DictReader(f, delimiter='\t') if r['case']]
+    for r in rows:
+        if r['kind'] not in compare.MCMC_KINDS:
+            raise ValueError('%s: unknown kind %r' % (path, r['kind']))
+    return {r['case']: r['kind'] for r in rows}
+
+
+def mcmc_kind(case_id, mcmc_rules, reference):
+    """Summary-check kind for this case, or None (exact comparison)."""
+    return None if reference else mcmc_rules.get(case_id)
+
+
 def case_rules(case, threads, rules, run_only_ids):
     """Rules for one case at `threads` BLAS threads.
 
@@ -141,6 +165,7 @@ def main():
     ap.add_argument('--example', default=os.path.join(HERE, '..', '..', 'example'))
     ap.add_argument('--threads', type=int, default=1)
     ap.add_argument('--thread-rules', default=os.path.join(HERE, 'thread_rules.tsv'))
+    ap.add_argument('--mcmc-rules', default=os.path.join(HERE, 'mcmc_rules.tsv'))
     ap.add_argument('--only', default='')
     ap.add_argument('--strict-xfail', action='store_true',
                     help='treat XPASS as a failure')
@@ -160,6 +185,12 @@ def main():
 
     cases = load_cases(a.cases)
     rules = load_thread_rules(a.thread_rules)
+    mcmc_rules = load_mcmc_rules(a.mcmc_rules)
+    reference = is_reference_toolchain()
+    print('MCMC cases (%s): %s' % (', '.join(sorted(mcmc_rules)) or 'none',
+                                   'exact (GEMMA_GOLDEN_REFERENCE=1)' if reference else
+                                   'summary checks (mcmc_rules.tsv; exact only with '
+                                   'GEMMA_GOLDEN_REFERENCE=1)'), flush=True)
     run_only_ids = set()
     if a.only:
         keep = set(a.only.split(','))
@@ -212,9 +243,15 @@ def main():
                         status, note = 'FAIL', 'no reference in expected/'
                     else:
                         errors = []
-                        compare.compare_dirs(exp_dir, case_out, errors, ignore=ignore,
-                                             rtol_rules=rtol_rules, dropped=dropped,
-                                             atol_rules=atol_rules)
+                        kind = mcmc_kind(cid, mcmc_rules, reference)
+                        if kind:
+                            rule = '; '.join(x for x in (rule, 'mcmc summary: ' + kind) if x)
+                            compare.compare_mcmc(kind, exp_dir, case_out, errors,
+                                                 ignore=ignore, dropped=dropped)
+                        else:
+                            compare.compare_dirs(exp_dir, case_out, errors, ignore=ignore,
+                                                 rtol_rules=rtol_rules, dropped=dropped,
+                                                 atol_rules=atol_rules)
                         status = 'FAIL' if errors else 'pass'
                         note = '; '.join(errors[:3])
                         if errors:
