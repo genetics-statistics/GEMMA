@@ -63,6 +63,7 @@ public:
   void PrintHeader(void);
   void PrintHelp(size_t option);
   void PrintLicense(void);
+  void PrintVersion(void);
   void Assign(int argc, char **argv, PARAM &cPar);
   void BatchRun(PARAM &cPar);
   void WriteLog(int argc, char **argv, PARAM &cPar);

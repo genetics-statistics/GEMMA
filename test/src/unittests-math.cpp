@@ -233,4 +233,23 @@ TEST_CASE("OpenBLAS 0.3.34 coretype warning", "[openblas]") {
   // not AMD, or no AVX-512
   REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", false, true));
   REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", true, false));
+TEST_CASE("safe_sqrt round-off threshold (#309, decision 2)", "[math]") {
+  debug_set_debug_mode(false);
+  debug_set_no_check_mode(true);
+  // positive arguments: the ordinary square root, however small
+  REQUIRE(safe_sqrt(4.0) == 2.0);
+  REQUIRE(safe_sqrt(1e-30) == sqrt(1e-30));
+  REQUIRE(safe_sqrt(0.0) == 0.0);
+  // -1e-12 <= d < 0 is round-off of a true zero: the result is 0
+  REQUIRE(safe_sqrt(-1e-30) == 0.0);
+  REQUIRE(safe_sqrt(-1e-13) == 0.0);
+  REQUIRE(safe_sqrt(-1e-12) == 0.0);
+  // anything more negative is nan and counted for the end-of-run warning
+  size_t n0 = safe_sqrt_negative_count();
+  REQUIRE(std::isnan(safe_sqrt(-2e-12)));
+  REQUIRE(std::isnan(safe_sqrt(-1e-6)));
+  REQUIRE(std::isnan(safe_sqrt(-5e-4)));  // was sqrt(5e-4) with the 1e-3 rule
+  REQUIRE(std::isnan(safe_sqrt(-1.0)));
+  REQUIRE(safe_sqrt_negative_count() == n0 + 4);
+  REQUIRE(std::isnan(safe_sqrt(nan(""))));
 }

@@ -37,12 +37,28 @@ using namespace std;
 void ProgressBar(string str, double p, double total, double ratio = -1.0);
 
 std::istream &safeGetline(std::istream &is, std::string &t);
+std::istream &safe_get_line(std::istream &is, std::string &t);
 
 bool ReadFile_snps(const string file_snps, set<string> &setSnps);
 bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps);
 bool ReadFile_log(const string &file_log, double &pheno_mean);
 
 bool ReadFile_bim(const string &file_bim, vector<SNPINFO> &snpInfo);
+
+// SNPs removed by each filter of the first genotype pass (ReadFile_geno, ReadFile_bed),
+// in the order the filters are applied; a SNP is counted once, for the first filter
+// it fails (#278, #266, #234, #267).
+enum SnpFilter { SF_SNPS, SF_MISS, SF_MAF, SF_MONO, SF_HWE, SF_R2, SF_KEPT, SF_N };
+struct SnpFilterCounts {
+  vector<string> chr_order;                  // chromosomes in file order
+  map<string, vector<size_t>> by_chr;        // chromosome -> count per SnpFilter
+  size_t n_allele1_major = 0; // analyzed SNPs whose allele1 frequency is above 0.5
+  void add(const string &chr, SnpFilter f);
+  size_t total(SnpFilter f) const;
+  size_t n_read() const;
+};
+SnpFilterCounts &snp_filter_counts();
+void WriteSnpFilterReport(ostream &out, const PARAM &cPar, bool per_chr);
 bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
                   vector<vector<double>> &pheno, map<string, int> &mapID2num,
                   const vector<size_t> &p_column);
@@ -183,5 +199,32 @@ bool ReadFile_sample(const string &file_sample,
                      vector<vector<double>> &pheno,
                      const vector<size_t> &p_column, vector<int> &indicator_cvt,
                      vector<vector<double>> &cvt, size_t &n_cvt);
+
+// Thread-safe genotype conversion for the parallel readers (v06). Both give exactly the
+// values of the serial readers in lmm.cpp / mvlmm.cpp: the genotypes of the individuals
+// with indicator_idv[i] != 0, in file order, with missing values replaced by the mean of
+// the others (summed in individual order). x has stride `stride` (a matrix column).
+
+// One BIMBAM line: fields separated by runs of ' ', ',' and '\t' (as strtok with
+// " , \t"); the three leading fields are skipped; "NA" is missing; numbers are read as
+// atof does. nan_is_missing: also treat a field that atof reads as nan as missing (the
+// LMM reader does). strict: a field read as 0.0 must look like a number (-strict).
+// Returns false if the line has too few fields or fails the strict check: the caller
+// then parses the line with the serial code, which reports the error as before.
+bool bimbam_line_to_x(const std::string &line, size_t ni_total,
+                      const std::vector<int> &indicator_idv, size_t ni_test,
+                      bool nan_is_missing, bool strict, double *x, size_t stride);
+
+// The n characters at s match the number pattern of enforce_is_float (-strict).
+bool looks_like_float(const char *s, size_t n);
+
+// First field of a BIMBAM line (the SNP id); false if the line has no field.
+bool bimbam_line_snp(const std::string &line, std::string &snp);
+
+// One SNP of a PLINK .bed file (SNP-major, n_bit = ceil(ni_total / 4) bytes):
+// 00 -> 2, 10 -> 1, 11 -> 0, 01 -> missing.
+void plink_row_to_x(const unsigned char *row, size_t ni_total,
+                    const std::vector<int> &indicator_idv, size_t ni_test, double *x,
+                    size_t stride);
 
 #endif

@@ -40,11 +40,7 @@ public:
   size_t n_cvt;
   const gsl_vector *eval;
   const gsl_matrix *Uab;
-  const gsl_vector *ab;
-  size_t e_mode;
 };
-
-typedef std::tuple<string,std::vector<double> > SnpNameValues;
 
 class LMM {
 
@@ -72,6 +68,7 @@ public:
   size_t ns_total, ns_test; // Number of SNPs.
   size_t ng_total, ng_test; // Number of genes.
   size_t n_cvt;
+  int n_threads;   // -threads: worker threads for the per-SNP tests (v05)
   double time_UtX; // Time spent on optimization iterations.
   double time_opt; // Time spent on optimization iterations.
 
@@ -95,11 +92,6 @@ public:
   void AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
                    const gsl_matrix *UtW, const gsl_vector *Utx,
                    const gsl_matrix *W, const gsl_vector *x);
-  void Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
-               const gsl_matrix *U, const gsl_vector *eval,
-               const gsl_matrix *UtW, const gsl_vector *Uty,
-               const gsl_matrix *W, const gsl_vector *y,
-               const set<string> gwasnps);
   void AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
                      const gsl_matrix *UtW, const gsl_vector *Uty,
                      const gsl_matrix *W, const gsl_vector *y,
@@ -117,6 +109,47 @@ public:
                         const gsl_matrix *W, const gsl_vector *y,
                         const gsl_vector *env);
   void WriteFiles();
+
+  // Per-SNP tests (v05): one SNP, and a batch of SNPs in parallel (-threads) with the
+  // results appended to sumStat in SNP order.
+  SUMSTAT TestSnp(const gsl_vector *eval, const gsl_matrix *UtW,
+                  const gsl_vector *Uty, const gsl_vector *Utx, gsl_matrix *Uab,
+                  const std::string &rs);
+  void TestBatch(const gsl_matrix *UtXlarge, size_t l,
+                 const std::vector<std::string> &rs, const gsl_vector *eval,
+                 const gsl_matrix *UtW, const gsl_vector *Uty);
+
+  // Genotype columns of a block of SNPs (v06): the first l BIMBAM lines (converted in
+  // parallel; a line the fast converter rejects goes through the serial v0.98.5 code,
+  // which reports errors) or .bed rows, into the first l columns of X.
+  void ConvertBimbamSerial(const std::string &line, gsl_matrix *X, size_t col,
+                           const char *infilen);
+  void ConvertBimbamLines(const std::vector<std::string> &lines, size_t l, gsl_matrix *X,
+                          const char *infilen);
+  void ConvertPlinkRows(const unsigned char *rows, size_t n_bit, size_t l, gsl_matrix *X);
+  // U^T X for the first l columns, then the per-SNP tests (TestBatch).
+  void TestColumns(const gsl_matrix *U, gsl_matrix *Xlarge, gsl_matrix *UtXlarge,
+                   size_t l, const std::vector<std::string> &rs, const gsl_vector *eval,
+                   const gsl_matrix *UtW, const gsl_vector *Uty);
+  // Built-in LOCO (-loco all, v06): test the SNPs given by their raw BIMBAM lines or
+  // .bed rows (n_bit bytes each), in that order; results appended to sumStat.
+  void AnalyzeBimbamLines(const gsl_matrix *U, const gsl_vector *eval,
+                          const gsl_matrix *UtW, const gsl_vector *Uty,
+                          const std::vector<std::string> &lines,
+                          const std::vector<std::string> &rs, const char *infilen);
+  void AnalyzePlinkRows(const gsl_matrix *U, const gsl_vector *eval,
+                        const gsl_matrix *UtW, const gsl_vector *Uty,
+                        const std::vector<unsigned char> &rows, size_t n_bit,
+                        const std::vector<std::string> &rs);
+  SUMSTAT TestGxeSnp(const gsl_matrix *U, const gsl_vector *eval,
+                     const gsl_vector *Uty, const gsl_vector *env, gsl_vector *x,
+                     double x_mean, gsl_matrix *UtW_expand, gsl_vector *Utx,
+                     gsl_matrix *Uab, const std::string &rs);
+  void TestGxeBatch(const gsl_matrix *U, const gsl_vector *eval,
+                    const gsl_matrix *UtW_expand, const gsl_vector *Uty,
+                    const gsl_vector *env, const gsl_matrix *X,
+                    const std::vector<double> &x_mean,
+                    const std::vector<std::string> &rs, size_t l);
 
   void CalcRLWald(const double lambda, const FUNC_PARAM &params, double &beta,
                   double &se, double &p_wald);

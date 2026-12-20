@@ -51,13 +51,7 @@ Recent editions of FreeBSD ports include [GEMMA](https://www.freebsd.org/cgi/por
 The GNU Guix package manager can install recent versions of [GEMMA](https://www.gnu.org/software/guix/packages/g.html)
 using the following command
 
-    guix package -i gemma
-
-A more recent version may be found in the guix-bioinformatics channel
-which is maintained by the authors. See the
-[README](http://git.genenetwork.org/guix-bioinformatics/guix-bioinformatics), e.g.
-
-    env GUIX_PACKAGE_PATH=./guix-bioinformatics guix package -A gemma
+    guix install gemma
 
 To build GEMMA from source you can opt to install the build tools with
 GNU Guix, the current build container is in [guix.scm](guix.scm). See the first lines on how to create one using `guix shell`.
@@ -149,13 +143,11 @@ To distribute GEMMA I made static versions of the binary. A container
 can be made instead with, for example
 
 ```sh
-env GUIX_PACKAGE_PATH=~/guix-bioinformatics ~/.config/guix/current/bin/guix \
-  pack -f docker gemma-gn2 -S /bin=bin
+guix pack -f docker gemma -S /bin=bin
 ```
 
 which created a container in of size 51MB. Tiny! For more information
-see
-[GUIX-NOTES](http://git.genenetwork.org/guix-bioinformatics/guix-notes/CONTAINERS.org).
+see the [Guix manual](https://guix.gnu.org/manual/en/html_node/Invoking-guix-pack.html).
 
 
 ### Static release

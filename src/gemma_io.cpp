@@ -84,28 +84,35 @@ bool isBlankLine(char const *line) {
 
 typedef vector<const char *> token_list;
 
-token_list tokenize_whitespace(const string line, uint num, const char *infilen) {
+// Splits line in place (it is modified) and returns pointers into it, valid while line
+// is. v0.98.5 returned strndup copies that were never freed: about 30 bytes per
+// genotype in -gk runs (3.3 GB for n = 1000, p = 100,000; fixed in v05).
+token_list tokenize_whitespace(string &line, uint num, const char *infilen) {
   token_list v;
   v.reserve(num);
-  auto token = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
+  auto token = strtok_safe2(&line[0], " ,\t",infilen);
   while (token) {
-    const char *token2 = strndup(token,256);
-    v.push_back(token2);
-    // cout << token << ",";
+    v.push_back(token);
     token = strtok(NULL, " ,\t");
   }
   return v;
 }
 
 // Faster version of safeGetline because of less copying and char
-// iteration. Note behaviour differs somewhat when it comes to eol. I
-// think the version had to deal with files from differing platforms.
-// You can still run that with -legacy switch.
-inline istream &safe_get_line(istream &is, string &t) {
+// iteration. Reads one line into t without its line ending, "\n" or
+// "\r\n" (#311). A last line without a final newline is returned like
+// any other line (#310): end of file is reported by the call after it,
+// so both `while (!safe_get_line(is, t).eof())` and
+// `while (safe_get_line(is, t))` see every line. The -legacy switch
+// still uses safeGetline (which also accepts "\r" alone).
+istream &safe_get_line(istream &is, string &t) {
   if (is_legacy_mode()) return safeGetline(is,t);
 
   std::getline(is,t);
-  // if(!is.fail);
+  if (!t.empty() && t[t.size() - 1] == '\r')
+    t.erase(t.size() - 1);
+  if (is.eof() && !is.bad() && !t.empty())
+    is.clear(is.rdstate() & ~(std::ios::eofbit | std::ios::failbit));
   return is;
 }
 
@@ -149,6 +156,30 @@ std::istream &safeGetline(std::istream &is, std::string &t) {
   }
 }
 
+// A BIMBAM genotype token must be NA or a finite number. Otherwise GEMMA stops
+// with the SNP, the individual and the token (exit status 1): "NaN" used to be
+// read as a genotype and a short line gave a misleading message (#141).
+static void check_bimbam_genotype(const char *tok, const string &rs, int i,
+                                  int n, const char *file) {
+  // parse_where() gives "file, line N" when the reader set the position (#282)
+  string where = parse_where();
+  if (where.empty())
+    where = file;
+  if (tok == NULL)
+    gemma_fatal(where + ": too few genotypes for SNP " + rs + ": " + to_string(i) +
+                " genotype value(s), but " + to_string(n) +
+                " individuals in the phenotype file. Each line needs one genotype "
+                "per individual, in the order of the phenotype file (#282).");
+  if (strcmp(tok, "NA") == 0)
+    return;
+  char *end;
+  double g = strtod(tok, &end);
+  if (end == tok || *end != '\0' || !std::isfinite(g))
+    gemma_fatal(where + ": invalid genotype '" + tok + "' for SNP " + rs +
+                ", individual " + to_string(i + 1) +
+                ": genotypes must be numbers (0 to 2) or NA for a missing value");
+}
+
 // Read SNP file. A single column of SNP names.
 bool ReadFile_snps(const string file_snps, set<string> &setSnps) {
   debug_msg("enter ReadFile_snps");
@@ -163,7 +194,7 @@ bool ReadFile_snps(const string file_snps, set<string> &setSnps) {
   string line;
   char *ch_ptr;
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok((char *)line.c_str(), " ,\t");
     enforce_msg(ch_ptr,"Problem reading SNP file");
     setSnps.insert(ch_ptr);
@@ -249,7 +280,7 @@ bool ReadFile_log(const string &file_log, double &pheno_mean) {
   size_t flag = 0;
 
   auto infilen = file_log.c_str();
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
     ch_ptr = strtok(NULL, " ,\t");
 
@@ -284,7 +315,8 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
   mapRS2chr.clear();
   mapRS2bp.clear();
 
-  ifstream infile(file_anno.c_str(), ifstream::in);
+  // igzstream also reads uncompressed files (#190: gzipped -a files failed)
+  igzstream infile(file_anno.c_str(), igzstream::in);
   if (!infile) {
     cout << "error opening annotation file: " << file_anno << endl;
     return false;
@@ -293,6 +325,8 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
   string line;
 
   while (!safeGetline(infile, line).eof()) {
+    if (isBlankLine(line))
+      continue; // e.g. a trailing empty line gave "Bad RS format" (#190)
     const char *ch_ptr = strtok((char *)line.c_str(), " ,\t");
     enforce_str(ch_ptr, line + " Bad RS format");
     const string rs = ch_ptr;
@@ -414,11 +448,18 @@ bool ReadFile_pheno(const string &file_pheno,
     ind_pheno_row.push_back(0);
   }
 
+  size_t line_no = 0;
   while (!safeGetline(infile, line).eof()) {
+    line_no++;
     ch_ptr = strtok((char *)line.c_str(), " ,\t");
     size_t i = 0;
     while (i < p_max) {
-      enforce_msg(ch_ptr,"Number of phenotypes in pheno file do not match phenotypes in geno file");
+      if (!ch_ptr)
+        fail_msg(file_pheno + ", line " + to_string(line_no) + ": -n " +
+                 to_string(p_max) + " selects phenotype column " + to_string(p_max) +
+                 ", but the line has only " + to_string(i) + " column(s). A phenotype "
+                 "file has one column per phenotype and one line per individual, no "
+                 "header; write NA for a missing value.");
       if (mapP2c.count(i + 1) != 0) {
         if (strcmp(ch_ptr, "NA") == 0) {
           ind_pheno_row[mapP2c[i + 1]] = 0;
@@ -532,7 +573,7 @@ bool ReadFile_bim(const string &file_bim, vector<SNPINFO> &snpInfo) {
   string minor;
 
   auto infilen = file_bim.c_str();
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " \t",infilen);
     chr = ch_ptr;
     ch_ptr = strtok_safe2(NULL, " \t",infilen);
@@ -589,7 +630,9 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
   }
 
   auto infilen = file_fam.c_str();
+  size_t line_no = 0;
   while (!safeGetline(infile, line).eof()) {
+    parse_position(infilen, ++line_no);
     ch_ptr = strtok_safe2((char *)line.c_str(), " \t",infilen);
     ch_ptr = strtok_safe2(NULL, " \t",infilen);
     id = ch_ptr;
@@ -601,7 +644,12 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
     size_t i = 0;
     while (i < p_max) {
       if (mapP2c.count(i + 1) != 0) {
-        enforce_msg(ch_ptr,"Problem reading FAM file (phenotypes do not match geno file)");
+        if (!ch_ptr)
+          fail_msg(parse_where() + ": -n " + to_string(i + 1) +
+                   " selects phenotype " + to_string(i + 1) + ", i.e. column " +
+                   to_string(i + 6) + ", but the line has only " + to_string(i + 5) +
+                   " columns. A PLINK .fam file has one phenotype, in column 6: use "
+                   "-n 1 (the default), or give several phenotypes in a -p file (#279).");
 
         if (strcmp(ch_ptr, "NA") == 0) {
           ind_pheno_row[mapP2c[i + 1]] = 0;
@@ -629,9 +677,81 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
     c++;
   }
 
+  parse_position_clear();
   infile.close();
   infile.clear();
   return true;
+}
+
+SnpFilterCounts &snp_filter_counts() {
+  static SnpFilterCounts counts;
+  return counts;
+}
+
+void SnpFilterCounts::add(const string &chr, SnpFilter f) {
+  auto it = by_chr.find(chr);
+  if (it == by_chr.end()) {
+    chr_order.push_back(chr);
+    it = by_chr.insert(make_pair(chr, vector<size_t>(SF_N, 0))).first;
+  }
+  it->second[f]++;
+}
+
+size_t SnpFilterCounts::total(SnpFilter f) const {
+  size_t n = 0;
+  for (const auto &kv : by_chr)
+    n += kv.second[f];
+  return n;
+}
+
+size_t SnpFilterCounts::n_read() const {
+  size_t n = 0;
+  for (int f = 0; f < SF_N; f++)
+    n += total((SnpFilter)f);
+  return n;
+}
+
+// Filter report for stdout and the log: one "key = value" line per filter and, if
+// per_chr, one line per chromosome. Written only if genotypes were filtered.
+void WriteSnpFilterReport(ostream &out, const PARAM &cPar, bool per_chr) {
+  const SnpFilterCounts &c = snp_filter_counts();
+  if (c.n_read() == 0)
+    return;
+  const bool maf_on = cPar.maf_level != -1; // -notsnp switches -maf and -hwe off
+  const bool r2_on = c.total(SF_R2) > 0 || cPar.n_cvt > 1;
+  out << "## SNPs removed by each filter (a SNP is counted once, at the first "
+      << "filter it fails):" << endl;
+  out << "##   not in the -snps list = " << c.total(SF_SNPS) << endl;
+  out << "##   missingness above -miss " << cPar.miss_level << " = "
+      << c.total(SF_MISS) << endl;
+  if (maf_on)
+    out << "##   minor allele frequency below -maf " << cPar.maf_level << " = "
+        << c.total(SF_MAF) << endl;
+  out << "##   monomorphic = " << c.total(SF_MONO) << endl;
+  if (maf_on && cPar.hwe_level != 0)
+    out << "##   HWE p-value below -hwe " << cPar.hwe_level << " = "
+        << c.total(SF_HWE) << endl;
+  if (r2_on)
+    out << "##   r2 with the covariates above -r2 " << cPar.r2_level << " = "
+        << c.total(SF_R2) << endl;
+  out << "##   analyzed after filtering = " << c.total(SF_KEPT) << endl;
+  // beta is per copy of allele1 (BIMBAM column 2, PLINK .bim column 5) (#240, #248)
+  out << "## analyzed SNPs with allele1 frequency above 0.5 = "
+      << c.n_allele1_major << endl;
+  if (!per_chr)
+    return;
+  out << "## SNPs per chromosome (total, then removed by -snps, -miss, -maf, "
+      << "monomorphic, -hwe, -r2, then analyzed):" << endl;
+  for (const auto &chr : c.chr_order) {
+    const vector<size_t> &v = c.by_chr.at(chr);
+    size_t total = 0;
+    for (auto n : v)
+      total += n;
+    out << "##   chr " << chr << " = " << total;
+    for (auto n : v)
+      out << " " << n;
+    out << endl;
+  }
 }
 
 // Read bimbam mean genotype file, the first time, to obtain #SNPs for
@@ -703,14 +823,21 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
   // for (auto& [key, value] : mapRS2bp) {
   //      cerr << key << endl;
   // }
+  size_t line_no = 0;
   while (!safe_get_line(infile, line).eof()) {
     // cout << line;
+    parse_position(infilen, ++line_no);
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
     rs = ch_ptr;
-    ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
-    minor = ch_ptr;
-    ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
-    major = ch_ptr;
+    ch_ptr = strtok(NULL, " ,\t");
+    if (ch_ptr) minor = ch_ptr;
+    char *ch_major = ch_ptr ? strtok(NULL, " ,\t") : NULL;
+    if (!ch_major)
+      fail_msg(parse_where() + " (SNP " + rs + "): expected the SNP id, allele1 and "
+               "allele0, then one genotype per individual. A BIMBAM mean genotype "
+               "file has no header line; fields are separated by commas, spaces or "
+               "tabs.");
+    major = ch_major;
 
     if (setSnps.size() != 0 && setSnps.count(rs) == 0) {
       // if SNP in geno but not in -snps we add an missing value
@@ -718,6 +845,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
                        0,    -9, -9, 0,  0,     file_pos};
       snpInfo.push_back(sInfo);
       indicator_snp.push_back(0);
+      snp_filter_counts().add(mapRS2chr.count(rs) ? mapRS2chr[rs] : "-9", SF_SNPS);
 
       file_pos++;
       continue;
@@ -751,7 +879,8 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     gsl_vector_set_zero(genotype_miss);
     auto infilen = file_geno.c_str();
     for (int i = 0; i < ni_total; ++i) {
-      ch_ptr = strtok_safe2(NULL, " ,\t",(string("To many individuals/strains/genometypes in pheno file for ")+infilen).c_str());
+      ch_ptr = strtok(NULL, " ,\t");
+      check_bimbam_genotype(ch_ptr, rs, i, ni_total, infilen);
       if (indicator_idv[i] == 0)
         continue;
 
@@ -805,18 +934,21 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     // -miss flag
     if ((double)n_miss / (double)ni_test > miss_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_MISS);
       continue;
     }
 
     // -maf flag
     if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_MAF);
       continue;
     }
 
     // remove genotype lines that are identical to the one read before
     if (flag_poly != 1) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_MONO);
       continue;
     }
 
@@ -824,6 +956,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     if (hwe_level != 0 && maf_level != -1) {
       if (CalcHWE(n_0, n_2, n_1) < hwe_level) {
         indicator_snp.push_back(0);
+        snp_filter_counts().add(chr, SF_HWE);
         continue;
       }
     }
@@ -846,12 +979,18 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     // only one column, of 1s (-r2 flag)
     if (W->size2 != 1 && v_w / v_x > r2_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(chr, SF_R2);
       continue;
     }
 
     indicator_snp.push_back(1);
     ns_test++;
+    snp_filter_counts().add(chr, SF_KEPT);
+    if (maf > 0.5) // maf is the allele1 frequency here (#240)
+      snp_filter_counts().n_allele1_major++;
   }
+
+  parse_position_clear();
 
   if (min_g != 0.0)
     warning_msg("The minimum genotype value is not 0.0 - this is not the BIMBAM standard and will skew l_lme and effect sizes");
@@ -945,6 +1084,7 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
       snpInfo[t].maf = -9;
       snpInfo[t].file_position = t;
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_SNPS);
       continue;
     }
 
@@ -1006,22 +1146,26 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
 
     if ((double)n_miss / (double)ni_test > miss_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_MISS);
       continue;
     }
 
     if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_MAF);
       continue;
     }
 
     if ((n_0 + n_1) == 0 || (n_1 + n_2) == 0 || (n_2 + n_0) == 0) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_MONO);
       continue;
     }
 
     if (hwe_level != 0 && maf_level != -1) {
       if (CalcHWE(n_0, n_2, n_1) < hwe_level) {
         indicator_snp.push_back(0);
+        snp_filter_counts().add(snpInfo[t].chr, SF_HWE);
         continue;
       }
     }
@@ -1042,11 +1186,15 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
 
     if (W->size2 != 1 && v_w / v_x > r2_level) {
       indicator_snp.push_back(0);
+      snp_filter_counts().add(snpInfo[t].chr, SF_R2);
       continue;
     }
 
     indicator_snp.push_back(1);
     ns_test++;
+    snp_filter_counts().add(snpInfo[t].chr, SF_KEPT);
+    if (maf > 0.5) // maf is the allele1 frequency here (#240)
+      snp_filter_counts().n_allele1_major++;
   }
 
   gsl_vector_free(genotype);
@@ -1204,7 +1352,7 @@ void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
 
   if (k_mode == 1) {
     size_t i_test = 0, i_total = 0, j_test = 0, j_total = 0;
-    while (getline(infile, line)) {
+    while (safe_get_line(infile, line)) {
       if (i_total == ni_total) {
         fail_msg("number of rows in the kinship file is larger than the number of phenotypes");
       }
@@ -1256,7 +1404,7 @@ void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
     size_t n_id1, n_id2;
 
     auto infilen=file_kin.c_str();
-    while (getline(infile, line)) {
+    while (safe_get_line(infile, line)) {
       ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
       id1 = ch_ptr;
       ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
@@ -1307,7 +1455,7 @@ void ReadFile_mk(const string &file_mk, vector<int> &indicator_idv,
   string file_kin, line;
 
   size_t i = 0;
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     file_kin = line.c_str();
     gsl_matrix_view G_sub =
         gsl_matrix_submatrix(G, 0, i * G->size1, G->size1, G->size1);
@@ -1337,7 +1485,7 @@ void ReadFile_eigenU(const string &file_ku, bool &error, gsl_matrix *U) {
   char *ch_ptr;
   double d;
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     if (i_row == n_row) {
       cout << "error! number of rows in the U file is larger "
            << "than expected." << endl;
@@ -1386,7 +1534,7 @@ void ReadFile_eigenD(const string &file_kd, bool &error, gsl_vector *eval) {
   char *ch_ptr;
   double d;
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     if (i_row == n_row) {
       cout << "error! number of rows in the D file is larger "
            << "than expected." << endl;
@@ -1491,8 +1639,6 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
     for (size_t i = 0; i < ni_total; ++i) {
       enforce_str(token_i != tokens.end(), line + " number of fields");
       auto field = *token_i;
-      auto sfield = std::string(field);
-      // cout << i << ":" << sfield << "," << endl;
       if (strncmp(field,"NA",2)==0) { // missing value
         gsl_vector_set(geno_miss, i, 0);
         n_miss++;
@@ -1623,6 +1769,7 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
   gsl_matrix *Xlarge = gsl_matrix_safe_alloc(ni_total, msize);
   gsl_matrix_set_zero(Xlarge);
 
+  std::vector<unsigned char> row; // one SNP of the .bed file (v05)
   // Calculate n_bit and c, the number of bit for each snp.
   if (ni_total % 4 == 0) {
     n_bit = ni_total / 4;
@@ -1630,6 +1777,7 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
     n_bit = ni_total / 4 + 1;
   }
 
+  row.resize(n_bit);
   // print the first three magic numbers
   for (int i = 0; i < 3; ++i) {
     infile.read(ch, 1);
@@ -1647,41 +1795,23 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
     // n_bit, and 3 is the number of magic numbers.
     infile.seekg(t * n_bit + 3);
 
-    // Read genotypes.
+    // Read genotypes: one read per SNP and a lookup table per 2-bit code (v05; same
+    // values and summation order as the bitset loop of v0.98.5).
+    // PLINK code (low bit first): 00 -> 2 copies, 10 -> 1, 11 -> 0, 01 -> missing.
+    static const double code_geno[4] = {2.0, -9.0, 1.0, 0.0};
+    infile.read(reinterpret_cast<char *>(row.data()), n_bit);
     geno_mean = 0.0;
     n_miss = 0;
-    ci_total = 0;
     geno_var = 0.0;
-    for (int i = 0; i < n_bit; ++i) {
-      infile.read(ch, 1);
-      b = ch[0];
-
-      // Minor allele homozygous: 2.0; major: 0.0.
-      for (size_t j = 0; j < 4; ++j) {
-        if ((i == (n_bit - 1)) && ci_total == ni_total) {
-          break;
-        }
-
-        if (b[2 * j] == 0) {
-          if (b[2 * j + 1] == 0) {
-            gsl_vector_set(geno, ci_total, 2.0);
-            geno_mean += 2.0;
-            geno_var += 4.0;
-          } else {
-            gsl_vector_set(geno, ci_total, 1.0);
-            geno_mean += 1.0;
-            geno_var += 1.0;
-          }
-        } else {
-          if (b[2 * j + 1] == 1) {
-            gsl_vector_set(geno, ci_total, 0.0);
-          } else {
-            gsl_vector_set(geno, ci_total, -9.0);
-            n_miss++;
-          }
-        }
-
-        ci_total++;
+    for (ci_total = 0; ci_total < ni_total; ++ci_total) {
+      const int code = (row[ci_total >> 2] >> (2 * (ci_total & 3))) & 3;
+      const double g = code_geno[code];
+      gsl_vector_set(geno, ci_total, g);
+      if (code == 1) {
+        n_miss++;
+      } else if (code != 3) {
+        geno_mean += g;
+        geno_var += g * g;
       }
     }
 
@@ -2239,12 +2369,12 @@ bool ReadFile_est(const string &file_est, const vector<size_t> &est_column,
   double alpha, beta, gamma, d;
 
   // Header.
-  getline(infile, line);
+  safe_get_line(infile, line);
 
   size_t n = *max_element(est_column.begin(), est_column.end());
 
   auto infilen = file_est.c_str();
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " \t",infilen);
 
     alpha = 0.0;
@@ -2323,9 +2453,9 @@ bool ReadFile_gene(const string &file_gene, vector<double> &vec_read,
   size_t n_idv = 0, t = 0;
 
   // Header.
-  getline(infile, line);
+  safe_get_line(infile, line);
 
-  while (getline(infile, line)) {
+  while (safe_get_line(infile, line)) {
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",file_gene.c_str());
     rs = ch_ptr;
 
@@ -4184,4 +4314,141 @@ void ReadFile_mref(const string &file_mref, gsl_matrix *S_mat,
   gsl_vector_free(s);
 
   return;
+}
+
+// ---- Thread-safe genotype conversion for the parallel readers (v06) ----
+
+static inline bool bimbam_sep(char c) { return c == ' ' || c == ',' || c == '\t'; }
+
+// Same language as enforce_is_float: ^[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$
+bool looks_like_float(const char *s, size_t n) {
+  size_t i = 0, a = 0, b = 0;
+  if (i < n && (s[i] == '+' || s[i] == '-'))
+    i++;
+  while (i < n && isdigit((unsigned char)s[i])) {
+    i++;
+    a++;
+  }
+  if (i < n && s[i] == '.') {
+    i++;
+    while (i < n && isdigit((unsigned char)s[i])) {
+      i++;
+      b++;
+    }
+    if (b == 0)
+      return false;
+  } else if (a == 0) {
+    return false;
+  }
+  if (i < n && (s[i] == 'e' || s[i] == 'E')) {
+    i++;
+    if (i < n && (s[i] == '+' || s[i] == '-'))
+      i++;
+    size_t e = 0;
+    while (i < n && isdigit((unsigned char)s[i])) {
+      i++;
+      e++;
+    }
+    if (e == 0)
+      return false;
+  }
+  return i == n;
+}
+
+bool bimbam_line_snp(const std::string &line, std::string &snp) {
+  const char *p = line.c_str();
+  while (*p && bimbam_sep(*p))
+    p++;
+  if (!*p)
+    return false;
+  const char *t = p;
+  while (*p && !bimbam_sep(*p))
+    p++;
+  snp.assign(t, p - t);
+  return true;
+}
+
+bool bimbam_line_to_x(const std::string &line, size_t ni_total,
+                      const std::vector<int> &indicator_idv, size_t ni_test,
+                      bool nan_is_missing, bool strict, double *x, size_t stride) {
+  thread_local std::vector<unsigned char> miss;
+  miss.assign(ni_test, 0);
+  const char *p = line.c_str();
+  for (int f = 0; f < 3; f++) { // SNP id and the two allele fields
+    while (*p && bimbam_sep(*p))
+      p++;
+    if (!*p)
+      return false;
+    while (*p && !bimbam_sep(*p))
+      p++;
+  }
+  double sum = 0.0;
+  size_t n_miss = 0, c = 0;
+  for (size_t i = 0; i < ni_total; ++i) {
+    while (*p && bimbam_sep(*p))
+      p++;
+    if (!*p)
+      return false;
+    const char *t = p;
+    while (*p && !bimbam_sep(*p))
+      p++;
+    const size_t len = p - t;
+    const bool na = (len == 2 && t[0] == 'N' && t[1] == 'A');
+    double d = 0.0;
+    if (!na) {
+      d = strtod(t, NULL); // = atof of the NUL-terminated field: strtod stops at a separator
+      if (strict && d == 0.0 && !looks_like_float(t, len))
+        return false;
+    }
+    if (indicator_idv[i] == 0)
+      continue;
+    if (c >= ni_test)
+      return false;
+    if (na || (nan_is_missing && std::isnan(d))) {
+      miss[c] = 1;
+      n_miss++;
+    } else {
+      x[c * stride] = d;
+      sum += d;
+    }
+    c++;
+  }
+  if (c != ni_test)
+    return false;
+  const double mean = sum / (double)(ni_test - n_miss);
+  for (size_t k = 0; k < ni_test; ++k)
+    if (miss[k])
+      x[k * stride] = mean;
+  return true;
+}
+
+void plink_row_to_x(const unsigned char *row, size_t ni_total,
+                    const std::vector<int> &indicator_idv, size_t ni_test, double *x,
+                    size_t stride) {
+  thread_local std::vector<unsigned char> miss;
+  miss.assign(ni_test, 0);
+  double sum = 0.0;
+  size_t n_miss = 0, c = 0;
+  for (size_t i = 0; i < ni_total; ++i) {
+    if (indicator_idv[i] == 0)
+      continue;
+    const int code = (row[i >> 2] >> (2 * (i & 3))) & 3;
+    if (code == 0) { // 00: two copies of the first allele
+      x[c * stride] = 2.0;
+      sum += 2.0;
+    } else if (code == 2) { // 10: heterozygous
+      x[c * stride] = 1.0;
+      sum += 1.0;
+    } else if (code == 3) { // 11
+      x[c * stride] = 0.0;
+    } else { // 01: missing
+      miss[c] = 1;
+      n_miss++;
+    }
+    c++;
+  }
+  const double mean = sum / (double)(ni_test - n_miss);
+  for (size_t k = 0; k < ni_test; ++k)
+    if (miss[k])
+      x[k * stride] = mean;
 }

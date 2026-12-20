@@ -19,6 +19,7 @@
 */
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -27,6 +28,7 @@
 #include <string>
 #include <sys/stat.h>
 #include <vector>
+#include <mutex>
 #include <fenv.h>
 
 #include "gsl/gsl_blas.h"
@@ -50,6 +52,83 @@ static bool debug_quiet     = false;
 static uint debug_issue     = 0;     // track github issues
 static bool debug_legacy    = false; // legacy mode
 
+// distinct warnings in the order first seen, with their counts
+static std::vector<std::pair<std::string, size_t>> &warnings_seen() {
+  static std::vector<std::pair<std::string, size_t>> w;
+  return w;
+}
+
+static std::mutex warnings_mutex; // warnings may come from -threads workers (v05)
+
+void record_warning(const std::string &msg) {
+  std::lock_guard<std::mutex> lock(warnings_mutex);
+  for (auto &w : warnings_seen())
+    if (w.first == msg) {
+      w.second++;
+      return;
+    }
+  warnings_seen().push_back(std::make_pair(msg, (size_t)1));
+}
+
+size_t warning_count() {
+  size_t n = 0;
+  for (const auto &w : warnings_seen())
+    n += w.second;
+  return n;
+}
+
+// End-of-run summary. Log lines have no "=", so log readers that parse
+// "key = value" skip them.
+void write_warning_summary(std::ostream &out, bool log_format) {
+  if (warnings_seen().empty())
+    return;
+  if (!log_format)
+    out << "**** " << warning_count() << " warning(s) during this run:" << std::endl;
+  for (const auto &w : warnings_seen()) {
+    std::string times = std::to_string(w.second) + (w.second == 1 ? " time" : " times");
+    if (log_format)
+      out << "## WARNING (" << times << "): " << w.first << std::endl;
+    else
+      out << "****   " << w.first << " (" << times << ")" << std::endl;
+  }
+}
+
+void gemma_fatal(const std::string &msg, const char *__file, int __line,
+                 const char *__function) {
+  std::cout.flush();
+  std::cerr << "ERROR: " << msg << std::endl;
+  if (__file) {
+    std::cerr << "       (GEMMA source " << __file << " line " << __line;
+    if (__function)
+      std::cerr << ", " << __function;
+    std::cerr << ")" << std::endl;
+  }
+  if (is_debug_mode())
+    std::raise(SIGINT); // keep the stack trace for gdb
+  exit(EXIT_FAILURE);
+}
+
+static std::string parse_file;
+static size_t parse_line = 0, parse_field = 0;
+
+void parse_position(const char *file, size_t line) {
+  parse_file = file ? file : "";
+  parse_line = line;
+  parse_field = 0;
+}
+
+void parse_position_clear() {
+  parse_file.clear();
+  parse_line = 0;
+  parse_field = 0;
+}
+
+std::string parse_where() {
+  if (parse_file.empty())
+    return "";
+  return parse_file + ", line " + std::to_string(parse_line);
+}
+
 void debug_set_debug_mode(bool setting) { debug_mode = setting; }
 void debug_set_debug_data_mode(bool setting) { debug_data_mode = setting; }
 void debug_set_debug_dump_mode(bool setting, char *path) { debug_dump_mode = setting; debug_dump_path = path;}
@@ -66,6 +145,55 @@ bool is_debug_data_mode() { return debug_data_mode; };
 bool is_debug_dump_mode() { return debug_dump_mode; };
 bool is_no_check_mode() { return !debug_check; };
 bool is_check_mode() { return debug_check; };
+
+// Per-SNP GSL error counting (#275). The scope depth and the errors of the SNP being
+// tested are per thread (-threads, v05); they are merged into the run totals when the
+// outermost scope ends, or explicitly in SNP order by the parallel loops
+// (gsl_snp_take / gsl_snp_merge), so the totals and the first error do not depend on
+// the number of threads.
+static thread_local int gsl_snp_depth = 0;
+static thread_local size_t gsl_snp_local_errors = 0;
+static thread_local std::string gsl_snp_local_first;
+static size_t gsl_snp_errors = 0;
+static std::string gsl_snp_first;
+static size_t failed_snps = 0;
+static std::mutex gsl_snp_mutex;
+
+void gsl_snp_merge(size_t n, const std::string &first) {
+  if (n == 0)
+    return;
+  std::lock_guard<std::mutex> lock(gsl_snp_mutex);
+  if (gsl_snp_errors == 0)
+    gsl_snp_first = first;
+  gsl_snp_errors += n;
+}
+void gsl_snp_take(size_t &n, std::string &first) {
+  n = gsl_snp_local_errors;
+  first = gsl_snp_local_first;
+  gsl_snp_local_errors = 0;
+  gsl_snp_local_first.clear();
+}
+void gsl_snp_scope_begin() { gsl_snp_depth++; }
+void gsl_snp_scope_end() {
+  if (--gsl_snp_depth == 0 && gsl_snp_local_errors > 0) {
+    size_t n;
+    std::string first;
+    gsl_snp_take(n, first);
+    gsl_snp_merge(n, first);
+  }
+}
+bool in_gsl_snp_scope() { return gsl_snp_depth > 0; }
+void gsl_snp_record_error(const char *reason, const char *file, int line) {
+  if (gsl_snp_local_errors++ == 0)
+    gsl_snp_local_first = std::string(reason) + " (" + file + ", line " + std::to_string(line) + ")";
+}
+size_t gsl_snp_error_count() { return gsl_snp_errors; }
+std::string gsl_snp_first_error() { return gsl_snp_first; }
+void count_failed_snp() {
+  std::lock_guard<std::mutex> lock(gsl_snp_mutex);
+  failed_snps++;
+}
+size_t failed_snp_count() { return failed_snps; }
 bool is_fpe_check_mode() { return debug_fpe_check; };
 bool is_strict_mode() { return debug_strict; };
 bool is_quiet_mode() { return debug_quiet; };
@@ -344,12 +472,21 @@ double do_gsl_matrix_safe_get(const gsl_matrix * m, const size_t row, const size
 char *do_strtok_safe(char *tokenize, const char *delimiters, const char *__pretty_function, const char *__file, int __line,
                      const char *infile) {
   auto token = strtok(tokenize,delimiters);
+  if (tokenize != NULL)
+    parse_field = 0;
   if (token == NULL) {
-    if (infile)
-      fail_at_msg(__file,__line,string("Parsing input file '") + infile + "' failed in function " + __pretty_function);
+    std::string what = "the line ends after " + std::to_string(parse_field) +
+                       " field(s); more were expected. Check the number of columns "
+                       "and the separators (spaces, tabs or commas).";
+    if (!parse_file.empty())
+      gemma_fatal(parse_where() + ": " + what, __file, __line, __pretty_function);
+    else if (infile)
+      gemma_fatal(string("cannot parse input file '") + infile + "': " + what, __file,
+                  __line, __pretty_function);
     else
-      fail_at_msg(__file,__line,string("Parsing input file failed in function ") + __pretty_function);
+      gemma_fatal("cannot parse an input file: " + what, __file, __line, __pretty_function);
   }
+  parse_field++;
   return token;
 }
 
@@ -379,3 +516,41 @@ void do_validate_K(const gsl_matrix *K, const char *__pretty_function, const cha
     gsl_vector_free(eigenvalues);
   }
 }
+
+#ifdef GEMMA_TESTING
+#include <cstdlib>
+#include <set>
+#include <sstream>
+// See debug.h. The environment is read once (C++11 guarantees thread-safe init).
+bool test_forced_fit_failure(const std::string &rs, char fit) {
+  static const std::set<std::string> snps = [] {
+    std::set<std::string> s;
+    const char *v = std::getenv("GEMMA_TEST_FAIL_SNPS");
+    if (v) {
+      std::stringstream ss(v);
+      std::string item;
+      while (std::getline(ss, item, ','))
+        if (!item.empty())
+          s.insert(item);
+      std::cerr << "**** TESTING: forced fit failure for " << s.size()
+                << " SNP(s) (GEMMA_TEST_FAIL_SNPS)" << std::endl;
+    }
+    return s;
+  }();
+  static const std::string fits = [] {
+    const char *v = std::getenv("GEMMA_TEST_FAIL_FITS");
+    return std::string(v ? v : "R");
+  }();
+  return fits.find(fit) != std::string::npos && snps.count(rs) > 0;
+}
+
+// See debug.h. Printed once per run.
+void test_report_snp_threads(const char *what, int n) {
+  static std::once_flag once;
+  if (std::getenv("GEMMA_TEST_REPORT_THREADS"))
+    std::call_once(once, [&] {
+      std::cerr << "**** TESTING: " << what << " per-SNP tests in " << n
+                << " thread(s)" << std::endl;
+    });
+}
+#endif

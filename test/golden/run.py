@@ -19,7 +19,11 @@ Kinship and eigenvector matrices are stored in expected/ as summaries (compare.p
 Thread rules (thread_rules.tsv, by mode) apply when --threads >= min_threads:
   run-only     the case runs (crash check) but its outputs are not compared; a case that
                reads the outputs of a run-only case is run-only as well;
-  rtol=X       files matching the glob use relative tolerance X instead of 1e-6.
+  rtol=X       files matching the glob use relative tolerance X instead of 1e-6;
+               a glob written as "*.assoc.txt:l_mle,l_remle" limits the rule to those
+               columns;
+  atol=X       values in the matching files/columns also pass when |new - ref| <= X
+               (in addition to every other rule; min_threads 1 = every thread count).
 The rule applied to each case is written to results.csv (column `rule`), and the log keys
 ignored for each case are printed and written to results.csv (column `ignored_log_keys`).
 """
@@ -54,18 +58,42 @@ def load_thread_rules(path):
         rows = [r for r in csv.DictReader(f, delimiter='\t') if r['mode']]
     for r in rows:
         r['min_threads'] = int(r['min_threads'])
-        if r['rule'] != 'run-only' and not r['rule'].startswith('rtol='):
+        if r['rule'] != 'run-only' and not r['rule'].startswith(('rtol=', 'atol=')):
             raise ValueError('%s: unknown rule %r' % (path, r['rule']))
     return rows
+
+
+def is_reference_toolchain(env=None):
+    """GEMMA_GOLDEN_REFERENCE=1: the reference toolchain (Bouchet envs/gemma-dev, decision
+    16), where the MCMC cases are compared exactly."""
+    env = os.environ if env is None else env
+    return env.get('GEMMA_GOLDEN_REFERENCE') == '1'
+
+
+def load_mcmc_rules(path):
+    """{case id: check kind} from mcmc_rules.tsv (decision 16)."""
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        rows = [r for r in csv.DictReader(f, delimiter='\t') if r['case']]
+    for r in rows:
+        if r['kind'] not in compare.MCMC_KINDS:
+            raise ValueError('%s: unknown kind %r' % (path, r['kind']))
+    return {r['case']: r['kind'] for r in rows}
+
+
+def mcmc_kind(case_id, mcmc_rules, reference):
+    """Summary-check kind for this case, or None (exact comparison)."""
+    return None if reference else mcmc_rules.get(case_id)
 
 
 def case_rules(case, threads, rules, run_only_ids):
     """Rules for one case at `threads` BLAS threads.
 
-    Returns (label, run_only, rtol_rules); run_only_ids holds the cases already found to
+    Returns (label, run_only, rtol_rules, atol_rules); run_only_ids holds the cases already found to
     be run-only (their outputs are not checked, so neither are outputs derived from them).
     """
-    labels, run_only, rtol_rules = [], False, []
+    labels, run_only, rtol_rules, atol_rules = [], False, [], []
     for r in rules:
         if r['mode'] != case['mode'] or threads < r['min_threads']:
             continue
@@ -73,13 +101,14 @@ def case_rules(case, threads, rules, run_only_ids):
             run_only = True
             labels.append('run-only')
         else:
-            rtol_rules.append((r['files'], float(r['rule'].split('=', 1)[1])))
+            kind, val = r['rule'].split('=', 1)
+            (rtol_rules if kind == 'rtol' else atol_rules).append((r['files'], float(val)))
             labels.append('%s %s' % (r['files'], r['rule']))
     deps = [d for d in DEP_RE.findall(case['args']) if d in run_only_ids]
     if deps and not run_only:
         run_only = True
         labels.append('run-only (reads %s)' % ','.join(sorted(set(deps))))
-    return '; '.join(labels), run_only, rtol_rules
+    return '; '.join(labels), run_only, rtol_rules, atol_rules
 
 
 def materialise_data(data_dir, out):
@@ -136,6 +165,7 @@ def main():
     ap.add_argument('--example', default=os.path.join(HERE, '..', '..', 'example'))
     ap.add_argument('--threads', type=int, default=1)
     ap.add_argument('--thread-rules', default=os.path.join(HERE, 'thread_rules.tsv'))
+    ap.add_argument('--mcmc-rules', default=os.path.join(HERE, 'mcmc_rules.tsv'))
     ap.add_argument('--only', default='')
     ap.add_argument('--strict-xfail', action='store_true',
                     help='treat XPASS as a failure')
@@ -155,6 +185,12 @@ def main():
 
     cases = load_cases(a.cases)
     rules = load_thread_rules(a.thread_rules)
+    mcmc_rules = load_mcmc_rules(a.mcmc_rules)
+    reference = is_reference_toolchain()
+    print('MCMC cases (%s): %s' % (', '.join(sorted(mcmc_rules)) or 'none',
+                                   'exact (GEMMA_GOLDEN_REFERENCE=1)' if reference else
+                                   'summary checks (mcmc_rules.tsv; exact only with '
+                                   'GEMMA_GOLDEN_REFERENCE=1)'), flush=True)
     run_only_ids = set()
     if a.only:
         keep = set(a.only.split(','))
@@ -179,7 +215,8 @@ def main():
             cmdline = 'gemma ' + c['args']
             runtime = rss = ''
             note = ''
-            rule, run_only, rtol_rules = case_rules(c, a.threads, rules, run_only_ids)
+            rule, run_only, rtol_rules, atol_rules = case_rules(c, a.threads, rules,
+                                                                run_only_ids)
             if run_only:
                 run_only_ids.add(cid)
             dropped = set()
@@ -206,8 +243,15 @@ def main():
                         status, note = 'FAIL', 'no reference in expected/'
                     else:
                         errors = []
-                        compare.compare_dirs(exp_dir, case_out, errors, ignore=ignore,
-                                             rtol_rules=rtol_rules, dropped=dropped)
+                        kind = mcmc_kind(cid, mcmc_rules, reference)
+                        if kind:
+                            rule = '; '.join(x for x in (rule, 'mcmc summary: ' + kind) if x)
+                            compare.compare_mcmc(kind, exp_dir, case_out, errors,
+                                                 ignore=ignore, dropped=dropped)
+                        else:
+                            compare.compare_dirs(exp_dir, case_out, errors, ignore=ignore,
+                                                 rtol_rules=rtol_rules, dropped=dropped,
+                                                 atol_rules=atol_rules)
                         status = 'FAIL' if errors else 'pass'
                         note = '; '.join(errors[:3])
                         if errors:
