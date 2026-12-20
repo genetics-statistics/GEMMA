@@ -537,7 +537,6 @@ double LogL_f(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -588,6 +587,7 @@ double LogL_dev1(double l, void *params) {
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
   size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2; // represents top half of covariate matrix
+  (void)n_index; // used by the debug-build asserts only
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -604,7 +604,6 @@ double LogL_dev1(double l, void *params) {
   gsl_matrix *PPab = w.PPab;
   gsl_vector *Hi_eval = w.Hi_eval;
   gsl_vector *HiHi_eval = w.HiHi_eval;
-  gsl_vector *v_temp = w.v_temp;
 
   lik_weights(p->eval, l, 2, w); // v_temp, Hi_eval, HiHi_eval
 
@@ -660,7 +659,6 @@ double LogL_dev2(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -679,7 +677,6 @@ double LogL_dev2(double l, void *params) {
   gsl_vector *Hi_eval = w.Hi_eval;
   gsl_vector *HiHi_eval = w.HiHi_eval;
   gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
-  gsl_vector *v_temp = w.v_temp;
 
   lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
@@ -714,7 +711,6 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -733,7 +729,6 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
   gsl_vector *Hi_eval = w.Hi_eval;
   gsl_vector *HiHi_eval = w.HiHi_eval;
   gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
-  gsl_vector *v_temp = w.v_temp;
 
   lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
@@ -771,7 +766,6 @@ double LogRL_f(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -826,7 +820,6 @@ double LogRL_dev1(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -846,7 +839,6 @@ double LogRL_dev1(double l, void *params) {
   gsl_matrix *PPab = w.PPab;
   gsl_vector *Hi_eval = w.Hi_eval;
   gsl_vector *HiHi_eval = w.HiHi_eval;
-  gsl_vector *v_temp = w.v_temp;
 
   // write(p->eval, "p->eval");
   lik_weights(p->eval, l, 2, w); // v_temp, Hi_eval, HiHi_eval
@@ -886,7 +878,6 @@ double LogRL_dev2(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -908,7 +899,6 @@ double LogRL_dev2(double l, void *params) {
   gsl_vector *Hi_eval = w.Hi_eval;
   gsl_vector *HiHi_eval = w.HiHi_eval;
   gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
-  gsl_vector *v_temp = w.v_temp;
 
   lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
@@ -953,7 +943,6 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -975,7 +964,6 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
   gsl_vector *Hi_eval = w.Hi_eval;
   gsl_vector *HiHi_eval = w.HiHi_eval;
   gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
-  gsl_vector *v_temp = w.v_temp;
 
   lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
