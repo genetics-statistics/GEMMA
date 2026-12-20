@@ -259,7 +259,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.rules, {'bslmm1_mouse': 'bslmm-linear',
                                       'bslmm1_mouse_k': 'bslmm-linear',
                                       'bslmm3_mouse': 'bslmm-structure',
-                                      'predict1_mouse': 'predict'})
+                                      'predict1_mouse': 'predict',
+                                      'bslmm1_human': 'bslmm-linear'})  # v07 task 6
         self.assertNotIn('bslmm2_mouse', self.rules)  # deterministic: exact everywhere
 
     def test_reference_toolchain_is_exact(self):
