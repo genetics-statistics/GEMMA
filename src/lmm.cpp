@@ -32,6 +32,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gsl/gsl_blas.h"
 #include "gsl/gsl_cdf.h"
 #include "gsl/gsl_integration.h"
@@ -85,6 +89,7 @@ void LMM::CopyFromParam(PARAM &cPar) {
   indicator_snp = cPar.indicator_snp;
   snpInfo = cPar.snpInfo;
   setGWASnps = cPar.setGWASnps;
+  n_threads = cPar.n_threads;
 
   return;
 }
@@ -1046,6 +1051,233 @@ static bool snp_test_failed(int a_mode, double p_wald, double p_lrt,
          (score && std::isnan(p_score));
 }
 
+#ifdef OPENBLAS
+extern "C" {
+void openblas_set_num_threads(int num_threads);
+int openblas_get_num_threads(void);
+}
+#endif
+
+void CalcUab(const gsl_matrix *UtW, const gsl_vector *Uty, gsl_matrix *Uab);
+void CalcUab(const gsl_matrix *UtW, const gsl_vector *Uty,
+             const gsl_vector *Utx, gsl_matrix *Uab);
+
+// With -threads > 1, BLAS runs single-threaded inside the per-SNP parallel region
+// (each worker makes its own small BLAS calls); restored afterwards.
+struct SingleThreadedBlas {
+  int prev = 0;
+  bool active;
+  explicit SingleThreadedBlas(bool on) : active(on) {
+#ifdef OPENBLAS
+    if (active) {
+      prev = openblas_get_num_threads();
+      openblas_set_num_threads(1);
+    }
+#endif
+  }
+  ~SingleThreadedBlas() {
+#ifdef OPENBLAS
+    if (active)
+      openblas_set_num_threads(prev);
+#endif
+  }
+};
+
+// Univariate tests of one SNP from its rotated genotypes Utx (v0.98.5 per-SNP code,
+// unchanged; Uab is the caller's workspace). Called by one thread at a time per Uab.
+SUMSTAT LMM::TestSnp(const gsl_vector *eval, const gsl_matrix *UtW,
+                     const gsl_vector *Uty, const gsl_vector *Utx, gsl_matrix *Uab,
+                     const std::string &rs) {
+  CalcUab(UtW, Uty, Utx, Uab);
+  FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab};
+  double lambda_mle = 0.0, lambda_remle = 0.0, beta = 0.0, se = 0.0, p_wald = 0.0;
+  double p_lrt = 0.0, p_score = 0.0;
+  double logl_H1 = 0.0;
+
+  // 3 is before 1.
+  if (a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9) {
+    CalcRLScore(l_mle_null, param1, beta, se, p_score);
+  }
+
+  if (a_mode == M_LMM1 || a_mode == M_LMM4) {
+    CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+    if (test_forced_fit_failure(rs, 'R'))
+      lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+    if (isnan(logl_H1) || isnan(lambda_remle)) {
+      // failed fit: no Wald test, nothing carried over (#308)
+      lambda_remle = beta = se = p_wald = nan("");
+    } else {
+      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+    }
+  }
+
+  if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
+    CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
+    if (test_forced_fit_failure(rs, 'L'))
+      lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+    if (isnan(logl_H1) || isnan(lambda_mle)) {
+      lambda_mle = p_lrt = nan(""); // failed fit (#308)
+    } else {
+      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
+    }
+  }
+  SUMSTAT r = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
+  return r;
+}
+
+// The l SNPs in the columns of UtXlarge, tested by n_threads workers (-threads, v05).
+// Each worker has its own Utx/Uab; results, failed-SNP counts and GSL errors are
+// collected per SNP and merged in SNP order, so the output does not depend on the
+// number of threads.
+void LMM::TestBatch(const gsl_matrix *UtXlarge, size_t l,
+                    const std::vector<std::string> &rs, const gsl_vector *eval,
+                    const gsl_matrix *UtW, const gsl_vector *Uty) {
+  const size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
+  std::vector<SUMSTAT> res(l);
+  std::vector<size_t> n_err(l, 0);
+  std::vector<std::string> first_err(l);
+  const int nt = n_threads > 1 ? n_threads : 1;
+  test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
+  clock_t time_start = clock();
+  {
+    SingleThreadedBlas blas1(nt > 1);
+#pragma omp parallel num_threads(nt) if (nt > 1)
+    {
+      gsl_vector *Utx = gsl_vector_safe_alloc(UtXlarge->size1);
+      gsl_matrix *Uab = gsl_matrix_safe_alloc(UtXlarge->size1, n_index);
+      gsl_matrix_set_zero(Uab);
+      CalcUab(UtW, Uty, Uab); // covariate and phenotype parts; TestSnp adds the SNP's
+#pragma omp for schedule(dynamic, 8)
+      for (long i = 0; i < (long)l; i++) {
+        gsl_vector_const_view col = gsl_matrix_const_column(UtXlarge, i);
+        gsl_vector_memcpy(Utx, &col.vector);
+        GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+        res[i] = TestSnp(eval, UtW, Uty, Utx, Uab, rs[i]);
+        gsl_snp_take(n_err[i], first_err[i]);
+      }
+      gsl_vector_safe_free(Utx);
+      gsl_matrix_safe_free(Uab);
+    }
+  }
+  time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  for (size_t i = 0; i < l; i++) {
+    gsl_snp_merge(n_err[i], first_err[i]);
+    if (snp_test_failed(a_mode, res[i].p_wald, res[i].p_lrt, res[i].p_score))
+      count_failed_snp();
+    sumStat.push_back(res[i]);
+  }
+}
+
+// GxE tests of one SNP (v0.98.5 per-SNP code of AnalyzeBimbamGXE/AnalyzePlinkGXE,
+// unchanged). x is the SNP's genotype vector after mean imputation and the x_mean > 1
+// flip; it is overwritten. UtW_expand holds UtW and Ut*env; its last column is set here.
+SUMSTAT LMM::TestGxeSnp(const gsl_matrix *U, const gsl_vector *eval,
+                        const gsl_vector *Uty, const gsl_vector *env, gsl_vector *x,
+                        double x_mean, gsl_matrix *UtW_expand, gsl_vector *Utx,
+                        gsl_matrix *Uab, const std::string &rs) {
+  double lambda_mle = 0, lambda_remle = 0, beta = 0, se = 0, p_wald = 0;
+  double p_lrt = 0, p_score = 0;
+  double logl_H1 = 0.0, logl_H0 = 0.0;
+  gsl_vector_view UtW_expand_x =
+      gsl_matrix_column(UtW_expand, UtW_expand->size2 - 1);
+  gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, &UtW_expand_x.vector);
+  gsl_vector_mul(x, env);
+  gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, Utx);
+
+  gsl_matrix_set_zero(Uab);
+  CalcUab(UtW_expand, Uty, Uab);
+
+  if (a_mode == 2 || a_mode == 4) {
+    FUNC_PARAM param0 = {true, ni_test, n_cvt + 2, eval, Uab};
+    CalcLambda('L', param0, l_min, l_max, n_region, lambda_mle, logl_H0);
+  }
+
+  CalcUab(UtW_expand, Uty, Utx, Uab);
+
+  FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab};
+  lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
+  p_wald = p_lrt = p_score = logl_H1 = 0.0;
+
+  // 3 is before 1.
+  if (a_mode == 3 || a_mode == 4 || a_mode == 9) {
+    CalcRLScore(l_mle_null, param1, beta, se, p_score);
+  }
+
+  if (a_mode == 1 || a_mode == 4) {
+    CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
+    if (test_forced_fit_failure(rs, 'R'))
+      lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+    if (isnan(logl_H1) || isnan(lambda_remle)) {
+      // failed fit: no Wald test, nothing carried over (#308)
+      lambda_remle = beta = se = p_wald = nan("");
+    } else {
+      CalcRLWald(lambda_remle, param1, beta, se, p_wald);
+    }
+  }
+
+  if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
+    CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
+    if (test_forced_fit_failure(rs, 'L'))
+      lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
+    if (isnan(logl_H1) || isnan(lambda_mle)) {
+      lambda_mle = p_lrt = nan(""); // failed fit (#308)
+    } else {
+      p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
+    }
+  }
+
+  if (x_mean > 1) {
+    beta *= -1;
+  }
+  SUMSTAT r = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
+  return r;
+}
+
+// GxE tests of the l SNPs in the columns of X (-threads workers, results in SNP order).
+void LMM::TestGxeBatch(const gsl_matrix *U, const gsl_vector *eval,
+                       const gsl_matrix *UtW_expand, const gsl_vector *Uty,
+                       const gsl_vector *env, const gsl_matrix *X,
+                       const std::vector<double> &x_mean,
+                       const std::vector<std::string> &rs, size_t l) {
+  const size_t n_index = (n_cvt + 2 + 2 + 1) * (n_cvt + 2 + 2) / 2;
+  std::vector<SUMSTAT> res(l);
+  std::vector<size_t> n_err(l, 0);
+  std::vector<std::string> first_err(l);
+  const int nt = n_threads > 1 ? n_threads : 1;
+  test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
+  clock_t time_start = clock();
+  {
+    SingleThreadedBlas blas1(nt > 1);
+#pragma omp parallel num_threads(nt) if (nt > 1)
+    {
+      gsl_vector *x = gsl_vector_safe_alloc(X->size1);
+      gsl_vector *Utx = gsl_vector_safe_alloc(U->size2);
+      gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
+      gsl_matrix *UtWe = gsl_matrix_safe_alloc(UtW_expand->size1, UtW_expand->size2);
+      gsl_matrix_memcpy(UtWe, UtW_expand);
+#pragma omp for schedule(dynamic, 8)
+      for (long i = 0; i < (long)l; i++) {
+        gsl_vector_const_view col = gsl_matrix_const_column(X, i);
+        gsl_vector_memcpy(x, &col.vector);
+        GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+        res[i] = TestGxeSnp(U, eval, Uty, env, x, x_mean[i], UtWe, Utx, Uab, rs[i]);
+        gsl_snp_take(n_err[i], first_err[i]);
+      }
+      gsl_vector_safe_free(x);
+      gsl_vector_safe_free(Utx);
+      gsl_matrix_safe_free(Uab);
+      gsl_matrix_safe_free(UtWe);
+    }
+  }
+  time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  for (size_t i = 0; i < l; i++) {
+    gsl_snp_merge(n_err[i], first_err[i]);
+    if (snp_test_failed(a_mode, res[i].p_wald, res[i].p_lrt, res[i].p_score))
+      count_failed_snp();
+    sumStat.push_back(res[i]);
+  }
+}
+
 void LMM::CalcRLWald(const double l, const FUNC_PARAM &params, double &beta,
                      double &se, double &p_wald) {
   size_t n_cvt = params.n_cvt;
@@ -1367,59 +1599,7 @@ void LMM::Analyze(std::function< SnpNameValues(size_t) >& fetch_snp,
     time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     gsl_matrix_set_zero(Xlarge);
-    for (size_t i = 0; i < l; i++) {
-      // for every batch...
-      gsl_vector_view UtXlarge_col = gsl_matrix_column(UtXlarge, i);
-      gsl_vector_safe_memcpy(Utx, &UtXlarge_col.vector);
-
-      CalcUab(UtW, Uty, Utx, Uab);
-
-      time_start = clock();
-      FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab};
-      GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
-
-      double lambda_mle = 0.0, lambda_remle = 0.0, beta = 0.0, se = 0.0, p_wald = 0.0;
-      double p_lrt = 0.0, p_score = 0.0;
-      double logl_H1 = 0.0;
-
-      // 3 is before 1.
-      if (a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9 ) {
-        CalcRLScore(l_mle_null, param1, beta, se, p_score);
-      }
-
-      if (a_mode == M_LMM1 || a_mode == M_LMM4) {
-        // for univariate a_mode is 1
-        CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-        if (test_forced_fit_failure(batch_rs[i], 'R'))
-          lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-        if (isnan(logl_H1) || isnan(lambda_remle)) {
-          // failed fit: no Wald test, nothing carried over (#308)
-          lambda_remle = beta = se = p_wald = nan("");
-        } else {
-          CalcRLWald(lambda_remle, param1, beta, se, p_wald);
-        }
-      }
-
-      if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
-        CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-        if (test_forced_fit_failure(batch_rs[i], 'L'))
-          lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-        if (isnan(logl_H1) || isnan(lambda_mle)) {
-          lambda_mle = p_lrt = nan(""); // failed fit (#308)
-        } else {
-          p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
-        }
-      }
-
-      time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-      // Store summary data.
-      if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
-        count_failed_snp();
-      SUMSTAT SNPs = {beta,   se,    lambda_remle, lambda_mle,
-                      p_wald, p_lrt, p_score, logl_H1};
-      sumStat.push_back(SNPs);
-    }
+    TestBatch(&UtXlarge_sub.matrix, l, batch_rs, eval, UtW, Uty);
     // debug_msg("exit batch_compute");
   };
 
@@ -1710,56 +1890,7 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
       time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
       gsl_matrix_set_zero(Xlarge);
-
-      for (size_t i = 0; i < l; i++) {
-        gsl_vector_view UtXlarge_col = gsl_matrix_column(UtXlarge, i);
-        gsl_vector_memcpy(Utx, &UtXlarge_col.vector);
-
-        CalcUab(UtW, Uty, Utx, Uab);
-
-        time_start = clock();
-        FUNC_PARAM param1 = {false, ni_test, n_cvt, eval, Uab};
-        GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
-        lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
-        p_wald = p_lrt = p_score = logl_H1 = 0.0;
-
-        // 3 is before 1, for beta.
-        if (a_mode == M_LMM3 || a_mode == M_LMM4 || a_mode == M_LMM9) {
-          CalcRLScore(l_mle_null, param1, beta, se, p_score);
-        }
-
-        if (a_mode == M_LMM1 || a_mode == M_LMM4) {
-          CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-          if (test_forced_fit_failure(batch_rs[i], 'R'))
-            lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-          if (isnan(logl_H1) || isnan(lambda_remle)) {
-            // failed fit: no Wald test, nothing carried over (#308)
-            lambda_remle = beta = se = p_wald = nan("");
-          } else {
-            CalcRLWald(lambda_remle, param1, beta, se, p_wald);
-          }
-        }
-
-        if (a_mode == M_LMM2 || a_mode == M_LMM4 || a_mode == M_LMM9) {
-          CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-          if (test_forced_fit_failure(batch_rs[i], 'L'))
-            lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-          if (isnan(logl_H1) || isnan(lambda_mle)) {
-            lambda_mle = p_lrt = nan(""); // failed fit (#308)
-          } else {
-            p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_mle_H0), 1);
-          }
-        }
-
-        time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-        // Store summary data.
-        if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
-          count_failed_snp();
-        SUMSTAT SNPs = {beta,   se,    lambda_remle, lambda_mle,
-                        p_wald, p_lrt, p_score, logl_H1};
-        sumStat.push_back(SNPs);
-      }
+      TestBatch(&UtXlarge_sub.matrix, l, batch_rs, eval, UtW, Uty);
     }
   }
   cout << endl;
@@ -2201,7 +2332,11 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_safe_memcpy(&UtW_expand_mat.matrix, UtW);
   gsl_vector_view UtW_expand_env = gsl_matrix_column(UtW_expand, UtW->size2);
   gsl_blas_dgemv(CblasTrans, 1.0, U, env, 0.0, &UtW_expand_env.vector);
-  gsl_vector_view UtW_expand_x = gsl_matrix_column(UtW_expand, UtW->size2 + 1);
+  // Block of SNPs tested together (-threads, v05)
+  gsl_matrix *Xblock = gsl_matrix_safe_alloc(U->size1, LMM_BATCH_SIZE);
+  std::vector<double> block_mean(LMM_BATCH_SIZE);
+  std::vector<std::string> block_rs(LMM_BATCH_SIZE);
+  size_t nb = 0;
 
   // Start reading genotypes and analyze.
   for (size_t t = 0; t < indicator_snp.size(); ++t) {
@@ -2252,69 +2387,18 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
       }
     }
 
-    // Calculate statistics.
-    time_start = clock();
-    gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, &UtW_expand_x.vector);
-    gsl_vector_mul(x, env);
-    gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, Utx);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-    gsl_matrix_set_zero(Uab);
-    CalcUab(UtW_expand, Uty, Uab);
-
-    if (a_mode == 2 || a_mode == 4) {
-      FUNC_PARAM param0 = {true, ni_test, n_cvt + 2, eval, Uab};
-      CalcLambda('L', param0, l_min, l_max, n_region, lambda_mle, logl_H0);
+    // Collect the SNP; blocks are tested in parallel (-threads, v05).
+    gsl_vector_view Xblock_col = gsl_matrix_column(Xblock, nb);
+    gsl_vector_safe_memcpy(&Xblock_col.vector, x);
+    block_mean[nb] = x_mean;
+    block_rs[nb] = snpInfo[t].rs_number;
+    if (++nb == Xblock->size2) {
+      TestGxeBatch(U, eval, UtW_expand, Uty, env, Xblock, block_mean, block_rs, nb);
+      nb = 0;
     }
-
-    CalcUab(UtW_expand, Uty, Utx, Uab);
-
-    time_start = clock();
-    FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab};
-    GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
-    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
-    p_wald = p_lrt = p_score = logl_H1 = 0.0;
-
-    // 3 is before 1.
-    if (a_mode == 3 || a_mode == 4 || a_mode == 9) {
-      CalcRLScore(l_mle_null, param1, beta, se, p_score);
-    }
-
-    if (a_mode == 1 || a_mode == 4) {
-      CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      if (test_forced_fit_failure(snpInfo[t].rs_number, 'R'))
-        lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-      if (isnan(logl_H1) || isnan(lambda_remle)) {
-        // failed fit: no Wald test, nothing carried over (#308)
-        lambda_remle = beta = se = p_wald = nan("");
-      } else {
-        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
-      }
-    }
-
-    if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
-      CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      if (test_forced_fit_failure(snpInfo[t].rs_number, 'L'))
-        lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-      if (isnan(logl_H1) || isnan(lambda_mle)) {
-        lambda_mle = p_lrt = nan(""); // failed fit (#308)
-      } else {
-        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
-      }
-    }
-
-    if (x_mean > 1) {
-      beta *= -1;
-    }
-
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-    // Store summary data.
-    if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
-      count_failed_snp();
-    SUMSTAT SNPs = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
-    sumStat.push_back(SNPs);
   }
+  if (nb > 0)
+    TestGxeBatch(U, eval, UtW_expand, Uty, env, Xblock, block_mean, block_rs, nb);
   cout << endl;
 
   gsl_vector_safe_free(x);
@@ -2323,6 +2407,7 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_safe_free(Uab);
 
   gsl_matrix_safe_free(UtW_expand);
+  gsl_matrix_safe_free(Xblock);
 
   infile.close();
   infile.clear();
@@ -2366,7 +2451,11 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_safe_memcpy(&UtW_expand_mat.matrix, UtW);
   gsl_vector_view UtW_expand_env = gsl_matrix_column(UtW_expand, UtW->size2);
   gsl_blas_dgemv(CblasTrans, 1.0, U, env, 0.0, &UtW_expand_env.vector);
-  gsl_vector_view UtW_expand_x = gsl_matrix_column(UtW_expand, UtW->size2 + 1);
+  // Block of SNPs tested together (-threads, v05)
+  gsl_matrix *Xblock = gsl_matrix_safe_alloc(U->size1, LMM_BATCH_SIZE);
+  std::vector<double> block_mean(LMM_BATCH_SIZE);
+  std::vector<std::string> block_rs(LMM_BATCH_SIZE);
+  size_t nb = 0;
 
   // Calculate n_bit and c, the number of bit for each SNP.
   if (ni_total % 4 == 0) {
@@ -2446,69 +2535,18 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
       }
     }
 
-    // Calculate statistics.
-    time_start = clock();
-    gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, &UtW_expand_x.vector);
-    gsl_vector_mul(x, env);
-    gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, Utx);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-    gsl_matrix_set_zero(Uab);
-    CalcUab(UtW_expand, Uty, Uab);
-
-    if (a_mode == 2 || a_mode == 4) {
-      FUNC_PARAM param0 = {true, ni_test, n_cvt + 2, eval, Uab};
-      CalcLambda('L', param0, l_min, l_max, n_region, lambda_mle, logl_H0);
+    // Collect the SNP; blocks are tested in parallel (-threads, v05).
+    gsl_vector_view Xblock_col = gsl_matrix_column(Xblock, nb);
+    gsl_vector_safe_memcpy(&Xblock_col.vector, x);
+    block_mean[nb] = x_mean;
+    block_rs[nb] = snpInfo[t].rs_number;
+    if (++nb == Xblock->size2) {
+      TestGxeBatch(U, eval, UtW_expand, Uty, env, Xblock, block_mean, block_rs, nb);
+      nb = 0;
     }
-
-    CalcUab(UtW_expand, Uty, Utx, Uab);
-
-    time_start = clock();
-    FUNC_PARAM param1 = {false, ni_test, n_cvt + 2, eval, Uab};
-    GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
-    lambda_mle = lambda_remle = beta = se = 0.0; // per SNP: nothing carried over (#308)
-    p_wald = p_lrt = p_score = logl_H1 = 0.0;
-
-    // 3 is before 1, for beta.
-    if (a_mode == 3 || a_mode == 4 || a_mode == 9) {
-      CalcRLScore(l_mle_null, param1, beta, se, p_score);
-    }
-
-    if (a_mode == 1 || a_mode == 4) {
-      CalcLambda('R', param1, l_min, l_max, n_region, lambda_remle, logl_H1);
-      if (test_forced_fit_failure(snpInfo[t].rs_number, 'R'))
-        lambda_remle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-      if (isnan(logl_H1) || isnan(lambda_remle)) {
-        // failed fit: no Wald test, nothing carried over (#308)
-        lambda_remle = beta = se = p_wald = nan("");
-      } else {
-        CalcRLWald(lambda_remle, param1, beta, se, p_wald);
-      }
-    }
-
-    if (a_mode == 2 || a_mode == 4 || a_mode == 9) {
-      CalcLambda('L', param1, l_min, l_max, n_region, lambda_mle, logl_H1);
-      if (test_forced_fit_failure(snpInfo[t].rs_number, 'L'))
-        lambda_mle = logl_H1 = nan(""); // test hook (-DGEMMA_TESTING)
-      if (isnan(logl_H1) || isnan(lambda_mle)) {
-        lambda_mle = p_lrt = nan(""); // failed fit (#308)
-      } else {
-        p_lrt = gsl_cdf_chisq_Q(2.0 * (logl_H1 - logl_H0), 1);
-      }
-    }
-
-    if (x_mean > 1) {
-      beta *= -1;
-    }
-
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
-
-    // Store summary data.
-    if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
-      count_failed_snp();
-    SUMSTAT SNPs = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
-    sumStat.push_back(SNPs);
   }
+  if (nb > 0)
+    TestGxeBatch(U, eval, UtW_expand, Uty, env, Xblock, block_mean, block_rs, nb);
   cout << endl;
 
   gsl_vector_safe_free(x);
@@ -2516,6 +2554,7 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_safe_free(Uab);
 
   gsl_matrix_safe_free(UtW_expand);
+  gsl_matrix_safe_free(Xblock);
 
   infile.close();
   infile.clear();

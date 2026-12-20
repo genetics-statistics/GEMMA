@@ -708,6 +708,9 @@ void GEMMA::PrintHelp(size_t option) {
          << " leave one chromosome out (LOCO) by name (requires -a annotation "
             "file)"
          << endl;
+    cout << " -threads  [num]          "
+         << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
+            " if set, else 1); results do not depend on it" << endl;
     cout << endl;
   }
 
@@ -1759,6 +1762,16 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-debug-dump") == 0) {
       debug_set_debug_dump_mode(true, (char *)cPar.path_out.c_str());
       debug_set_debug_mode(true);
+    } else if (strcmp(argv[i], "-threads") == 0) {
+      if (argv[i + 1] == NULL || argv[i + 1][0] == '-') {
+        continue;
+      }
+      ++i;
+      str.clear();
+      str.assign(argv[i]);
+      cPar.n_threads = atoi(str.c_str());
+      if (cPar.n_threads < 1)
+        gemma_fatal("-threads needs a number of threads of at least 1, got '" + str + "'");
     } else if (strcmp(argv[i], "-debug") == 0) {
       // cPar.mode_debug = true;
       debug_set_debug_mode(true);
@@ -1789,6 +1802,19 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
   if (cPar.a_mode == 41 && cPar.file_epm.empty()) {
     cPar.a_mode = 43;
   }
+
+  // -threads (v05): default OMP_NUM_THREADS if set, else 1
+  if (cPar.n_threads == 0) {
+    const char *omp = getenv("OMP_NUM_THREADS");
+    cPar.n_threads = (omp && atoi(omp) > 0) ? atoi(omp) : 1;
+  }
+#ifndef _OPENMP
+  if (cPar.n_threads > 1) {
+    warning_msg("this GEMMA was built without OpenMP; -threads " << cPar.n_threads
+                << " is ignored and the per-SNP tests run in one thread");
+    cPar.n_threads = 1;
+  }
+#endif
 
   return;
 }
@@ -3345,6 +3371,7 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
   outfile << "## OpenBlas         =" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
   outfile << "##   arch           = " << openblas_get_corename() << endl;
   outfile << "##   threads        = " << openblas_get_num_threads() << endl;
+  outfile << "##   SNP threads    = " << cPar.n_threads << endl; // -threads (v05)
   #else
   outfile << "## OpenBlas         = " << openblas_get_config() << endl;
   #endif

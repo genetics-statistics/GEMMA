@@ -18,6 +18,7 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <atomic>
 #include <bitset>
 #include <cmath>
 #include <cstring>
@@ -123,7 +124,7 @@ double safe_log(const double d) {
 // -SAFE_SQRT_ROUNDOFF (1e-12) is taken as a true zero and gives 0; below that
 // the result is nan and the event is counted, so that WriteLog can warn (#309,
 // Xiang's decision 2 of v03; v0.98.5 took the root of |d| for every negative d).
-static size_t safe_sqrt_n_negative = 0;
+static std::atomic<size_t> safe_sqrt_n_negative(0); // -threads workers (v05)
 
 size_t safe_sqrt_negative_count() { return safe_sqrt_n_negative; }
 
