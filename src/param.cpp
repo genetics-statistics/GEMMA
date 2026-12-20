@@ -44,6 +44,35 @@
 
 using namespace std;
 
+// Why no individual can be analysed (#262): counts per input that removes individuals.
+static std::string no_individuals_message(const PARAM &cPar) {
+  size_t n = cPar.indicator_pheno.size(), n_ph = 0, n_cvt = 0, n_gxe = 0, n_w = 0;
+  for (size_t i = 0; i < n; i++) {
+    bool ok = true;
+    for (auto v : cPar.indicator_pheno[i])
+      ok = ok && v != 0;
+    n_ph += ok;
+    if (i < cPar.indicator_cvt.size()) n_cvt += cPar.indicator_cvt[i] != 0;
+    if (i < cPar.indicator_gxe.size()) n_gxe += cPar.indicator_gxe[i] != 0;
+    if (i < cPar.indicator_weight.size()) n_w += cPar.indicator_weight[i] != 0;
+  }
+  std::ostringstream m;
+  m << "no individual can be analysed (#262). An individual is analysed only if its "
+    << "phenotype is not missing (NA, or -9 in a .fam file) and its covariates, -gxe "
+    << "and weight values are present. Of the " << n << " individuals, " << n_ph
+    << " have the selected phenotype(s) (-n)";
+  if (!cPar.indicator_cvt.empty())
+    m << ", " << n_cvt << " complete covariates (-c)";
+  if (!cPar.indicator_gxe.empty())
+    m << ", " << n_gxe << " a -gxe value";
+  if (!cPar.indicator_weight.empty())
+    m << ", " << n_w << " a weight (-widv)";
+  m << ". Check the -n column, the missing-value coding and that all files list the "
+    << "same individuals in the same order.";
+  return m.str();
+}
+
+
 // ---- Helper functions which do not use the PARAM scope
 
 // Calculate the SNP sets as used in LOCO from mapchr which was filled
@@ -102,7 +131,7 @@ PARAM::PARAM(void)
       rho_scale(-1), logp_min(0.0), logp_max(0.0), logp_scale(-1), h_ngrid(10),
       rho_ngrid(10), s_min(0), s_max(300), w_step(100000), s_step(1000000),
       r_pace(10), w_pace(1000), n_accept(0), n_mh(10), geo_mean(2000.0),
-      randseed(-1), window_cm(0), window_bp(0), window_ns(0), n_block(200),
+      randseed(-1), window_cm(0), window_bp(0), window_ns(0), n_block(200), n_threads(0),
       error(false), ni_subsample(0), n_cvt(1), n_cat(0), n_vc(1),
       time_total(0.0), time_G(0.0), time_eigen(0.0), time_UtX(0.0),
       time_UtZ(0.0), time_opt(0.0), time_Omega(0.0) {
@@ -488,7 +517,8 @@ void PARAM::ReadFiles(void) {
       ni_test += indicator_idv[i];
     }
 
-    enforce_msg(ni_test,"number of analyzed individuals equals 0.");
+    if (ni_test == 0)
+    fail_msg(no_individuals_message(*this));
   }
 
   // For ridge prediction, read phenotype only.
@@ -530,6 +560,13 @@ void PARAM::CheckParam(void) {
     cout << "error! unknown analysis mode: " << a_mode
          << ". make sure -gk or -eigen or -lmm or -bslmm -predict or "
          << "-calccov is specified correctly." << endl;
+    error = true;
+  }
+  if (a_mode == M_LMM9 && p_column.size() > 1) {
+    // there is no multivariate version of -lmm 9 (#255)
+    cout << "error! -lmm 9 is not available with more than one phenotype "
+         << "(multivariate LMM, -n with " << p_column.size() << " columns); "
+         << "use -lmm 1, 2, 3 or 4." << endl;
     error = true;
   }
   if (miss_level > 1) {
@@ -1145,6 +1182,28 @@ static void check_trait_correlation(const PARAM &cPar) {
 
 void PARAM::CheckData(void) {
 
+  // N3: every analysed individual needs a row in each -c, -gxe and -widv file (rows
+  // are matched to individuals by position); a shorter file is fine if it covers all
+  // of them (e.g. all -nind individuals)
+  const std::pair<const vector<int> *, std::string> row_files[] = {
+      {&indicator_cvt, "covariate file (-c) '" + file_cvt + "'"},
+      {&indicator_gxe, "-gxe file '" + file_gxe + "'"},
+      {&indicator_weight, "weight file (-widv) '" + file_weight + "'"}};
+  for (const auto &rf : row_files) {
+    if (rf.first->empty())
+      continue;
+    for (size_t i = rf.first->size(); i < indicator_idv.size(); i++)
+      if (indicator_idv[i]) {
+        cerr << "ERROR: the " << rf.second << " has " << rf.first->size()
+             << " rows, but the phenotype file has " << indicator_pheno.size()
+             << " rows and individual " << i + 1 << " (row " << i + 1
+             << ") is analysed. Rows are matched to individuals by position: give "
+             << "one row per individual of the phenotype file (NA for missing)."
+             << endl;
+        exit(EXIT_FAILURE);
+      }
+  }
+
   if ((a_mode == 66 || a_mode == 67) && (v_pve.size() != n_vc)) {
     cout << "error! the number of pve estimates does not equal to "
          << "the number of categories in the cat file:" << v_pve.size() << " "
@@ -1206,19 +1265,19 @@ void PARAM::CheckData(void) {
   np_miss = 0;
   for (size_t i = 0; i < indicator_pheno.size(); i++) {
     if (indicator_cvt.size() != 0) {
-      if (indicator_cvt[i] == 0) {
+      if (i < indicator_cvt.size() && indicator_cvt[i] == 0) { // N2: no read past the end
         continue;
       }
     }
 
     if (indicator_gxe.size() != 0) {
-      if (indicator_gxe[i] == 0) {
+      if (i < indicator_gxe.size() && indicator_gxe[i] == 0) { // N2: no read past the end
         continue;
       }
     }
 
     if (indicator_weight.size() != 0) {
-      if (indicator_weight[i] == 0) {
+      if (i < indicator_weight.size() && indicator_weight[i] == 0) { // N2: no read past the end
         continue;
       }
     }
@@ -1232,7 +1291,8 @@ void PARAM::CheckData(void) {
     }
   }
 
-  enforce_msg(ni_test,"number of analyzed individuals equals 0.");
+  if (ni_test == 0)
+    fail_msg(no_individuals_message(*this));
 
   if (ni_test == 0 && file_cor.empty() && file_mstudy.empty() &&
       file_study.empty() && file_beta.empty() && file_bf.empty()) {
@@ -1286,6 +1346,14 @@ void PARAM::CheckData(void) {
       if (setGWASnps.size())
         cout << "## number of SNPS for GWAS         = " << setw(8) << setGWASnps.size() << endl;
       cout << "## number of analyzed SNPs         = " << setw(8) << ns_test << endl;
+      // per-filter counts; per chromosome on screen only for up to 30 chromosomes
+      WriteSnpFilterReport(cout, *this,
+                           snp_filter_counts().chr_order.size() <= 30);
+      if (snp_filter_counts().n_allele1_major > 0)
+        cerr << "**** NOTE: " << snp_filter_counts().n_allele1_major
+             << " analyzed SNP(s) have allele1 frequency above 0.5; beta is the "
+             << "effect per copy of allele1 (BIMBAM column 2, PLINK .bim column 5), "
+             << "not of the minor allele (#240, #248)." << endl;
     } else {
     }
   }
@@ -2103,8 +2171,10 @@ void PARAM::CheckCvt() {
 
   gsl_matrix *W = gsl_matrix_alloc(ni_test, n_cvt);
 
+  // rows past the end of a shorter covariate file are not read (N3); CheckData
+  // stops if an analysed individual has no row
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_cvt[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
       continue;
     }
     for (size_t j = 0; j < n_cvt; ++j) {
@@ -2117,9 +2187,10 @@ void PARAM::CheckCvt() {
   double v_min, v_max;
   set<size_t> set_remove;
 
-  // Check if any columns is an intercept.
+  // Check if any columns is an intercept (on the rows that were filled).
+  gsl_matrix_view W_read = gsl_matrix_submatrix(W, 0, 0, ci_test > 0 ? ci_test : 1, n_cvt);
   for (size_t i = 0; i < W->size2; i++) {
-    gsl_vector_view w_col = gsl_matrix_column(W, i);
+    gsl_vector_view w_col = gsl_matrix_column(&W_read.matrix, i);
     gsl_vector_minmax(&w_col.vector, &v_min, &v_max);
     if (v_min == v_max) {
       flag_ipt = 1;
@@ -2134,7 +2205,7 @@ void PARAM::CheckCvt() {
   } else if (flag_ipt == 0) {
     info_msg("no intercept term is found in the cvt file: a column of 1s is added");
     for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-      if (indicator_idv[i] == 0 || indicator_cvt[i] == 0) {
+      if (indicator_idv[i] == 0 || i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
         continue;
       }
       cvt[i].push_back(1.0);
@@ -2184,21 +2255,33 @@ void PARAM::ProcessCvtPhen() {
   // Remove individuals with missing covariates.
   if ((indicator_cvt).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_cvt[i];
+      // rows beyond the end of a shorter file are not read (N2: were read past the
+      // end) and leave the individual as it is; CheckData reports a row-count
+      // mismatch unless -nind trims those rows later
+      if (i < indicator_cvt.size())
+        indicator_idv[i] *= indicator_cvt[i];
     }
   }
 
   // Remove individuals with missing gxe variables.
   if ((indicator_gxe).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_gxe[i];
+      // rows beyond the end of a shorter file are not read (N2: were read past the
+      // end) and leave the individual as it is; CheckData reports a row-count
+      // mismatch unless -nind trims those rows later
+      if (i < indicator_gxe.size())
+        indicator_idv[i] *= indicator_gxe[i];
     }
   }
 
   // Remove individuals with missing residual weights.
   if ((indicator_weight).size() != 0) {
     for (vector<int>::size_type i = 0; i < (indicator_idv).size(); ++i) {
-      indicator_idv[i] *= indicator_weight[i];
+      // rows beyond the end of a shorter file are not read (N2: were read past the
+      // end) and leave the individual as it is; CheckData reports a row-count
+      // mismatch unless -nind trims those rows later
+      if (i < indicator_weight.size())
+        indicator_idv[i] *= indicator_weight[i];
     }
   }
 
@@ -2248,7 +2331,8 @@ void PARAM::ProcessCvtPhen() {
 
   // Check ni_test.
   if (a_mode != M_BSLMM5)
-    enforce_msg(ni_test,"number of analyzed individuals equals 0.");
+    if (ni_test == 0)
+    fail_msg(no_individuals_message(*this));
   if (ni_test == 0 && a_mode != M_BSLMM5) {
     error = true;
     cout << "error! number of analyzed individuals equals 0. " << endl;
@@ -2284,8 +2368,11 @@ void PARAM::ProcessCvtPhen() {
 void PARAM::CopyCvt(gsl_matrix *W) {
   size_t ci_test = 0;
 
+  // rows past the end of a shorter covariate file are not read and their W rows
+  // stay 0 (N3); CheckData stops if such an individual is analysed
+  gsl_matrix_set_zero(W);
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_cvt[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_cvt.size() || indicator_cvt[i] == 0) {
       continue;
     }
     for (size_t j = 0; j < n_cvt; ++j) {
@@ -2301,7 +2388,7 @@ void PARAM::CopyGxe(gsl_vector *env) {
   size_t ci_test = 0;
 
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_gxe[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_gxe.size() || indicator_gxe[i] == 0) {
       continue;
     }
     gsl_vector_set(env, ci_test, gxe[i]);
@@ -2315,7 +2402,7 @@ void PARAM::CopyWeight(gsl_vector *w) {
   size_t ci_test = 0;
 
   for (vector<int>::size_type i = 0; i < indicator_idv.size(); ++i) {
-    if (indicator_idv[i] == 0 || indicator_weight[i] == 0) {
+    if (indicator_idv[i] == 0 || i >= indicator_weight.size() || indicator_weight[i] == 0) {
       continue;
     }
     gsl_vector_set(w, ci_test, weight[i]);
@@ -2336,7 +2423,7 @@ void PARAM::CopyCvtPhen(gsl_matrix *W, gsl_vector *y, size_t flag) {
         continue;
       }
     } else {
-      if (indicator_cvt[i] == 0) {
+      if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) { // N3
         continue;
       }
     }
@@ -2363,7 +2450,7 @@ void PARAM::CopyCvtPhen(gsl_matrix *W, gsl_matrix *Y, size_t flag) {
         continue;
       }
     } else {
-      if (indicator_cvt[i] == 0) {
+      if (i >= indicator_cvt.size() || indicator_cvt[i] == 0) { // N3
         continue;
       }
     }

@@ -93,6 +93,14 @@ public:
   void WriteFiles();
 };
 
+// Pre-flight and fit checks (warnings only; decision 2, v04).
+// Threshold for the smallest eigenvalue of the correlation matrix of a null-model
+// variance component estimate below which the fit is reported as degenerate.
+const double MVLMM_SINGULAR_EIGENVALUE = 1e-6;
+double min_correlation_eigenvalue(const std::vector<double> &upper, size_t d);
+void check_mvlmm_sample_size(size_t n_ind, size_t d, size_t n_cvt);
+void check_mvlmm_null_fit(const PARAM &cPar);
+
 void CalcMvLmmVgVeBeta(const gsl_vector *eval, const gsl_matrix *UtW,
                        const gsl_matrix *UtY, const size_t em_iter,
                        const size_t nr_iter, const double em_prec,
