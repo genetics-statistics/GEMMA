@@ -84,14 +84,15 @@ bool isBlankLine(char const *line) {
 
 typedef vector<const char *> token_list;
 
-token_list tokenize_whitespace(const string line, uint num, const char *infilen) {
+// Splits line in place (it is modified) and returns pointers into it, valid while line
+// is. v0.98.5 returned strndup copies that were never freed: about 30 bytes per
+// genotype in -gk runs (3.3 GB for n = 1000, p = 100,000; fixed in v05).
+token_list tokenize_whitespace(string &line, uint num, const char *infilen) {
   token_list v;
   v.reserve(num);
-  auto token = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
+  auto token = strtok_safe2(&line[0], " ,\t",infilen);
   while (token) {
-    const char *token2 = strndup(token,256);
-    v.push_back(token2);
-    // cout << token << ",";
+    v.push_back(token);
     token = strtok(NULL, " ,\t");
   }
   return v;
@@ -1638,8 +1639,6 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
     for (size_t i = 0; i < ni_total; ++i) {
       enforce_str(token_i != tokens.end(), line + " number of fields");
       auto field = *token_i;
-      auto sfield = std::string(field);
-      // cout << i << ":" << sfield << "," << endl;
       if (strncmp(field,"NA",2)==0) { // missing value
         gsl_vector_set(geno_miss, i, 0);
         n_miss++;
@@ -1770,6 +1769,7 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
   gsl_matrix *Xlarge = gsl_matrix_safe_alloc(ni_total, msize);
   gsl_matrix_set_zero(Xlarge);
 
+  std::vector<unsigned char> row; // one SNP of the .bed file (v05)
   // Calculate n_bit and c, the number of bit for each snp.
   if (ni_total % 4 == 0) {
     n_bit = ni_total / 4;
@@ -1777,6 +1777,7 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
     n_bit = ni_total / 4 + 1;
   }
 
+  row.resize(n_bit);
   // print the first three magic numbers
   for (int i = 0; i < 3; ++i) {
     infile.read(ch, 1);
@@ -1794,41 +1795,23 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
     // n_bit, and 3 is the number of magic numbers.
     infile.seekg(t * n_bit + 3);
 
-    // Read genotypes.
+    // Read genotypes: one read per SNP and a lookup table per 2-bit code (v05; same
+    // values and summation order as the bitset loop of v0.98.5).
+    // PLINK code (low bit first): 00 -> 2 copies, 10 -> 1, 11 -> 0, 01 -> missing.
+    static const double code_geno[4] = {2.0, -9.0, 1.0, 0.0};
+    infile.read(reinterpret_cast<char *>(row.data()), n_bit);
     geno_mean = 0.0;
     n_miss = 0;
-    ci_total = 0;
     geno_var = 0.0;
-    for (int i = 0; i < n_bit; ++i) {
-      infile.read(ch, 1);
-      b = ch[0];
-
-      // Minor allele homozygous: 2.0; major: 0.0.
-      for (size_t j = 0; j < 4; ++j) {
-        if ((i == (n_bit - 1)) && ci_total == ni_total) {
-          break;
-        }
-
-        if (b[2 * j] == 0) {
-          if (b[2 * j + 1] == 0) {
-            gsl_vector_set(geno, ci_total, 2.0);
-            geno_mean += 2.0;
-            geno_var += 4.0;
-          } else {
-            gsl_vector_set(geno, ci_total, 1.0);
-            geno_mean += 1.0;
-            geno_var += 1.0;
-          }
-        } else {
-          if (b[2 * j + 1] == 1) {
-            gsl_vector_set(geno, ci_total, 0.0);
-          } else {
-            gsl_vector_set(geno, ci_total, -9.0);
-            n_miss++;
-          }
-        }
-
-        ci_total++;
+    for (ci_total = 0; ci_total < ni_total; ++ci_total) {
+      const int code = (row[ci_total >> 2] >> (2 * (ci_total & 3))) & 3;
+      const double g = code_geno[code];
+      gsl_vector_set(geno, ci_total, g);
+      if (code == 1) {
+        n_miss++;
+      } else if (code != 3) {
+        geno_mean += g;
+        geno_var += g * g;
       }
     }
 
