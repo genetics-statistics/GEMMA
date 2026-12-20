@@ -97,6 +97,7 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
+  check_openblas_known_issues();
   cGemma.BatchRun(cPar);
 
   if (cPar.error == true) {
