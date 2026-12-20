@@ -40,6 +40,7 @@
 #include "gsl/gsl_roots.h"
 
 // #include "eigenlib.h"
+#include "gemma_io.h"
 #include "gzstream.h"
 #include "lapack.h"
 #include "lm.h"
@@ -326,10 +327,10 @@ void LM::AnalyzeGene(const gsl_matrix *W, const gsl_vector *x) {
   CalcvPv(WtWi, Wtx, x, xPwx);
 
   // Header.
-  getline(infile, line);
+  safe_get_line(infile, line);
 
   for (size_t t = 0; t < ng_total; t++) {
-    getline(infile, line);
+    safe_get_line(infile, line);
     if (t % d_pace == 0 || t == ng_total - 1) {
       ProgressBar("Performing Analysis", t, ng_total - 1);
     }
@@ -419,7 +420,7 @@ void LM::AnalyzeBimbam(const gsl_matrix *W, const gsl_vector *y) {
 
   // Start reading genotypes and analyze.
   for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    getline(infile, line);
+    safe_get_line(infile, line);
     if (t % d_pace == 0 || t == (ns_total - 1)) {
       ProgressBar("Reading SNPs", t, ns_total - 1);
     }
