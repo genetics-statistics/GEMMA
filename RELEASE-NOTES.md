@@ -151,9 +151,8 @@ Maintenance release
   [docs](https://www.gnu.org/software/gsl/doc/html/rng.html).
 * The tests now use a fixed seed for the randomizer
 
-A docker binary that runs on Linux, MaxOS and Windows can be downloaded from
-
-http://ipfs.genenetwork.org/ipfs/Qmaq1q73ox53ykKdRF6tYDXL9bEKJQfnGCqBxFdo1fcYPb/gemma-0.98.3-AMD64-Guix-docker-release.tgz
+A docker binary that runs on Linux, MaxOS and Windows was made available
+(gemma-0.98.3-AMD64-Guix-docker-release.tgz; the download link has been removed).
 
 After loading the image into Docker, run with something like
 
@@ -233,7 +232,7 @@ bug fixes, hardware-based floating point checking and speedups.
 * -no-check is default now
 * Force SIGINT on error so debuggers can get a stack trace
 * Improved CalcPab functions to not break on division by zero
-  https://github.com/genenetwork/GEMMA/commit/8010061e8af476d66a0ca6fb6d509b36acdb9b9a
+  https://github.com/genetics-statistics/GEMMA/commit/8010061e8af476d66a0ca6fb6d509b36acdb9b9a
   (thank you @xiangzhou)
 * Add Windows MingW compilation support (thanks @DannyArends)
 * Fully utilizing GNU Guix containers for a build system (see INSTALL.md)
@@ -320,7 +319,7 @@ This is a massive bug fix release with many improvements.
 ### Added test framework and unit tests
 
 * Added integration and unit tests, as well as
-  [Travis-CI](https://travis-ci.org/genenetwork/GEMMA) support
+  Travis-CI support
 * Improved debug information and testing of input files
 
 ### Other
