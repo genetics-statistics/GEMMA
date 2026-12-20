@@ -966,6 +966,10 @@ struct FirstPassBlas {
 };
 
 const size_t FIRST_PASS_BLOCK = 4096; // lines (BIMBAM) or rows (PLINK) per block
+// schedule(static, 16): chunk c of every block runs on thread c % nt, so stat[k] is only
+// ever touched by one thread. (With a dynamic schedule a slot moves between threads from
+// one block to the next; that is ordered by the region's join and fork, but ThreadSanitizer
+// cannot see them in an uninstrumented libgomp and reports the slot reuse as a race.)
 
 // Workspace of one thread.
 struct FirstPassWork {
@@ -1056,7 +1060,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     }
     if (l == 0)
       break;
-#pragma omp parallel for num_threads(nt) schedule(dynamic, 16) if (nt > 1)
+#pragma omp parallel for num_threads(nt) schedule(static, 16) if (nt > 1)
     for (long k = 0; k < (long)l; ++k) {
 #ifdef _OPENMP
       FirstPassWork &w = *work[omp_get_thread_num()];
@@ -1248,7 +1252,7 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
       infile.read(reinterpret_cast<char *>(rows.data() + l * n_bit), n_bit);
       ts[l++] = t;
     }
-#pragma omp parallel for num_threads(nt) schedule(dynamic, 16) if (nt > 1)
+#pragma omp parallel for num_threads(nt) schedule(static, 16) if (nt > 1)
     for (long k = 0; k < (long)l; ++k) {
 #ifdef _OPENMP
       FirstPassWork &w = *work[omp_get_thread_num()];
