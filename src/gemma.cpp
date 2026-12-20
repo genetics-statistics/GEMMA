@@ -22,6 +22,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <sstream>
 #include <iostream>
 #include <string>
 #include <sys/stat.h>
@@ -67,12 +68,133 @@ using namespace std;
 
 GEMMA::GEMMA(void) : version(GEMMA_VERSION), date(GEMMA_DATE), year(GEMMA_YEAR) {}
 
+// GSL error handler (#275, #274). In a per-SNP test (GslSnpScope) the error is
+// counted and GSL's return value (an error status or nan) makes that SNP's results
+// nan; WriteLog reports the count. Anywhere else no result would be valid, so GEMMA
+// stops with an explanation (with -debug it raises SIGINT for a debugger).
 void gemma_gsl_error_handler (const char * reason,
                               const char * file,
                               int line, int gsl_errno) {
+  if (in_gsl_snp_scope()) {
+    gsl_snp_record_error(reason, file, line);
+    return;
+  }
   cerr << "GSL ERROR: " << reason << " in " << file
        << " at line " << line << " errno " << gsl_errno <<endl;
-  std::raise(SIGINT); // keep the stack trace for gdb
+  cerr << "**** FAILED: a numerical error occurred outside the per-SNP tests "
+       << "(while reading or preparing the data, the relatedness matrix, the "
+       << "eigen-decomposition or the null model), so GEMMA stops. Check the "
+       << "phenotype (enough variance and individuals), the covariates (not "
+       << "collinear) and the relatedness matrix (matching individuals, positive "
+       << "semi-definite); rerun with -debug for details." << endl;
+  if (is_debug_mode())
+    std::raise(SIGINT); // keep the stack trace for gdb
+  exit(EXIT_FAILURE);
+}
+
+// Stop if a univariate null model (no SNP) that the requested tests use could not be
+// fitted (#275). The Wald test (-lmm 1) is the REML test, the LRT (-lmm 2) and the
+// score test (-lmm 3) use the ML null fit, -lmm 5 (residuals) uses the REML fit, and
+// -lmm 4 and every other mode use both. A failed fit that is not used gives a warning and nan for the
+// log values derived from it (pve and se(pve) for REML), and the run continues.
+static void check_null_model(PARAM &cPar, const gsl_vector *y) {
+  const bool remle_failed =
+      std::isnan(cPar.logl_remle_H0) || std::isnan(cPar.l_remle_null);
+  const bool mle_failed = std::isnan(cPar.logl_mle_H0) || std::isnan(cPar.l_mle_null);
+  if (!remle_failed && !mle_failed)
+    return;
+  const int a = cPar.a_mode;
+  // any other mode (e.g. -lmm 9, which runs all tests) counts as using both fits
+  const bool uses_remle = !(a == M_LMM2 || a == M_LMM3);
+  const bool uses_mle = !(a == M_LMM1 || a == M_LMM5);
+  if (!((remle_failed && uses_remle) || (mle_failed && uses_mle))) {
+    std::ostringstream msg;
+    msg << "the " << (remle_failed ? "REML" : "ML")
+        << " null model (without SNPs) could not be fitted (log-likelihood "
+        << (remle_failed ? cPar.logl_remle_H0 : cPar.logl_mle_H0) << ", lambda "
+        << (remle_failed ? cPar.l_remle_null : cPar.l_mle_null)
+        << "); the requested test does not use it, so the run continues and the "
+        << "null-model values derived from it are written as nan (#275)";
+    warning_msg(msg.str()); // repeated in the end-of-run summary and the log
+    return;
+  }
+  double m = 0.0, v = 0.0;
+  for (size_t i = 0; i < y->size; i++)
+    m += gsl_vector_get(y, i) / y->size;
+  for (size_t i = 0; i < y->size; i++)
+    v += pow(gsl_vector_get(y, i) - m, 2) / (y->size > 1 ? y->size - 1 : 1);
+  cerr << "**** FAILED: the null model (without SNPs) could not be fitted: "
+       << "REML log-likelihood " << cPar.logl_remle_H0 << " (lambda "
+       << cPar.l_remle_null << "), MLE log-likelihood " << cPar.logl_mle_H0
+       << " (lambda " << cPar.l_mle_null << "). Every SNP test depends on it, "
+       << "so GEMMA stops." << endl
+       << "     The phenotype has " << y->size << " analysed individuals and "
+       << "variance " << v << ". Check that the phenotype varies, that the "
+       << "covariates are not collinear and do not explain it completely, and "
+       << "that the relatedness matrix matches the individuals (#275)." << endl;
+  exit(EXIT_FAILURE);
+}
+
+// Pre-flight check of K (#72): pairs of analysed individuals whose relatedness
+// correlation K_ij / sqrt(K_ii K_jj) is above 0.99 are duplicated samples (or clones,
+// identical twins, inbred lines of the same strain). Warning only.
+static void check_K_near_identical(const gsl_matrix *K) {
+  size_t n = K->size1, pairs = 0, first_i = 0, first_j = 0;
+  for (size_t i = 0; i < n; i++) {
+    double kii = gsl_matrix_get(K, i, i);
+    if (kii <= 0)
+      continue;
+    for (size_t j = i + 1; j < n; j++) {
+      double kjj = gsl_matrix_get(K, j, j);
+      if (kjj <= 0)
+        continue;
+      if (gsl_matrix_get(K, i, j) / sqrt(kii * kjj) > 0.99) {
+        if (pairs == 0) {
+          first_i = i;
+          first_j = j;
+        }
+        pairs++;
+      }
+    }
+  }
+  if (pairs > 0) {
+    std::ostringstream m;
+    m << "the relatedness matrix has " << pairs << " pair(s) of near-identical "
+      << "individuals (correlation above 0.99), e.g. analysed individuals "
+      << first_i + 1 << " and " << first_j + 1 << ": duplicated samples, clones or "
+      << "individuals of the same inbred strain. If they are duplicates, keep one of "
+      << "each pair (#72).";
+    warning_msg(m.str());
+  }
+}
+
+// Pre-flight check of K (#72, "MAF problems"): the standardized relatedness matrix
+// (-gk 2) weights each SNP by 1 / (2p(1-p)), so SNPs with a very low minor allele
+// frequency (only possible when -maf is lowered below its default 0.01) can dominate
+// K. snpInfo[].maf holds the allele-1 frequency. Warning only.
+static void check_K_rare_snps(const PARAM &cPar) {
+  if (cPar.a_mode != M_KIN2)
+    return;
+  size_t rare = 0;
+  double min_maf = 1;
+  for (size_t t = 0; t < cPar.indicator_snp.size() && t < cPar.snpInfo.size(); t++) {
+    if (cPar.indicator_snp[t] == 0)
+      continue;
+    double f = cPar.snpInfo[t].maf;
+    double m = f < 0.5 ? f : 1 - f;
+    if (m < 0.01) {
+      rare++;
+      min_maf = m < min_maf ? m : min_maf;
+    }
+  }
+  if (rare > 0) {
+    std::ostringstream w;
+    w << rare << " SNP(s) with a minor allele frequency below 0.01 (lowest " << min_maf
+      << ") are included in the standardized relatedness matrix (-gk 2), which weights "
+      << "each SNP by 1/(2p(1-p)), so a few rare SNPs can dominate it. Use -maf 0.01 "
+      << "or the centred matrix (-gk 1) (#72).";
+    warning_msg(w.str());
+  }
 }
 
 #if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
@@ -84,6 +206,19 @@ void GEMMA::PrintHeader(void) {
   cout <<
     "GEMMA " << version << " (" << date << ") by Xiang Zhou, Pjotr Prins and team (C) 2012-" << year << endl;
   return;
+}
+
+// --version / -version: version and build information (the same as the log header)
+void GEMMA::PrintVersion(void) {
+  PrintHeader();
+#ifdef __GNUC__
+  cout << "compiler: GCC-compatible " << __GNUC__ << "." << __GNUC_MINOR__ << "."
+       << __GNUC_PATCHLEVEL__ << endl;
+#endif
+  cout << "GSL " << GSL_VERSION << endl;
+#if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
+  cout << "OpenBLAS" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
+#endif
 }
 
 void GEMMA::PrintLicense(void) {
@@ -296,13 +431,24 @@ void GEMMA::PrintHelp(size_t option) {
          << " specify input PLINK binary ped file prefix." << endl;
     cout << "          requires: *.fam, *.bim and *.bed files" << endl;
     cout << "          missing value: -9" << endl;
+    cout << "          effect allele (allele1): .bim column 5; genotypes count its "
+            "copies"
+         << endl;
     cout << " -g        [filename]     "
          << " specify input BIMBAM mean genotype file name" << endl;
-    cout << "          format: rs#1, allele0, allele1, genotype for individual "
+    cout << "          format: rs#1, allele1, allele0, genotype for individual "
             "1, genotype for individual 2, ..."
          << endl;
-    cout << "                  rs#2, allele0, allele1, genotype for individual "
+    cout << "                  rs#2, allele1, allele0, genotype for individual "
             "1, genotype for individual 2, ..."
+         << endl;
+    cout << "          genotypes are the expected number of copies of allele1, "
+            "the effect allele"
+         << endl;
+    cout << "          beta and af in the output refer to allele1, which GEMMA "
+            "never recodes,"
+         << endl;
+    cout << "          even when it is the major allele (the log counts such SNPs)"
          << endl;
     cout << "                  ..." << endl;
     cout << "          missing value: NA" << endl;
@@ -460,6 +606,15 @@ void GEMMA::PrintHelp(size_t option) {
          << " specify r-squared threshold (default 0.9999)" << endl;
     cout << " -notsnp                  "
          << " minor allele frequency cutoff is not used" << endl;
+    cout << " SNPs are removed in this order: not in the -snps list, missingness,"
+         << endl
+         << " minor allele frequency, monomorphic, HWE, r-squared with the"
+         << endl
+         << " covariates; screen and log report how many each filter removed,"
+         << endl
+         << " per chromosome. To switch a filter off: -miss 1, -maf 0, -hwe 0"
+         << endl
+         << " (default), -r2 1. Monomorphic SNPs are always removed." << endl;
     cout << endl;
   }
 
@@ -553,6 +708,9 @@ void GEMMA::PrintHelp(size_t option) {
          << " leave one chromosome out (LOCO) by name (requires -a annotation "
             "file)"
          << endl;
+    cout << " -threads  [num]          "
+         << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
+            " if set, else 1); results do not depend on it" << endl;
     cout << endl;
   }
 
@@ -1604,6 +1762,16 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-debug-dump") == 0) {
       debug_set_debug_dump_mode(true, (char *)cPar.path_out.c_str());
       debug_set_debug_mode(true);
+    } else if (strcmp(argv[i], "-threads") == 0) {
+      if (argv[i + 1] == NULL || argv[i + 1][0] == '-') {
+        continue;
+      }
+      ++i;
+      str.clear();
+      str.assign(argv[i]);
+      cPar.n_threads = atoi(str.c_str());
+      if (cPar.n_threads < 1)
+        gemma_fatal("-threads needs a number of threads of at least 1, got '" + str + "'");
     } else if (strcmp(argv[i], "-debug") == 0) {
       // cPar.mode_debug = true;
       debug_set_debug_mode(true);
@@ -1634,6 +1802,19 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
   if (cPar.a_mode == 41 && cPar.file_epm.empty()) {
     cPar.a_mode = 43;
   }
+
+  // -threads (v05): default OMP_NUM_THREADS if set, else 1
+  if (cPar.n_threads == 0) {
+    const char *omp = getenv("OMP_NUM_THREADS");
+    cPar.n_threads = (omp && atoi(omp) > 0) ? atoi(omp) : 1;
+  }
+#ifndef _OPENMP
+  if (cPar.n_threads > 1) {
+    warning_msg("this GEMMA was built without OpenMP; -threads " << cPar.n_threads
+                << " is ignored and the per-SNP tests run in one thread");
+    cPar.n_threads = 1;
+  }
+#endif
 
   return;
 }
@@ -1908,6 +2089,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
   // Generate Kinship matrix (optionally using LOCO)
   if (cPar.a_mode == M_KIN || cPar.a_mode == M_KIN2) {
     cout << "Calculating Relatedness Matrix ... " << endl;
+    check_K_rare_snps(cPar);
 
     gsl_matrix *G = gsl_matrix_safe_alloc(cPar.ni_total, cPar.ni_total);
     enforce_msg(G, "allocate G"); // just to be sure
@@ -2599,6 +2781,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         cout << "error! fail to read kinship/relatedness file. " << endl;
         return;
       }
+      check_K_near_identical(G);
 
       // center matrix G
       CenterMatrix(G);
@@ -2756,8 +2939,15 @@ void GEMMA::BatchRun(PARAM &cPar) {
           cPar.se_beta_remle_null.push_back(gsl_matrix_get(se_B, 0, i));
         }
 
+        gsl_vector_const_view Y_col = gsl_matrix_const_column(Y, 0);
+        check_null_model(cPar, &Y_col.vector);
         CalcPve(eval, UtW, &UtY_col.vector, cPar.l_remle_null, cPar.trace_G,
                 cPar.pve_null, cPar.pve_se_null);
+        if (std::isnan(cPar.l_remle_null) || std::isnan(cPar.logl_remle_H0)) {
+          // REML null fit failed but is not used by the test (check_null_model)
+          cPar.pve_null = nan("");
+          cPar.pve_se_null = nan("");
+        }
         debug_msg("main print summary");
         cPar.PrintSummary();
 
@@ -2839,6 +3029,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
           cLmm.CopyToParam(cPar);
         } else {
           debug_msg("fit mvLMM (multiple phenotypes)");
+          check_mvlmm_sample_size(cPar.ni_test, cPar.n_ph, cPar.n_cvt);
           MVLMM cMvlmm;
           cMvlmm.CopyFromParam(cPar); // set parameters
 
@@ -2862,6 +3053,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
           cMvlmm.WriteFiles();
           cMvlmm.CopyToParam(cPar);
+          check_mvlmm_null_fit(cPar);
         }
       }
     }
@@ -3179,6 +3371,7 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
   outfile << "## OpenBlas         =" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
   outfile << "##   arch           = " << openblas_get_corename() << endl;
   outfile << "##   threads        = " << openblas_get_num_threads() << endl;
+  outfile << "##   SNP threads    = " << cPar.n_threads << endl; // -threads (v05)
   #else
   outfile << "## OpenBlas         = " << openblas_get_config() << endl;
   #endif
@@ -3343,6 +3536,7 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
     } else if (cPar.file_epm.empty()) {
       outfile << "## number of total SNPs/var = " << cPar.ns_total << endl;
       outfile << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
+      WriteSnpFilterReport(outfile, cPar, true);
     } else {
       outfile << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
     }
@@ -3550,6 +3744,32 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
             << (double)cPar.n_accept /
                    (double)((cPar.w_step + cPar.s_step) * cPar.n_mh)
             << endl;
+  }
+
+  if (failed_snp_count() > 0 || gsl_snp_error_count() > 0) {
+    // no "=" in these lines, so log readers that parse "key = value" skip them
+    std::ostringstream msg;
+    msg << failed_snp_count() << " SNP(s) with a failed numerical fit, written as nan";
+    if (gsl_snp_error_count() > 0)
+      msg << "; " << gsl_snp_error_count() << " GSL error(s) in SNP tests, first "
+          << gsl_snp_first_error();
+    msg << " (#275)";
+    warning_msg(msg.str()); // written to the log by the summary below
+  }
+
+  if (safe_sqrt_negative_count() > 0) {
+    // no "=" in this line, so log readers that parse "key = value" skip it
+    std::ostringstream msg;
+    msg << "square root of a negative value (below -" << SAFE_SQRT_ROUNDOFF
+        << ") in " << safe_sqrt_negative_count()
+        << " place(s): written as nan, e.g. a standard error whose variance"
+        << " estimate is negative (#309)";
+    warning_msg(msg.str()); // written to the log by the summary below
+  }
+
+  if (warning_count() > 0) {
+    outfile << "##" << endl;
+    write_warning_summary(outfile, true);
   }
 
   outfile << "##" << endl;

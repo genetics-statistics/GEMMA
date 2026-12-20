@@ -40,8 +40,6 @@ public:
   size_t n_cvt;
   const gsl_vector *eval;
   const gsl_matrix *Uab;
-  const gsl_vector *ab;
-  size_t e_mode;
 };
 
 typedef std::tuple<string,std::vector<double> > SnpNameValues;
@@ -72,6 +70,7 @@ public:
   size_t ns_total, ns_test; // Number of SNPs.
   size_t ng_total, ng_test; // Number of genes.
   size_t n_cvt;
+  int n_threads;   // -threads: worker threads for the per-SNP tests (v05)
   double time_UtX; // Time spent on optimization iterations.
   double time_opt; // Time spent on optimization iterations.
 
@@ -117,6 +116,24 @@ public:
                         const gsl_matrix *W, const gsl_vector *y,
                         const gsl_vector *env);
   void WriteFiles();
+
+  // Per-SNP tests (v05): one SNP, and a batch of SNPs in parallel (-threads) with the
+  // results appended to sumStat in SNP order.
+  SUMSTAT TestSnp(const gsl_vector *eval, const gsl_matrix *UtW,
+                  const gsl_vector *Uty, const gsl_vector *Utx, gsl_matrix *Uab,
+                  const std::string &rs);
+  void TestBatch(const gsl_matrix *UtXlarge, size_t l,
+                 const std::vector<std::string> &rs, const gsl_vector *eval,
+                 const gsl_matrix *UtW, const gsl_vector *Uty);
+  SUMSTAT TestGxeSnp(const gsl_matrix *U, const gsl_vector *eval,
+                     const gsl_vector *Uty, const gsl_vector *env, gsl_vector *x,
+                     double x_mean, gsl_matrix *UtW_expand, gsl_vector *Utx,
+                     gsl_matrix *Uab, const std::string &rs);
+  void TestGxeBatch(const gsl_matrix *U, const gsl_vector *eval,
+                    const gsl_matrix *UtW_expand, const gsl_vector *Uty,
+                    const gsl_vector *env, const gsl_matrix *X,
+                    const std::vector<double> &x_mean,
+                    const std::vector<std::string> &rs, size_t l);
 
   void CalcRLWald(const double lambda, const FUNC_PARAM &params, double &beta,
                   double &se, double &p_wald);
