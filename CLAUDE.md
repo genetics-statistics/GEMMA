@@ -36,8 +36,8 @@ current handoff defines the scope and the stopping point of a session.
 9. **BSLMM and threads** (2026-12-16, v02): MCMC output depends on floating-point results
    through the accept/reject step, so BSLMM cases (`-bslmm 1/2/3`) are compared exactly
    at 1 BLAS thread only; at more threads they run (crash check) but are not compared.
-   For users: BSLMM results are reproducible with the same `-seed` and the same number
-   of BLAS threads.
+   For users: BSLMM results are reproducible with the same `-seed`, the same number
+   of BLAS threads and the same OpenBLAS build on the same CPU type (decision 16).
 10. **mvLMM and threads** (2026-12-16, v02): at more than 1 thread, mvLMM association
     columns use relative tolerance 1e-5 (per-SNP optimiser convergence precision).
     1-thread comparisons are unchanged.
