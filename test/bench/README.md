@@ -29,3 +29,15 @@ make bench BENCH_THREADS=8 BENCH_OUT=/tmp/b8
 Dev sizes (`n = 1000`, `p = 10,000` and `100,000`) are the default; data go to
 `../data/bench` (outside the repository) unless `BENCH_DATA` is set. Larger sizes need
 Xiang's approval first (see `CLAUDE.md`, dev mode).
+
+## Human-like data (v07)
+
+`simulate_human.py` writes unrelated individuals and independent SNPs (genotypes
+~ Binomial(2, maf), maf ~ Uniform(0.01, 0.5), about 1% missing, 10 chromosomes), two
+covariates, and three traits: a null trait, a trait with h2 = 0.3 (polygenic plus 10 causal
+SNPs, listed in `<prefix>.causal.txt`) and a second trait correlated with it (mvLMM). Fixed
+seed, numpy's legacy `RandomState`. PLINK and BIMBAM files:
+
+    python3 test/bench/simulate_human.py --n 5000 --p 100000 --out data/bench/human_n5000_p100000
+
+The golden case set `*_human*` uses `--n 1000 --p 5000` (PLINK only, `test/golden/data/`).
