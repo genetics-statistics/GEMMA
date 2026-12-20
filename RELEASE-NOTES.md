@@ -39,6 +39,10 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### Fixes
 
+* `-loco <chr>` for a chromosome without tested SNPs (absent from the annotation or `.bim`
+  file, or all its SNPs filtered out) stops with an ERROR. In 0.98.5 the empty SNP set
+  meant "every SNP", so the relatedness matrix and the tests silently used all SNPs
+  (#145; decision of 2026-12-20).
 * CRLF line endings and a last line without newline are read correctly in every text
   input (#311, #310).
 * Clear errors instead of crashes or silent garbage for NaN, non-numeric or missing
