@@ -21,6 +21,8 @@
 #ifndef __GEMMA_H__
 #define __GEMMA_H__
 
+#include <string>
+
 #include "param.h"
 
 using namespace std;
@@ -65,5 +67,13 @@ public:
   void BatchRun(PARAM &cPar);
   void WriteLog(int argc, char **argv, PARAM &cPar);
 };
+
+// OpenBLAS 0.3.34 known issue (INSTALL.md): true for the exact combination of an AMD CPU
+// with AVX-512, OpenBLAS 0.3.34 (from openblas_get_config()) and OPENBLAS_CORETYPE forcing
+// a kernel without AVX-512 (Haswell, Zen, ...), which can crash in dgemm.
+bool openblas_coretype_issue(const std::string &openblas_config, const char *coretype,
+                             bool cpu_amd, bool cpu_avx512f);
+// Warns (once, at start-up) when openblas_coretype_issue holds on this machine.
+void check_openblas_known_issues();
 
 #endif

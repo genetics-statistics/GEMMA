@@ -116,6 +116,21 @@ or with atlas
     ~/.config/guix/current/bin/guix environment -C guix --ad-hoc gcc gdb gfortran:lib gsl lapack atlas zlib bash ld-wrapper perl ldc
     make clean ; make WITH_OPENBLAS= FORCE_DYNAMIC=1 -j 25
 
+## Known issues
+
+### OpenBLAS 0.3.34 on AMD Zen 4/5: crash with OPENBLAS_CORETYPE
+
+With OpenBLAS 0.3.34 on AMD CPUs with AVX-512 (Zen 4/5: EPYC 9004/9005, Ryzen 7000/9000),
+forcing a kernel without AVX-512 (for example `OPENBLAS_CORETYPE=Haswell` or `Zen`) makes
+OpenBLAS' matrix products crash with a segmentation fault, in every GEMMA mode. This is an
+OpenBLAS bug (OpenMathLib/OpenBLAS#6013, fixed for 0.3.35), not a GEMMA bug; GEMMA prints a
+warning at start-up when it sees this combination. The default kernel choice is not
+affected. Any of these avoids it:
+
+- leave `OPENBLAS_CORETYPE` unset (OpenBLAS then picks an AVX-512 kernel);
+- set `OPENBLAS_L2_SIZE=2048`;
+- use OpenBLAS 0.3.33 (`conda install "libopenblas<0.3.34"`) or 0.3.35 and later.
+
 ## Run tests
 
 GEMMA includes the shunit2 test framework (version 2.0).

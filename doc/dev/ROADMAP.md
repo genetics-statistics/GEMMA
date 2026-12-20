@@ -189,6 +189,8 @@ Goal: substantially faster on realistic data, with identical results.
       Docker image on ghcr.io, SHA-256 checksums.
 - [ ] **[X]** Tag and publish the release.
 - [ ] Bioconda recipe PR; Homebrew (brewsci/bio) formula PR; notify Debian and Guix packagers.
+      Bioconda: exclude libopenblas 0.3.34 (`libopenblas !=0.3.34`) unless 0.3.35 is out by
+      then (crash with forced non-AVX-512 kernels on AMD Zen 4/5; INSTALL.md, Known issues).
 - [ ] Zenodo DOI through the GitHub integration.
 
 ## Decisions waiting for Xiang (summary)

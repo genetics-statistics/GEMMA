@@ -22,7 +22,9 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <algorithm>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <sys/stat.h>
 #ifdef OPENBLAS
@@ -1636,6 +1638,39 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
   }
 
   return;
+}
+
+bool openblas_coretype_issue(const std::string &openblas_config, const char *coretype,
+                             bool cpu_amd, bool cpu_avx512f) {
+  if (!cpu_amd || !cpu_avx512f || coretype == NULL || *coretype == '\0')
+    return false;
+  std::istringstream is(openblas_config);
+  std::string name, version;
+  is >> name >> version;
+  if (name != "OpenBLAS" || version != "0.3.34")
+    return false;
+  std::string core(coretype);
+  std::transform(core.begin(), core.end(), core.begin(), ::tolower);
+  // the AVX-512 kernels of OpenBLAS' DYNAMIC_ARCH x86_64 builds are not affected
+  for (const char *k : {"skylakex", "cooperlake", "sapphirerapids"})
+    if (core == k)
+      return false;
+  return true;
+}
+
+void check_openblas_known_issues() {
+#if defined(OPENBLAS) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+  __builtin_cpu_init();
+  const bool amd = __builtin_cpu_is("amd");
+  const bool avx512f = __builtin_cpu_supports("avx512f");
+  const char *coretype = getenv("OPENBLAS_CORETYPE");
+  if (openblas_coretype_issue(openblas_get_config(), coretype, amd, avx512f))
+    warning_msg("OpenBLAS 0.3.34 with OPENBLAS_CORETYPE " << coretype
+                << " (a kernel without AVX-512) can crash with a segmentation fault on AMD "
+                   "CPUs with AVX-512 (Zen 4/5). Unset OPENBLAS_CORETYPE, or set "
+                   "OPENBLAS_L2_SIZE to 2048, or use OpenBLAS 0.3.33 or 0.3.35 or later "
+                   "(see INSTALL.md, Known issues)");
+#endif
 }
 
 void GEMMA::BatchRun(PARAM &cPar) {
