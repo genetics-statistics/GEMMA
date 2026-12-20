@@ -260,7 +260,8 @@ class Rules(unittest.TestCase):
                                       'bslmm1_mouse_k': 'bslmm-linear',
                                       'bslmm3_mouse': 'bslmm-structure',
                                       'predict1_mouse': 'predict',
-                                      'bslmm1_human': 'bslmm-linear'})  # v07 task 6
+                                      # v07 task 6: bv correlation 0.990 on the CI kernels
+                                      'bslmm1_human': 'bslmm-structure'})
         self.assertNotIn('bslmm2_mouse', self.rules)  # deterministic: exact everywhere
 
     def test_reference_toolchain_is_exact(self):

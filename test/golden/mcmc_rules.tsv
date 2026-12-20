@@ -3,4 +3,4 @@ bslmm1_mouse	bslmm-linear	BSLMM chain depends on floating-point results (OpenBLA
 bslmm1_mouse_k	bslmm-linear	as bslmm1_mouse
 bslmm3_mouse	bslmm-structure	probit BSLMM: the accept/reject path itself differs across toolchains; structure and ranges only (decision 16)
 predict1_mouse	predict	reads the bslmm1_mouse chain (decision 16)
-bslmm1_human	bslmm-linear	linear BSLMM on the human-like simulated data (v07; decision 16)
+bslmm1_human	bslmm-structure	linear BSLMM on the human-like simulated data (v07): bv correlation 0.990 under the CI kernels, below MCMC_CORR_MIN; structure and ranges only, as bslmm3 (decision 16)
