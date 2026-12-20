@@ -105,10 +105,12 @@ PARAM::PARAM(void)
       error(false), ni_subsample(0), n_cvt(1), n_cat(0), n_vc(1),
       time_total(0.0), time_G(0.0), time_eigen(0.0), time_UtX(0.0),
       time_UtZ(0.0), time_opt(0.0), time_Omega(0.0) {
-  // written to the log even when not computed (-vc without genotypes, BSLMM):
-  // 0 SNPs and nan instead of uninitialised memory (decision 4, 2026-12-16)
+  // written to the log even when not computed (-vc without genotypes, BSLMM,
+  // -vc with summary statistics): 0 and nan instead of uninitialised memory
+  // (decision 4, 2026-12-16; ni_ref found by the pattern-init build, v04)
   vg_remle_null = ve_remle_null = vg_mle_null = ve_mle_null = nan("");
   ns_test = ns_total = 0;
+  ni_study = ni_ref = ns_study = 0;
 }
 
 PARAM::~PARAM() {

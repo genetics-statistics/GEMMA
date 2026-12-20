@@ -1,7 +1,9 @@
 """Uninitialised values in the log (Xiang's decision 4, 2026-12-16; found by the golden
 harness, v01).  v0.98.5 printed memory garbage for
   - "number of analyzed SNPs/var" and "number of total SNPs/var" in -vc runs without
-    genotypes (ns_test, ns_total; ns_total found on Ubuntu CI, v04), and
+    genotypes (ns_test, ns_total; ns_total found on Ubuntu CI, v04),
+  - "number of total individuals in the reference" in -vc runs with summary statistics
+    (-beta, -cor: ni_ref; found by the -ftrivial-auto-var-init=pattern build, v04), and
   - "vg/ve estimate in the null model" in BSLMM logs (vg_remle_null, ve_remle_null).
 Expected: 0 and nan.
 """
@@ -24,6 +26,14 @@ class UninitLog(GemmaTest):
         self.gemma(['-p', 'p.txt', '-k', 'output/k.cXX.txt', '-vc', '1'], 'vc')
         self.assertEqual(self.log_value('vc', 'number of analyzed SNPs/var'), '0')
         self.assertEqual(self.log_value('vc', 'number of total SNPs/var'), '0')
+
+    def test_vc_summary_statistics_reference_count(self):
+        self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-lm', '1'], 'lm')
+        self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-calccor'], 'cor')
+        self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-beta',
+                    'output/lm.assoc.txt', '-cor', 'output/cor.cor.txt', '-vc', '1'], 'mqs')
+        self.assertEqual(self.log_value('mqs', 'number of total individuals in the reference'),
+                         '0')
 
     def test_bslmm_null_model_lines(self):
         self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-bslmm', '1',
