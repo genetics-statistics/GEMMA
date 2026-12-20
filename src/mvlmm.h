@@ -61,6 +61,7 @@ public:
   size_t n_ph;
   double time_UtX; // Time spent on optimization iterations.
   double time_opt; // Time spent on optimization iterations.
+  int n_threads;   // -threads: workers for the per-SNP tests (v05)
 
   // Indicator for individuals (phenotypes): 0 missing, 1
   // available for analysis.
@@ -91,6 +92,13 @@ public:
                        const gsl_matrix *UtW, const gsl_matrix *UtY,
                        const gsl_vector *env);
   void WriteFiles();
+  // Per-SNP tests of the l SNPs in the columns of UtXlarge (-threads workers, v05);
+  // results appended to sumStat in SNP order. X: covariates (rows 0..c-1) of the
+  // rotated design; V_g/V_e/B_null: null-model estimates used as starting values.
+  void TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *eval,
+                 const gsl_matrix *X, const gsl_matrix *Y, const gsl_matrix *V_g_null,
+                 const gsl_matrix *V_e_null, const gsl_matrix *B_null,
+                 double logl_H0);
 };
 
 // Pre-flight and fit checks (warnings only; decision 2, v04).
