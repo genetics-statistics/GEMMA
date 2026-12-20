@@ -624,8 +624,8 @@ void GEMMA::PrintHelp(size_t option) {
     cout << " -ksnps    [filename]     "
          << " specify input snps file name to compute K" << endl;
     cout << " -loco     [chr]          "
-         << " leave one chromosome out (LOCO) by name (requires -a annotation "
-            "file)"
+         << " leave one chromosome out (LOCO) by name (BIMBAM: requires -a; "
+            "PLINK: .bim chromosomes)"
          << endl;
     cout << " -a        [filename]     "
          << " specify input BIMBAM SNP annotation file name (LOCO only)"
@@ -706,8 +706,8 @@ void GEMMA::PrintHelp(size_t option) {
          << " specify the number of regions used to evaluate lambda (default 10)"
          << endl;
     cout << " -loco     [chr]          "
-         << " leave one chromosome out (LOCO) by name (requires -a annotation "
-            "file)"
+         << " leave one chromosome out (LOCO) by name (BIMBAM: requires -a; "
+            "PLINK: .bim chromosomes)"
          << endl;
     cout << " -loco all                "
          << " LOCO for every chromosome in one run (-lmm 1-4/9, one phenotype, "
