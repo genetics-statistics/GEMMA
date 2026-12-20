@@ -15,11 +15,9 @@ compared with reference outputs produced by v0.98.5 (commit `ce5e778`).
   fail the run unless `run.py --strict-xfail` is given, because `lmm1_bxd_cov` and
   `lmm4_bxd_cov` fail on v0.98.5 inside GSL (`beta_inc`: "too many iterations", seen with
   GSL 2.9) and may pass with another GSL version.
-  `ignore` lists `;`-separated log keys that v0.98.5 never initialises, so their values
-  are memory garbage and differ between runs: `number of analyzed SNPs/var` in `-vc`
-  runs without genotypes (`ns_test`), and `vg`/`ve estimate in the null model` in BSLMM
-  logs (`vg_remle_null`, `ve_remle_null`). They are dropped from both sides; nothing else
-  is skipped.
+  `ignore` lists `;`-separated log keys dropped from both sides (for values that are
+  not defined by the run); it is empty since the uninitialised log values of v0.98.5
+  were fixed (`CHANGES.md`).
 - `expected/<id>/`: gzipped reference outputs, one directory per case. Association,
   BSLMM, VC, prediction and log files are stored in full. Kinship matrices (`*.cXX.txt`,
   `*.sXX.txt`) and eigenvectors (`*.eigenU.txt`) are stored as a deterministic summary
