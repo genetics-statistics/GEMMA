@@ -28,6 +28,7 @@
 #include <string>
 #include <sys/stat.h>
 #include <vector>
+#include <mutex>
 #include <fenv.h>
 
 #include "gsl/gsl_blas.h"
@@ -57,7 +58,10 @@ static std::vector<std::pair<std::string, size_t>> &warnings_seen() {
   return w;
 }
 
+static std::mutex warnings_mutex; // warnings may come from -threads workers (v05)
+
 void record_warning(const std::string &msg) {
+  std::lock_guard<std::mutex> lock(warnings_mutex);
   for (auto &w : warnings_seen())
     if (w.first == msg) {
       w.second++;
@@ -142,21 +146,53 @@ bool is_debug_dump_mode() { return debug_dump_mode; };
 bool is_no_check_mode() { return !debug_check; };
 bool is_check_mode() { return debug_check; };
 
-static int gsl_snp_depth = 0;
+// Per-SNP GSL error counting (#275). The scope depth and the errors of the SNP being
+// tested are per thread (-threads, v05); they are merged into the run totals when the
+// outermost scope ends, or explicitly in SNP order by the parallel loops
+// (gsl_snp_take / gsl_snp_merge), so the totals and the first error do not depend on
+// the number of threads.
+static thread_local int gsl_snp_depth = 0;
+static thread_local size_t gsl_snp_local_errors = 0;
+static thread_local std::string gsl_snp_local_first;
 static size_t gsl_snp_errors = 0;
 static std::string gsl_snp_first;
 static size_t failed_snps = 0;
+static std::mutex gsl_snp_mutex;
 
+void gsl_snp_merge(size_t n, const std::string &first) {
+  if (n == 0)
+    return;
+  std::lock_guard<std::mutex> lock(gsl_snp_mutex);
+  if (gsl_snp_errors == 0)
+    gsl_snp_first = first;
+  gsl_snp_errors += n;
+}
+void gsl_snp_take(size_t &n, std::string &first) {
+  n = gsl_snp_local_errors;
+  first = gsl_snp_local_first;
+  gsl_snp_local_errors = 0;
+  gsl_snp_local_first.clear();
+}
 void gsl_snp_scope_begin() { gsl_snp_depth++; }
-void gsl_snp_scope_end() { gsl_snp_depth--; }
+void gsl_snp_scope_end() {
+  if (--gsl_snp_depth == 0 && gsl_snp_local_errors > 0) {
+    size_t n;
+    std::string first;
+    gsl_snp_take(n, first);
+    gsl_snp_merge(n, first);
+  }
+}
 bool in_gsl_snp_scope() { return gsl_snp_depth > 0; }
 void gsl_snp_record_error(const char *reason, const char *file, int line) {
-  if (gsl_snp_errors++ == 0)
-    gsl_snp_first = std::string(reason) + " (" + file + ", line " + std::to_string(line) + ")";
+  if (gsl_snp_local_errors++ == 0)
+    gsl_snp_local_first = std::string(reason) + " (" + file + ", line " + std::to_string(line) + ")";
 }
 size_t gsl_snp_error_count() { return gsl_snp_errors; }
 std::string gsl_snp_first_error() { return gsl_snp_first; }
-void count_failed_snp() { failed_snps++; }
+void count_failed_snp() {
+  std::lock_guard<std::mutex> lock(gsl_snp_mutex);
+  failed_snps++;
+}
 size_t failed_snp_count() { return failed_snps; }
 bool is_fpe_check_mode() { return debug_fpe_check; };
 bool is_strict_mode() { return debug_strict; };
@@ -480,3 +516,41 @@ void do_validate_K(const gsl_matrix *K, const char *__pretty_function, const cha
     gsl_vector_free(eigenvalues);
   }
 }
+
+#ifdef GEMMA_TESTING
+#include <cstdlib>
+#include <set>
+#include <sstream>
+// See debug.h. The environment is read once (C++11 guarantees thread-safe init).
+bool test_forced_fit_failure(const std::string &rs, char fit) {
+  static const std::set<std::string> snps = [] {
+    std::set<std::string> s;
+    const char *v = std::getenv("GEMMA_TEST_FAIL_SNPS");
+    if (v) {
+      std::stringstream ss(v);
+      std::string item;
+      while (std::getline(ss, item, ','))
+        if (!item.empty())
+          s.insert(item);
+      std::cerr << "**** TESTING: forced fit failure for " << s.size()
+                << " SNP(s) (GEMMA_TEST_FAIL_SNPS)" << std::endl;
+    }
+    return s;
+  }();
+  static const std::string fits = [] {
+    const char *v = std::getenv("GEMMA_TEST_FAIL_FITS");
+    return std::string(v ? v : "R");
+  }();
+  return fits.find(fit) != std::string::npos && snps.count(rs) > 0;
+}
+
+// See debug.h. Printed once per run.
+void test_report_snp_threads(const char *what, int n) {
+  static std::once_flag once;
+  if (std::getenv("GEMMA_TEST_REPORT_THREADS"))
+    std::call_once(once, [&] {
+      std::cerr << "**** TESTING: " << what << " per-SNP tests in " << n
+                << " thread(s)" << std::endl;
+    });
+}
+#endif

@@ -122,6 +122,15 @@ ifeq ($(CPP), clang++)
   endif
 endif
 
+# OpenMP for -threads (v05): used when the compiler and its OpenMP runtime work
+# (probed once); WITH_OPENMP=0 builds without it (-threads then runs in one thread).
+WITH_OPENMP ?= 1
+ifeq ($(WITH_OPENMP),1)
+  OPENMP_FLAG := $(shell printf '\043include <omp.h>\nint main(){return omp_get_max_threads() < 0;}\n' | $(CPP) -fopenmp -x c++ - -o /dev/null 2>/dev/null && echo -fopenmp)
+endif
+CPPFLAGS += $(OPENMP_FLAG)
+LIBS += $(OPENMP_FLAG)
+
 ifdef WITH_OPENBLAS
   OPENBLAS=1
   # WITH_LAPACK =  # OPENBLAS usually includes LAPACK
@@ -152,6 +161,11 @@ static: CPPFLAGS += -DNDEBUG -g $(GCC_FLAGS) $(GSL_INCLUDE_PATH) -Isrc
 
 ifeq ($(SYS), WIN)
   CPPFLAGS += -Duint="unsigned int" -D__CRT__NO_INLINE -D__STRING="__STRINGIFY" -DWINDOWS -DWITH_GSLCBLAS=1
+endif
+
+# make TESTING=1: compile the test hooks (-DGEMMA_TESTING, see src/debug.h); never for releases
+ifdef TESTING
+  CPPFLAGS += -DGEMMA_TESTING
 endif
 
 ifdef SHOW_COMPILER_WARNINGS
