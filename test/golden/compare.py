@@ -485,6 +485,178 @@ def compare_dirs(ref, new, errors, diffs=None, ignore=(), rtol_rules=(), dropped
         errors.append('%s: unexpected output file' % name)
 
 
+# MCMC outputs off the reference toolchain (decision 16, 2026-12-20): BSLMM chains depend on
+# floating-point results (OpenBLAS kernel, library versions) through the accept/reject step;
+# run.py uses these checks for the cases of mcmc_rules.tsv unless GEMMA_GOLDEN_REFERENCE=1.
+MCMC_MEAN_ATOL = 0.01     # |difference of posterior means| of hyp pve, pge (bslmm-linear)
+MCMC_CORR_MIN = 0.995     # Pearson r of breeding values / predictions
+MCMC_MEAN_COLS = ('pve', 'pge')
+MCMC_UNIT_COLS = ('h', 'pve', 'rho', 'pge')
+# log values that come from the chain itself (bslmm-structure: finite, ratio in [0, 1])
+MCMC_LOG_CHAIN_KEYS = ('estimated mean', 'acceptance ratio')
+
+
+def _column_values(path):
+    """Tokens of a one-column file without header (bv.txt, prdt.txt)."""
+    with open_text(path) as f:
+        return [ln.split()[0] if ln.split() else '' for ln in f if ln.strip()]
+
+
+def _pearson(a, b):
+    n = len(a)
+    ma, mb = sum(a) / n, sum(b) / n
+    sab = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    saa = sum((x - ma) ** 2 for x in a)
+    sbb = sum((y - mb) ** 2 for y in b)
+    return sab / math.sqrt(saa * sbb) if saa > 0 and sbb > 0 else float('nan')
+
+
+def _check_vector(label, ref, new, errors, corr_min):
+    """Same rows and NA rows, finite values, and (corr_min) Pearson r >= corr_min."""
+    r, n = _column_values(ref), _column_values(new)
+    if len(r) != len(n):
+        errors.append('%s: %d rows, expected %d' % (label, len(n), len(r)))
+        return
+    na = [i + 1 for i, (a, b) in enumerate(zip(r, n)) if (a == NA) != (b == NA)]
+    if na:
+        errors.append('%s: NA rows differ (first at row %d)' % (label, na[0]))
+        corr_min = None
+    pairs = []
+    for i, (a, b) in enumerate(zip(r, n)):
+        if a == NA or b == NA:
+            continue
+        try:
+            x, y = to_float(a), to_float(b)
+        except ValueError:
+            errors.append('%s: row %d: not a number: %s' % (label, i + 1, b))
+            return
+        if not math.isfinite(y):
+            errors.append('%s: row %d: value not finite: %s' % (label, i + 1, b))
+            return
+        pairs.append((x, y))
+    if corr_min is not None and pairs:
+        c = _pearson([p[0] for p in pairs], [p[1] for p in pairs])
+        if not c >= corr_min:
+            errors.append('%s: correlation with the reference %.5f < %g'
+                          % (label, c, corr_min))
+
+
+def _check_hyp(label, ref, new, errors, kind):
+    rcols, rrows = columns(ref)
+    ncols, nrows = columns(new)
+    if list(rcols) != list(ncols):
+        errors.append('%s: columns %s, expected %s' % (label, ' '.join(ncols), ' '.join(rcols)))
+        return
+    if rrows != nrows:
+        errors.append('%s: %d rows, expected %d' % (label, nrows, rrows))
+        return
+    for c, ntoks in ncols.items():
+        try:
+            vals = [to_float(t) for t in ntoks]
+        except ValueError:
+            errors.append('%s: column %s: not a number' % (label, c))
+            continue
+        if not all(math.isfinite(v) for v in vals):
+            errors.append('%s: column %s: value not finite' % (label, c))
+            continue
+        if c in MCMC_UNIT_COLS and not all(0.0 <= v <= 1.0 for v in vals):
+            errors.append('%s: column %s: value outside [0, 1]' % (label, c))
+            continue
+        if kind != 'bslmm-linear':
+            continue
+        rtoks = rcols[c]
+        if c in MCMC_MEAN_COLS:
+            mr = sum(to_float(t) for t in rtoks) / len(rtoks)
+            mn = sum(vals) / len(vals)
+            if abs(mn - mr) > MCMC_MEAN_ATOL:
+                errors.append('%s: column %s: posterior mean %.6g, expected %.6g (|difference| '
+                              '> %g)' % (label, c, mn, mr, MCMC_MEAN_ATOL))
+        else:  # the hyperparameter chain itself: normal tolerance, row by row
+            bad = [i for i, (a, b) in enumerate(zip(rtoks, ntoks)) if not tokens_match(a, b)]
+            if bad:
+                i = bad[0]
+                errors.append('%s: column %s: %d value(s) differ; first at row %d: expected %s, '
+                              'got %s' % (label, c, len(bad), i + 1, rtoks[i], ntoks[i]))
+
+
+def _check_structure(label, ref, new, errors):
+    """Same columns, rows and NA positions; every numeric value finite."""
+    try:
+        rcols, rrows = columns(ref)
+        ncols, nrows = columns(new)
+    except Mismatch as e:
+        errors.append(str(e))
+        return
+    if list(rcols) != list(ncols):
+        errors.append('%s: columns differ' % label)
+        return
+    if rrows != nrows:
+        errors.append('%s: %d rows, expected %d' % (label, nrows, rrows))
+        return
+    for c in rcols:
+        for i, (a, b) in enumerate(zip(rcols[c], ncols[c])):
+            if (a == NA) != (b == NA):
+                errors.append('%s: NA rows differ in column %s (row %d)' % (label, c, i + 1))
+                break
+            if b != NA and is_number(b) and not math.isfinite(to_float(b)):
+                errors.append('%s: column %s row %d: value not finite' % (label, c, i + 1))
+                break
+
+
+def compare_mcmc(kind, ref, new, errors, ignore=(), dropped=None):
+    """Summary checks of an MCMC case (kind from mcmc_rules.tsv) instead of exact values.
+
+    bslmm-linear: log, param.txt, gamma.txt and hyp h/rho/pi/n_gamma at the normal
+      tolerance; hyp pve/pge posterior means within MCMC_MEAN_ATOL; bv.txt same NA rows,
+      finite, r >= MCMC_CORR_MIN.
+    predict: log normal; prdt.txt same NA rows, finite, r >= MCMC_CORR_MIN.
+    bslmm-structure: log normal except the chain values (MCMC_LOG_CHAIN_KEYS: finite,
+      acceptance ratio in [0, 1]); every other file: same columns, rows and NA positions,
+      finite values; hyp h/pve/rho/pge in [0, 1]; bv.txt same NA rows and finite (no
+      correlation threshold).
+    """
+    if kind not in MCMC_KINDS:
+        raise ValueError('unknown MCMC check %r' % kind)
+    rfiles = {output_name(f): f for f in os.listdir(ref)}
+    nfiles = {output_name(f): f for f in os.listdir(new)} if os.path.isdir(new) else {}
+    for name in sorted(rfiles):
+        if name not in nfiles:
+            errors.append('%s: MISSING output file' % name)
+            continue
+        r, n = os.path.join(ref, rfiles[name]), os.path.join(new, nfiles[name])
+        if LOG_RE.search(name) and kind == 'bslmm-structure':
+            compare_files(r, n, errors, label=name,
+                          ignore=tuple(ignore) + MCMC_LOG_CHAIN_KEYS)
+            rv, nv = read_log(r, ignore), read_log(n, ignore)
+            for key in MCMC_LOG_CHAIN_KEYS:
+                if key not in rv:
+                    continue
+                vals = nv.get(key)
+                if not vals:
+                    errors.append('%s: MISSING log value %s' % (name, key))
+                    continue
+                v = to_float(vals[0])
+                if not math.isfinite(v) or (key == 'acceptance ratio' and not 0 <= v <= 1):
+                    errors.append('%s: log value %s = %s not finite or out of range'
+                                  % (name, key, vals[0]))
+        elif LOG_RE.search(name):
+            compare_files(r, n, errors, label=name, ignore=ignore, dropped=dropped)
+        elif name.endswith('.hyp.txt'):
+            _check_hyp(name, r, n, errors, kind)
+        elif name.endswith('.bv.txt') or name.endswith('.prdt.txt'):
+            _check_vector(name, r, n, errors,
+                          None if kind == 'bslmm-structure' else MCMC_CORR_MIN)
+        elif kind == 'bslmm-structure':
+            _check_structure(name, r, n, errors)
+        else:
+            compare_files(r, n, errors, label=name, ignore=ignore, dropped=dropped)
+    for name in sorted(set(nfiles) - set(rfiles)):
+        errors.append('%s: unexpected output file' % name)
+
+
+MCMC_KINDS = ('bslmm-linear', 'predict', 'bslmm-structure')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)

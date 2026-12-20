@@ -36,8 +36,8 @@ current handoff defines the scope and the stopping point of a session.
 9. **BSLMM and threads** (2026-12-16, v02): MCMC output depends on floating-point results
    through the accept/reject step, so BSLMM cases (`-bslmm 1/2/3`) are compared exactly
    at 1 BLAS thread only; at more threads they run (crash check) but are not compared.
-   For users: BSLMM results are reproducible with the same `-seed` and the same number
-   of BLAS threads.
+   For users: BSLMM results are reproducible with the same `-seed`, the same number
+   of BLAS threads and the same OpenBLAS build on the same CPU type (decision 16).
 10. **mvLMM and threads** (2026-12-16, v02): at more than 1 thread, mvLMM association
     columns use relative tolerance 1e-5 (per-SNP optimiser convergence precision).
     1-thread comparisons are unchanged.
@@ -55,6 +55,14 @@ current handoff defines the scope and the stopping point of a session.
 15. **λ absolute tolerance** (2026-12-18, v06): the `l_mle` and `l_remle` columns of
     LMM/GxE `*.assoc.txt` also pass when |new − ref| ≤ 1e-6 (one tenth of l_min), at
     every thread count and platform. The rtol 1e-3 rule of decision 13 stays.
+16. **MCMC cases across toolchains** (2026-12-20, v07): BSLMM chains depend on the
+    OpenBLAS kernel/library (CPU model), not only on the thread count. `bslmm1_mouse`,
+    `bslmm1_mouse_k`, `bslmm3_mouse` and `predict1_mouse` are compared exactly only with
+    `GEMMA_GOLDEN_REFERENCE=1` (Bouchet `envs/gemma-dev`, 1 BLAS thread); elsewhere they
+    get the summary checks of `test/golden/mcmc_rules.tsv` (linear BSLMM: chain columns
+    exact, pve/pge means within 0.01, breeding values r >= 0.995; prediction r >= 0.995;
+    probit bslmm3: structure, NA rows, finite values, [0, 1] ranges only). `bslmm2_mouse`
+    stays exact everywhere.
 
 ## Codebase map (commit ce5e778)
 
@@ -93,7 +101,7 @@ integer-form tokens or to scientific tokens with a zero mantissa). `nan` must ma
 never a skip. BSLMM with a fixed `-seed` must give identical output at 1 BLAS thread as
 long as the sequence of random-number calls is unchanged; any change that alters RNG
 consumption needs Xiang's approval and a documented looser comparison of posterior
-summaries. Thread rules (decisions 9, 10, 13 and 15) live in `test/golden/thread_rules.tsv`
+summaries (decision 16: exact only on the reference toolchain). Thread rules (decisions 9, 10, 13 and 15) live in `test/golden/thread_rules.tsv`
 (by mode, not by case): at more than 1 BLAS thread, BSLMM cases and the cases that read
 their outputs run without comparison, mvLMM `*.assoc.txt` use relative tolerance
 1e-5, and the LMM/GxE `l_mle`/`l_remle` columns use 1e-3; at every thread count those
