@@ -44,7 +44,9 @@ def tok(g):
     return 'NA' if g is None else str(g)
 
 
-class LocoAll(GemmaTest):
+class LocoFixture(GemmaTest):
+    """Fixture and helpers shared with test_loco_plink.py (no tests here)."""
+
     def setUp(self):
         super().setUp()
         self.G, self.chrom, pheno = data()
@@ -114,6 +116,8 @@ class LocoAll(GemmaTest):
                     bad.append((rs, c, a, b))
         self.assertEqual(bad, [], bad[:10])
 
+
+class LocoAll(LocoFixture):
     def test_bimbam_equals_two_step(self):
         for mode in ('1', '4'):
             header, ref = self.two_step(mode)
