@@ -78,7 +78,7 @@ class Dirs(unittest.TestCase):
         self.write('ref', name + '.hyp.txt', self.hyp_text(h))
         self.write('ref', name + '.bv.txt', self.col_text(b))
         self.both(name + '.param.txt', 'chr\trs\tps\tn_miss\talpha\tbeta\tgamma\n'
-                                       '1\trs1\t100\t0\t1.0e-02\t0.0e+00\t0.0e+00\n')
+                                       '1\trs1\t100\t0\t1.000000e-02\t0.0e+00\t0.0e+00\n')
         self.both(name + '.gamma.txt', 's0\ts1\n383\t547\n12\t7\n')
         self.both(name + '.log.txt', '## pve estimate in the null model = 0.988781\n')
         return h, b
@@ -146,7 +146,7 @@ class LinearBslmm(Dirs):
         self.write('new', 'b.hyp.txt', self.hyp_text(h))
         self.write('new', 'b.bv.txt', self.col_text(b))
         self.write('new', 'b.param.txt', 'chr\trs\tps\tn_miss\talpha\tbeta\tgamma\n'
-                                         '1\trs1\t100\t0\t1.1e-02\t0.0e+00\t0.0e+00\n')
+                                         '1\trs1\t100\t0\t1.100000e-02\t0.0e+00\t0.0e+00\n')
         self.assertTrue(any('alpha' in e for e in self.check('bslmm-linear')))
 
     def test_nan_in_bv_fails(self):
@@ -187,7 +187,7 @@ class StructureOnly(Dirs):
         self.write('ref', 'p3.hyp.txt', self.hyp_text(self.h))
         self.write('ref', 'p3.bv.txt', self.col_text(self.b))
         self.write('ref', 'p3.gamma.txt', 's0\ts1\n383\t547\n12\t7\n')
-        self.both('p3.log.txt', '## pve estimate in the null model = 0.5\n')
+        self.both('p3.log.txt', '## pve estimate in the null model = 0.512345\n')
 
     def test_different_chain_passes(self):
         r = random.Random(11)
@@ -220,11 +220,34 @@ class StructureOnly(Dirs):
         self.assertTrue(any('finite' in e for e in errors), errors)
         self.assertTrue(any('gamma' in e and 'rows' in e for e in errors), errors)
 
+    def test_chain_log_values_only_finite_and_in_range(self):
+        # probit: "estimated mean" and "acceptance ratio" come from the chain
+        self.both('p3.hyp.txt', self.hyp_text(self.h))
+        self.both('p3.bv.txt', self.col_text(self.b))
+        self.both('p3.gamma.txt', 's0\ts1\n383\t547\n12\t7\n')
+        self.write('ref', 'p3.log.txt', '## pve estimate in the null model = 0.512345\n'
+                   '## estimated mean = 0.200765\n## acceptance ratio = 0.158857\n')
+        self.write('new', 'p3.log.txt', '## pve estimate in the null model = 0.512345\n'
+                   '## estimated mean = 0.243454\n## acceptance ratio = 0.128714\n')
+        self.assertEqual(self.check('bslmm-structure'), [])
+        self.write('new', 'p3.log.txt', '## pve estimate in the null model = 0.512345\n'
+                   '## estimated mean = nan\n## acceptance ratio = 1.3\n')
+        errors = self.check('bslmm-structure')
+        self.assertTrue(any('estimated mean' in e for e in errors), errors)
+        self.assertTrue(any('acceptance ratio' in e for e in errors), errors)
+        # the linear chain is identical across toolchains: its log stays exact
+        self.write('ref', 'b.log.txt', '## acceptance ratio = 0.158857\n')
+        self.write('new', 'b.log.txt', '## acceptance ratio = 0.128714\n')
+        errors = []
+        C.compare_files(os.path.join(self.ref, 'b.log.txt'), os.path.join(self.new, 'b.log.txt'),
+                        errors)
+        self.assertTrue(errors)
+
     def test_log_is_compared_normally(self):
         self.write('new', 'p3.hyp.txt', self.hyp_text(self.h))
         self.write('new', 'p3.bv.txt', self.col_text(self.b))
         self.write('new', 'p3.gamma.txt', 's0\ts1\n383\t547\n12\t7\n')
-        self.write('new', 'p3.log.txt', '## pve estimate in the null model = 0.6\n')
+        self.write('new', 'p3.log.txt', '## pve estimate in the null model = 0.612345\n')
         self.assertTrue(any('log' in e for e in self.check('bslmm-structure')))
 
 
