@@ -49,6 +49,9 @@ bug fixes listed here; every change is recorded with its cases in
   the file and both row counts.
 * Annotation files: blank lines are skipped and gzipped files are read (#190).
 * Large matrix products are split into blocks that fit 32-bit BLAS integers (#120).
+* Kinship (`-gk`) with BIMBAM input no longer leaks about 30 bytes per genotype (3.3 GB for
+  1,000 individuals and 100,000 SNPs); memory is now the n x n matrix plus one 20,000-SNP
+  block. PLINK `.bed` rows are decoded with a lookup table. The matrices are unchanged.
 * macOS: the `feenableexcept` polyfill is restricted to x86_64, so GEMMA builds on Apple
   silicon (#307).
 
@@ -66,6 +69,9 @@ bug fixes listed here; every change is recorded with its cases in
 * A note with the number of SNPs whose allele1 is the major allele; the help text
   documents that `beta` is the effect per copy of allele1 (#240, #235, #248).
 * All warnings are repeated in a summary at the end of the run and in the log.
+* `-threads N`: the univariate per-SNP tests (`-lmm`, `-loco`, `-gxe`) run in N OpenMP
+  threads (default `OMP_NUM_THREADS`, else 1); the output does not depend on N. Built
+  with OpenMP when the compiler supports it (`make WITH_OPENMP=0` to disable).
 * `--help [topic]` and `--version`.
 
 ### Code

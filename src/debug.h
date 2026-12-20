@@ -68,6 +68,26 @@ void gsl_snp_record_error(const char *reason, const char *file, int line);
 size_t gsl_snp_error_count();
 std::string gsl_snp_first_error();
 void count_failed_snp();
+// -threads: take this thread's errors of the current SNP; merge them (in SNP order)
+void gsl_snp_take(size_t &n, std::string &first);
+void gsl_snp_merge(size_t n, const std::string &first);
+// Test hook (#308, #275 failure paths): builds with -DGEMMA_TESTING read the environment
+// variable GEMMA_TEST_FAIL_SNPS="rs1,rs2,..." (optionally GEMMA_TEST_FAIL_FITS = "R",
+// "L" or "RL", default "R") and make the REML ('R') or ML ('L') fit of those SNPs fail
+// as if the optimiser had returned nan. Release builds compile it to `false`.
+#ifdef GEMMA_TESTING
+bool test_forced_fit_failure(const std::string &rs, char fit);
+#else
+inline bool test_forced_fit_failure(const std::string &, char) { return false; }
+#endif
+
+// Test hook (-DGEMMA_TESTING only): with GEMMA_TEST_REPORT_THREADS set, the first
+// per-SNP batch prints the number of threads it runs in (v05 -threads tests).
+#ifdef GEMMA_TESTING
+void test_report_snp_threads(const char *what, int n);
+#else
+inline void test_report_snp_threads(const char *, int) {}
+#endif
 size_t failed_snp_count();
 struct GslSnpScope {
   GslSnpScope() { gsl_snp_scope_begin(); }
