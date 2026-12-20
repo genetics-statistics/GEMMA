@@ -311,3 +311,26 @@ class ThreadRules(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MaterialiseData(unittest.TestCase):
+    """run.materialise_data: text files get {out} filled in, binary files (.bed) are copied
+    unchanged (v07: the human-like PLINK data set)."""
+
+    def test_text_and_binary(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            src, out = os.path.join(tmp, 'data'), os.path.join(tmp, 'out')
+            os.makedirs(src)
+            with open(os.path.join(src, 'list.txt'), 'w') as f:
+                f.write('{out}/a\n')
+            blob = bytes([0x6C, 0x1B, 0x01, 0xFF, 0x00, 0x80, 0xFE])
+            with open(os.path.join(src, 'x.bed'), 'wb') as f:
+                f.write(blob)
+            dst = R.materialise_data(src, out)
+            with open(os.path.join(dst, 'list.txt')) as f:
+                self.assertEqual(f.read(), out + '/a\n')
+            with open(os.path.join(dst, 'x.bed'), 'rb') as f:
+                self.assertEqual(f.read(), blob)
+        finally:
+            shutil.rmtree(tmp)
