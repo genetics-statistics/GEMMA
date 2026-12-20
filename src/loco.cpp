@@ -62,6 +62,7 @@
 #include "fastblas.h"
 #include "gemma.h"
 #include "gemma_io.h"
+#include "geno_reader.h"
 #include "gzstream.h"
 #include "lapack.h"
 #include "lmm.h"
@@ -72,225 +73,14 @@ using namespace std;
 
 namespace {
 
-inline bool sep(char c) { return c == ' ' || c == ',' || c == '\t'; }
-
-// -gk 2 scaling of a centred column (BimbamKin/PlinkKin, k_mode 2): var is the sum of
-// squares of the non-missing values; missing values count at the mean.
-void standardise_column(double mean, double var, size_t n_miss, size_t ni_total, double *x,
-                        size_t stride) {
-  var += mean * mean * (double)n_miss;
-  var /= (double)ni_total;
-  var -= mean * mean;
-  if (var != 0) {
-    const double s = 1.0 / sqrt(var); // gsl_vector_scale(geno, 1.0 / sqrt(geno_var))
-    for (size_t i = 0; i < ni_total; ++i)
-      x[i * stride] *= s;
-  }
-}
-
-// Kinship column of one BIMBAM line as BimbamKin (-gk 1) computes it: all ni_total
-// individuals, fields split on runs of " ,\t", a field starting with "NA" is missing,
-// missing -> mean, then centred. False if the line has too few fields or (strict) a
-// field read as 0.0 is not a number; the caller then uses kin_bimbam_serial.
-bool kin_bimbam(const string &line, size_t ni_total, bool strict, bool standardise,
-                double *x, size_t stride) {
-  thread_local vector<unsigned char> miss;
-  miss.assign(ni_total, 0);
-  const char *p = line.c_str();
-  for (int f = 0; f < 3; f++) {
-    while (*p && sep(*p))
-      p++;
-    if (!*p)
-      return false;
-    while (*p && !sep(*p))
-      p++;
-  }
-  double mean = 0.0, var = 0.0;
-  size_t n_miss = 0;
-  for (size_t i = 0; i < ni_total; ++i) {
-    while (*p && sep(*p))
-      p++;
-    if (!*p)
-      return false;
-    const char *t = p;
-    while (*p && !sep(*p))
-      p++;
-    const size_t len = p - t;
-    if (len >= 2 && t[0] == 'N' && t[1] == 'A') {
-      miss[i] = 1;
-      n_miss++;
-    } else {
-      const double d = geno_strtod(t, NULL);
-      if (strict && d == 0.0 && !looks_like_float(t, len))
-        return false;
-      x[i * stride] = d;
-      mean += d;
-      var += d * d;
-    }
-  }
-  mean /= (double)(ni_total - n_miss);
-  for (size_t i = 0; i < ni_total; ++i) {
-    if (miss[i])
-      x[i * stride] = mean;
-    x[i * stride] += -1.0 * mean; // gsl_vector_add_constant(geno, -1.0 * geno_mean)
-  }
-  if (standardise)
-    standardise_column(mean, var, n_miss, ni_total, x, stride);
-  return true;
-}
-
-// The same with the code of BimbamKin, for lines kin_bimbam rejects: reports the error.
-void kin_bimbam_serial(const string &line, size_t ni_total, const char *infilen,
-                       bool standardise, double *x, size_t stride) {
-  vector<char> buf(line.begin(), line.end());
-  buf.push_back('\0');
-  vector<const char *> tokens;
-  char *token = strtok_safe2(buf.data(), " ,\t", infilen);
-  while (token) {
-    tokens.push_back(token);
-    token = strtok(NULL, " ,\t");
-  }
-  size_t k = 3;
-  double mean = 0.0, var = 0.0;
-  size_t n_miss = 0;
-  vector<char> miss(ni_total, 0);
-  for (size_t i = 0; i < ni_total; ++i) {
-    enforce_str(k < tokens.size(), line + " number of fields");
-    const char *field = tokens[k++];
-    if (strncmp(field, "NA", 2) == 0) {
-      miss[i] = 1;
-      n_miss++;
-    } else {
-      double d = atof(field);
-      if (is_strict_mode() && d == 0.0)
-        enforce_is_float(std::string(field));
-      x[i * stride] = d;
-      mean += d;
-      var += d * d;
-    }
-  }
-  mean /= (double)(ni_total - n_miss);
-  for (size_t i = 0; i < ni_total; ++i) {
-    if (miss[i])
-      x[i * stride] = mean;
-    x[i * stride] += -1.0 * mean;
-  }
-  if (standardise)
-    standardise_column(mean, var, n_miss, ni_total, x, stride);
-}
-
-// Kinship column of one .bed row as PlinkKin (-gk 1) computes it.
-void kin_plink(const unsigned char *row, size_t ni_total, bool standardise, double *x,
-               size_t stride) {
-  static const double code_geno[4] = {2.0, -9.0, 1.0, 0.0};
-  double mean = 0.0, var = 0.0;
-  size_t n_miss = 0;
-  for (size_t i = 0; i < ni_total; ++i) {
-    const int code = (row[i >> 2] >> (2 * (i & 3))) & 3;
-    x[i * stride] = code_geno[code];
-    if (code == 1)
-      n_miss++;
-    else if (code != 3) {
-      mean += code_geno[code];
-      var += code_geno[code] * code_geno[code];
-    }
-  }
-  mean /= (double)(ni_total - n_miss);
-  for (size_t i = 0; i < ni_total; ++i) {
-    if (x[i * stride] == -9.0)
-      x[i * stride] = mean;
-    x[i * stride] += -1.0 * mean;
-  }
-  if (standardise)
-    standardise_column(mean, var, n_miss, ni_total, x, stride);
-}
-
-// Sequential access to the lines of a BIMBAM file by line index; going back reopens
-// the file.
-class BimbamReader {
-public:
-  explicit BimbamReader(const string &file) : file_(file) { open(); }
-  ~BimbamReader() { delete in_; }
-  void get(size_t t, string &line) {
-    if (t < next_) {
-      open();
-      reopened_++;
-    }
-    while (next_ <= t) {
-      safeGetline(*in_, line);
-      next_++;
-    }
-  }
-  size_t reopened() const { return reopened_; }
-
-private:
-  void open() {
-    delete in_;
-    in_ = new igzstream(file_.c_str(), igzstream::in);
-    enforce_msg(*in_, "error reading genotype file");
-    next_ = 0;
-  }
-  string file_;
-  igzstream *in_ = nullptr;
-  size_t next_ = 0, reopened_ = 0;
-};
-
 struct LocoChr {
   string chr;
   vector<size_t> snps; // genotype-file indices t of the tested SNPs, increasing
 };
 
-// Raw genotype data of a list of SNPs: BIMBAM lines or .bed rows.
-struct RawGeno {
-  vector<string> lines;
-  vector<unsigned char> rows;
-};
-
-class GenoSource {
-public:
-  GenoSource(const PARAM &cPar) : plink_(!cPar.file_bfile.empty()) {
-    if (plink_) {
-      file_ = cPar.file_bfile + ".bed";
-      bed_.open(file_.c_str(), ios::binary);
-      enforce_msg(bed_, "error reading genotype (.bed) file");
-      n_bit_ = cPar.ni_total % 4 == 0 ? cPar.ni_total / 4 : cPar.ni_total / 4 + 1;
-    } else {
-      file_ = cPar.file_geno;
-      bimbam_ = new BimbamReader(file_);
-    }
-  }
-  ~GenoSource() { delete bimbam_; }
-  bool plink() const { return plink_; }
-  size_t n_bit() const { return n_bit_; }
-  const char *file() const { return file_.c_str(); }
-  size_t reopened() const { return bimbam_ ? bimbam_->reopened() : 0; }
-  // raw data of SNPs ts[from, to) (file indices) into r (replacing its content)
-  void read(const vector<size_t> &ts, size_t from, size_t to, RawGeno &r) {
-    const size_t l = to - from;
-    if (plink_) {
-      r.rows.resize(l * n_bit_);
-      for (size_t k = 0; k < l; k++) {
-        bed_.seekg(ts[from + k] * n_bit_ + 3);
-        bed_.read(reinterpret_cast<char *>(r.rows.data() + k * n_bit_), n_bit_);
-      }
-    } else {
-      r.lines.resize(l);
-      for (size_t k = 0; k < l; k++)
-        bimbam_->get(ts[from + k], r.lines[k]);
-    }
-  }
-
-private:
-  bool plink_;
-  string file_;
-  ifstream bed_;
-  size_t n_bit_ = 0;
-  BimbamReader *bimbam_ = nullptr;
-};
-
 // S += sum of x x^T over the SNPs of r (kinship columns of all ni_total individuals),
 // in blocks of K_BATCH_SIZE SNPs; the columns are computed in parallel.
-void add_kinship(GenoSource &src, const RawGeno &r, size_t l, size_t ni_total,
+void add_kinship(GenoReader &src, const GenoBlock &r, size_t l, size_t ni_total,
                  int nt, bool standardise, gsl_matrix *Xk, gsl_matrix *S) {
   const bool strict = is_strict_mode();
   for (size_t s0 = 0; s0 < l; s0 += Xk->size2) {
@@ -377,7 +167,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
     cout << "## LOCO: the genotype file is not sorted by chromosome; it is read once "
             "more for each chromosome" << endl;
 
-  GenoSource src(cPar);
+  GenoReader src(cPar.file_geno, cPar.file_bfile, cPar.ni_total);
   const size_t kblock = std::min((size_t)K_BATCH_SIZE, all.size());
   gsl_matrix *Xk = gsl_matrix_safe_alloc(ni_total, kblock);
   gsl_matrix *S = gsl_matrix_safe_alloc(ni_total, ni_total);
@@ -390,7 +180,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
        << " chromosome(s) ..." << endl;
   clock_t t0 = clock();
   {
-    RawGeno r;
+    GenoBlock r;
     for (size_t s0 = 0; s0 < all.size(); s0 += kblock) {
       const size_t s1 = std::min(all.size(), s0 + kblock);
       src.read(all, s0, s1, r);
@@ -433,7 +223,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
       continue;
     }
     // raw data of the chromosome, used for S_c and for the tests
-    RawGeno r;
+    GenoBlock r;
     t0 = clock();
     src.read(C.snps, 0, pc, r);
     gsl_matrix_set_zero(Sc);

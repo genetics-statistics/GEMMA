@@ -51,6 +51,7 @@
 #include "fastblas.h"
 #include "gzstream.h"
 #include "gemma_io.h"
+#include "geno_reader.h"
 #include "lapack.h"
 #include "mathfunc.h"
 
@@ -1771,8 +1772,7 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
                const bool test_nind) {
   debug_msg("entered");
   auto infilen = file_geno.c_str();
-  igzstream infile(infilen, igzstream::in);
-  enforce_msg(infilen, "error reading genotype file");
+  GenoReader rd(file_geno, "", matrix_kin->size1); // block-streaming reader (v07)
 
   size_t n_miss;
   double geno_mean, geno_var;
@@ -1794,15 +1794,15 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
 
   // For every SNP read the genotype per individual
   size_t ns_test = 0;
-  for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    string line;
-    safeGetline(infile, line).eof();
-    // if (t % display_pace == 0 || t == (indicator_snp.size() - 1)) {
-    if (t % display_pace == 0) {
-      ProgressBar("Reading SNPs", t, indicator_snp.size() - 1);
-    }
-    if (indicator_snp[t] == 0)
-      continue;
+  size_t t_end = 0; // lines after the last tested one are not needed
+  for (size_t t = 0; t < indicator_snp.size(); ++t)
+    if (indicator_snp[t] != 0)
+      t_end = t + 1;
+  GenoBlock blk;
+  auto take = [&](size_t t, const string *) { return indicator_snp[t] != 0; };
+  while (t_end > 0 && rd.next(msize, indicator_snp.size(), t_end - 1, take, blk))
+  for (size_t kb = 0; kb < blk.size(); ++kb) {
+    string &line = blk.lines[kb];
 
     // Using regular expressions is slow:
     // std::regex_token_iterator<std::string::iterator> rend;
@@ -1938,8 +1938,7 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
   gsl_vector_free(geno_miss);
   gsl_matrix_free(Xlarge);
 
-  infile.close();
-  infile.clear();
+
 
   return true;
 }
@@ -1986,22 +1985,19 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
     b = ch[0];
   }
 
-  for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    if (t % display_pace == 0 || t == (indicator_snp.size() - 1)) {
-      ProgressBar("Reading SNPs", t, indicator_snp.size() - 1);
-    }
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-
-    // n_bit, and 3 is the number of magic numbers.
-    infile.seekg(t * n_bit + 3);
-
+  // block-streaming reader (v07): the .bed rows of the tested SNPs
+  GenoReader rd("", file_bed.substr(0, file_bed.size() - 4), ni_total); // <prefix>.bed
+  GenoBlock blk;
+  auto take = [&](size_t t, const string *) { return indicator_snp[t] != 0; };
+  while (!indicator_snp.empty() &&
+         rd.next(msize, indicator_snp.size(), indicator_snp.size() - 1, take, blk))
+  for (size_t kb = 0; kb < blk.size(); ++kb) {
     // Read genotypes: one read per SNP and a lookup table per 2-bit code (v05; same
     // values and summation order as the bitset loop of v0.98.5).
     // PLINK code (low bit first): 00 -> 2 copies, 10 -> 1, 11 -> 0, 01 -> missing.
     static const double code_geno[4] = {2.0, -9.0, 1.0, 0.0};
-    infile.read(reinterpret_cast<char *>(row.data()), n_bit);
+    std::copy(blk.rows.begin() + kb * n_bit, blk.rows.begin() + (kb + 1) * n_bit,
+              row.begin());
     geno_mean = 0.0;
     n_miss = 0;
     geno_var = 0.0;
@@ -2081,7 +2077,6 @@ bool ReadFile_geno(const string file_geno, vector<int> &indicator_idv,
     return false;
   }
 
-  string line;
   char *ch_ptr;
 
   if (calc_K == true) {
@@ -2101,11 +2096,18 @@ bool ReadFile_geno(const string file_geno, vector<int> &indicator_idv,
   int c_idv = 0, c_snp = 0;
 
   auto infilen = file_geno.c_str();
-  for (int i = 0; i < ns_total; ++i) {
-    safeGetline(infile, line).eof();
-    if (indicator_snp[i] == 0) {
-      continue;
-    }
+  // block-streaming reader (v07): the lines of the tested SNPs
+  infile.close();
+  GenoReader rd(file_geno, "", ni_total);
+  int t_end = 0;
+  for (int i = 0; i < ns_total; ++i)
+    if (indicator_snp[i] != 0)
+      t_end = i + 1;
+  GenoBlock blk;
+  auto take = [&](size_t t, const string *) { return indicator_snp[t] != 0; };
+  while (t_end > 0 && rd.next(K_BATCH_SIZE, ns_total, t_end - 1, take, blk, ""))
+  for (size_t kb = 0; kb < blk.size(); ++kb) {
+    string &line = blk.lines[kb];
 
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
     ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
@@ -2167,8 +2169,6 @@ bool ReadFile_geno(const string file_geno, vector<int> &indicator_idv,
   gsl_vector_free(genotype);
   gsl_vector_free(genotype_miss);
 
-  infile.clear();
-  infile.close();
 
   return true;
 }
@@ -2327,13 +2327,13 @@ bool ReadFile_bed(const string &file_bed, vector<int> &indicator_idv,
   size_t c_idv = 0, c_snp = 0, c = 0;
 
   // Start reading snps and doing association test.
-  for (size_t t = 0; t < ns_total; ++t) {
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-
-    // n_bit, and 3 is the number of magic numbers.
-    infile.seekg(t * n_bit + 3);
+  // block-streaming reader (v07): the .bed rows of the tested SNPs
+  GenoReader rd("", file_bed.substr(0, file_bed.size() - 4), ni_total); // <prefix>.bed
+  GenoBlock blk;
+  auto take = [&](size_t t, const string *) { return indicator_snp[t] != 0; };
+  while (ns_total > 0 && rd.next(K_BATCH_SIZE, ns_total, ns_total - 1, take, blk, ""))
+  for (size_t kb = 0; kb < blk.size(); ++kb) {
+    const unsigned char *row = blk.rows.data() + kb * n_bit;
 
     // Read genotypes.
     c_idv = 0;
@@ -2341,8 +2341,7 @@ bool ReadFile_bed(const string &file_bed, vector<int> &indicator_idv,
     n_miss = 0;
     c = 0;
     for (int i = 0; i < n_bit; ++i) {
-      infile.read(ch, 1);
-      b = ch[0];
+      b = row[i];
 
       // Minor allele homozygous: 2.0; major: 0.0.
       for (size_t j = 0; j < 4; ++j) {
