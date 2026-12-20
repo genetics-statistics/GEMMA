@@ -319,7 +319,7 @@ void PARAM::ReadFiles(void) {
     file_str = file_bfile + ".bed";
     if (ReadFile_bed(file_str, setSnps, W1, indicator_idv, indicator_snp,
                      snpInfo, maf_level, miss_level, hwe_level, r2_level,
-                     ns_test) == false) {
+                     ns_test, n_threads) == false) {
       error = true;
     }
     gsl_matrix_free(W1);
@@ -353,7 +353,7 @@ void PARAM::ReadFiles(void) {
     trim_individuals(indicator_cvt, ni_max);
     if (ReadFile_geno(file_geno, setSnps, W2, indicator_idv, indicator_snp,
                       maf_level, miss_level, hwe_level, r2_level, mapRS2chr,
-                      mapRS2bp, mapRS2cM, snpInfo, ns_test) == false) {
+                      mapRS2bp, mapRS2cM, snpInfo, ns_test, n_threads) == false) {
       error = true;
       return;
     }
