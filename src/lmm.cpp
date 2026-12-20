@@ -236,8 +236,8 @@ void LMM::WriteFiles() {
    variables in the form of v_a P_p v_b. (Similarly, ppab stores all
    v_a P_p P_p v_b, while pppab stores all v_a P_p P_p P_p v_b. These
    quantities are defined according to the page 6 of this
-   supplementary information
-   http://xzlab.org/papers/2012_Zhou&Stephens_NG_SI.pdf).
+   supplementary information of Zhou & Stephens (2012),
+   https://doi.org/10.1038/ng.2310; see also https://xiangzhou.github.io/).
 
    In the code, p, a, b are indexes: when p=n_cvt+1, P_p is P_x as in
    that supplementary information; when a=n_cvt+1, v_a=x; and when
