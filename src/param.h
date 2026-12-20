@@ -167,6 +167,7 @@ public:
 
   // LMM-related parameters.
   string loco;
+  int loco_k_mode = 0;  // -loco-gk (v07): 1 centred (default), 2 standardised; 0 = not given
   double l_min;
   double l_max;
   size_t n_region;

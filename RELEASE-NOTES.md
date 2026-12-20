@@ -27,6 +27,11 @@ bug fixes listed here; every change is recorded with its cases in
 * Log files: values that were printed from uninitialised memory now print 0 or `nan`:
   the SNP counts and "number of total individuals in the reference" in `-vc` runs without
   genotypes or with summary statistics, and the null-model `vg`/`ve` lines of BSLMM.
+* `-loco <chr>` with PLINK input (`-bfile`) now leaves chromosome `<chr>` out of the
+  relatedness matrix (`-gk`) and tests only its SNPs (`-lmm`), as with BIMBAM input. In
+  0.98.5 the matrix used all SNPs and the association file paired chromosome `<chr>`'s
+  rows with the results of other SNPs. Chromosomes come from the `.bim` file; `-a` is no
+  longer needed with `-bfile` (decision of 2026-12-20).
 * Log files, additive only: a report of the SNPs removed by each filter and per
   chromosome after "number of analyzed SNPs/var" (#278, #266, #234, #267), the number of
   analysed SNPs whose allele1 has frequency above 0.5 (#240, #235, #248), and an
@@ -34,6 +39,10 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### Fixes
 
+* `-loco <chr>` for a chromosome without tested SNPs (absent from the annotation or `.bim`
+  file, or all its SNPs filtered out) stops with an ERROR. In 0.98.5 the empty SNP set
+  meant "every SNP", so the relatedness matrix and the tests silently used all SNPs
+  (#145; decision of 2026-12-20).
 * CRLF line endings and a last line without newline are read correctly in every text
   input (#311, #310).
 * Clear errors instead of crashes or silent garbage for NaN, non-numeric or missing
@@ -66,11 +75,18 @@ bug fixes listed here; every change is recorded with its cases in
   with fewer rows than the phenotype file; strongly correlated phenotypes in mvLMM (#252,
   #249); near-identical individuals in the relatedness matrix and rare SNPs in the
   standardized relatedness matrix (#72).
+* `-loco all -loco-gk 2`: the per-chromosome relatedness matrices are standardised (as
+  `-gk 2`) instead of centred (`-loco-gk 1`, the default, as `-gk 1`). Each chromosome's
+  rows equal those of `-gk 2 -loco <chr>` followed by `-lmm -loco <chr> -k <prefix>.sXX.txt`
+  (decision of 2026-12-20).
+* `-nind` (a testing option that keeps the first N individuals) is applied to BIMBAM input
+  only, as in 0.98.5; with `-bfile` it is ignored and a warning says so (also with
+  `-loco all`). Results unchanged (decision of 2026-12-20).
 * `-loco all`: leave-one-chromosome-out for every chromosome in one run (BIMBAM with `-a`,
   or PLINK). Each chromosome's relatedness matrix is (S - S_c)/(p - p_c) from per-SNP sums
   (as `-gk 1`), with one eigendecomposition per chromosome; one `.assoc.txt` and the
   per-chromosome null models in `<prefix>.loco.txt`. Chromosomes without tested SNPs are
-  reported and skipped (#145). `-loco <chr>` is unchanged.
+  reported and skipped (#145). `-loco <chr>` for such a chromosome stops with an ERROR (see Fixes).
 * mvLMM: warnings when the null estimate of Vg or Ve is nearly singular (smallest
   eigenvalue of its correlation matrix below 1e-6) and when there are not more analysed
   individuals than null-model parameters.
