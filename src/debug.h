@@ -22,8 +22,13 @@
 #define __DEBUG_H__
 
 #include <assert.h>
+#include <cerrno>
+#include <cstring>
 #include <iostream>
+#include <sstream>
+#include <string>
 #include <csignal>
+#include <string>
 
 #include "gsl/gsl_matrix.h"
 
@@ -52,6 +57,42 @@ bool is_strict_mode();
 bool is_quiet_mode();
 bool is_issue(uint issue);
 bool is_legacy_mode();
+
+// Numerical failures in per-SNP tests (#275, #274). Inside a GslSnpScope a GSL
+// error is counted and the computation continues (GSL returns an error status
+// or nan, and the SNP's results become nan); anywhere else GEMMA stops.
+void gsl_snp_scope_begin();
+void gsl_snp_scope_end();
+bool in_gsl_snp_scope();
+void gsl_snp_record_error(const char *reason, const char *file, int line);
+size_t gsl_snp_error_count();
+std::string gsl_snp_first_error();
+void count_failed_snp();
+// -threads: take this thread's errors of the current SNP; merge them (in SNP order)
+void gsl_snp_take(size_t &n, std::string &first);
+void gsl_snp_merge(size_t n, const std::string &first);
+// Test hook (#308, #275 failure paths): builds with -DGEMMA_TESTING read the environment
+// variable GEMMA_TEST_FAIL_SNPS="rs1,rs2,..." (optionally GEMMA_TEST_FAIL_FITS = "R",
+// "L" or "RL", default "R") and make the REML ('R') or ML ('L') fit of those SNPs fail
+// as if the optimiser had returned nan. Release builds compile it to `false`.
+#ifdef GEMMA_TESTING
+bool test_forced_fit_failure(const std::string &rs, char fit);
+#else
+inline bool test_forced_fit_failure(const std::string &, char) { return false; }
+#endif
+
+// Test hook (-DGEMMA_TESTING only): with GEMMA_TEST_REPORT_THREADS set, the first
+// per-SNP batch prints the number of threads it runs in (v05 -threads tests).
+#ifdef GEMMA_TESTING
+void test_report_snp_threads(const char *what, int n);
+#else
+inline void test_report_snp_threads(const char *, int) {}
+#endif
+size_t failed_snp_count();
+struct GslSnpScope {
+  GslSnpScope() { gsl_snp_scope_begin(); }
+  ~GslSnpScope() { gsl_snp_scope_end(); }
+};
 
 void enable_segfpe();
 void disable_segfpe();
@@ -89,7 +130,15 @@ void do_validate_K(const gsl_matrix *K, const char*__pretty_func, const char *__
 #define ROUND(f) round(f * 10000.)/10000
 #define validate_K(K) do_validate_K(K,__SHOW_FUNC,__FILE__,__LINE__)
 
-#define warning_at_msg(__file,__line,msg) cerr << "**** WARNING: " << msg << " in " << __file << " at line " << __line << endl;
+// Warnings are printed at once and also collected, so that the end of the run can list
+// every distinct warning with how often it occurred (stdout and log).
+void record_warning(const std::string &msg);
+size_t warning_count();
+void write_warning_summary(std::ostream &out, bool log_format);
+
+#define warning_at_msg(__file,__line,msg) do { std::ostringstream w__; w__ << msg; \
+    cerr << "**** WARNING: " << w__.str() << " in " << __file << " at line " << __line << endl; \
+    record_warning(w__.str()); } while (0)
 
 inline void warnfail_at_msg(bool strict, const char *__function, const char *__file, int __line, const char *msg) {
   if (strict)
@@ -101,24 +150,29 @@ inline void warnfail_at_msg(bool strict, const char *__function, const char *__f
     std::raise(SIGINT); // keep stack trace for gdb
 }
 
+// Stop GEMMA on an error: "ERROR: <msg>" on stderr, the source position on a second
+// line, exit status 1. With -debug GEMMA raises SIGINT instead, to keep the stack
+// for gdb (v0.98.5 always raised SIGINT).
+[[noreturn]] void gemma_fatal(const std::string &msg, const char *__file = NULL,
+                              int __line = 0, const char *__function = NULL);
+
 inline void fail_at_msg(const char *__file, int __line, std::string msg) {
-  std::cerr << "**** FAILED: " << msg << " in " << __file << " at line " << __line << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
+  gemma_fatal(msg, __file, __line);
 }
 
 # ifndef __ASSERT_VOID_CAST
 # define __ASSERT_VOID_CAST (void)
 # endif
 
-inline void fail_msg(const char *msg) {
-  std::cerr << "**** FAILED: " << msg << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
-}
+inline void fail_msg(const char *msg) { gemma_fatal(msg); }
 
-inline void fail_msg(std::string msg) {
-  std::cerr << "**** FAILED: " << msg << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
-}
+inline void fail_msg(std::string msg) { gemma_fatal(msg); }
+
+// Position in the input file being parsed, for parser error messages: readers call
+// parse_position(file, line) for every line; do_strtok_safe counts the fields.
+void parse_position(const char *file, size_t line);
+void parse_position_clear();
+std::string parse_where(); // "<file>, line <n>" or "" if no position is set
 
 #define info_msg(msg) if (!is_quiet_mode()) cerr << "**** INFO: " << msg << "." << endl;
 #define msg(msg) info_msg(msg);
@@ -126,7 +180,8 @@ inline void fail_msg(std::string msg) {
 #if defined NDEBUG
   #define __SHOW_FUNC __func__
 
-  #define warning_msg(msg) cerr << "**** WARNING: " << msg << endl;
+  #define warning_msg(msg) do { std::ostringstream w__; w__ << msg; \
+      cerr << "**** WARNING: " << w__.str() << endl; record_warning(w__.str()); } while (0)
   #define debug_msg(msg)
   #define assert_issue(is_issue, expr)
 
@@ -134,7 +189,9 @@ inline void fail_msg(std::string msg) {
 
   #define __SHOW_FUNC __func__
 
-  #define warning_msg(msg) cerr << "**** WARNING: " << msg << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl;
+  #define warning_msg(msg) do { std::ostringstream w__; w__ << msg; \
+      cerr << "**** WARNING: " << w__.str() << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl; \
+      record_warning(w__.str()); } while (0)
   #define debug_msg(msg) (is_debug_mode() && cerr << "**** DEBUG: " << msg << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl);
   #define assert_issue(is_issue, expr) \
     ((is_issue) ? enforce_msg(expr,"FAIL: ISSUE assert") : __ASSERT_VOID_CAST(0))
@@ -149,9 +206,7 @@ inline void __enforce_fail(const char *__assertion, const char *__file,
                     unsigned int __line,
                     const char *__function)
 {
-  std::cout << "ERROR: Enforce failed for " << __assertion << " in " << __file << " at line " << __line << " in " << __function << std::endl;
-  std::raise(SIGINT); // keep stack trace for gdb
-  // exit(1);
+  gemma_fatal(__assertion, __file, __line, __function);
 }
 
 #define enforce(expr)                                                          \
@@ -188,7 +243,8 @@ inline void __enforce_fail(const char *__assertion, const char *__file,
 #define enforce_fexists(fn, msg)                                               \
   if (!fn.empty())                                                             \
     enforce_msg(stat(fn.c_str(), &fileInfo) == 0,                              \
-                ((std::string(__STRING(fn)) + " " + fn + ": " + msg).c_str()));
+                ((std::string("cannot ") + msg + " '" + fn + "' (" +           \
+                  __STRING(fn) + "): " + strerror(errno)).c_str()));
 
 #define gsl_matrix_safe_free(m) \
   do_gsl_matrix_safe_free(m,__SHOW_FUNC,__FILE__,__LINE__,false);
