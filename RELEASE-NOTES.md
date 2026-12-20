@@ -27,6 +27,11 @@ bug fixes listed here; every change is recorded with its cases in
 * Log files: values that were printed from uninitialised memory now print 0 or `nan`:
   the SNP counts and "number of total individuals in the reference" in `-vc` runs without
   genotypes or with summary statistics, and the null-model `vg`/`ve` lines of BSLMM.
+* `-loco <chr>` with PLINK input (`-bfile`) now leaves chromosome `<chr>` out of the
+  relatedness matrix (`-gk`) and tests only its SNPs (`-lmm`), as with BIMBAM input. In
+  0.98.5 the matrix used all SNPs and the association file paired chromosome `<chr>`'s
+  rows with the results of other SNPs. Chromosomes come from the `.bim` file; `-a` is no
+  longer needed with `-bfile` (decision of 2026-12-20).
 * Log files, additive only: a report of the SNPs removed by each filter and per
   chromosome after "number of analyzed SNPs/var" (#278, #266, #234, #267), the number of
   analysed SNPs whose allele1 has frequency above 0.5 (#240, #235, #248), and an

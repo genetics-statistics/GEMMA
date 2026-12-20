@@ -532,9 +532,17 @@ void PARAM::ReadFiles(void) {
     ProcessCvtPhen();
   }
 
-  // Compute setKSnps when -loco is passed in (-loco all: per chromosome, loco.cpp)
+  // Compute setKSnps when -loco is passed in (-loco all: per chromosome, loco.cpp).
+  // PLINK: the chromosomes of the .bim file (v07; -a is not read for PLINK input).
   if (!loco.empty() && loco != "all") {
-    LOCO_set_Snps(setKSnps, setGWASnps, mapRS2chr, loco);
+    if (!file_bfile.empty()) {
+      map<string, string> bim_chr;
+      for (auto &s : snpInfo)
+        bim_chr[s.rs_number] = s.chr;
+      LOCO_set_Snps(setKSnps, setGWASnps, bim_chr, loco);
+    } else {
+      LOCO_set_Snps(setKSnps, setGWASnps, mapRS2chr, loco);
+    }
   }
   return;
 }
@@ -985,8 +993,8 @@ void PARAM::CheckParam(void) {
                 "LOCO only works with LMM and K");
     // enforce_msg(file_bfile.empty(), "LOCO does not work with PLink (yet)");
     enforce_msg(file_gxe.empty(), "LOCO does not support GXE (yet)");
-    enforce_msg(!file_anno.empty(),
-                "LOCO requires annotation file (-a switch)");
+    enforce_msg(!file_anno.empty() || !file_bfile.empty(),
+                "LOCO with BIMBAM genotypes requires the annotation file (-a switch)");
     enforce_msg(file_ksnps.empty(), "LOCO does not allow -ksnps switch");
     enforce_msg(file_gwasnps.empty(), "LOCO does not allow -gwasnps switch");
   }
@@ -1547,8 +1555,13 @@ void PARAM::CalcKin(gsl_matrix *matrix_kin) {
 
   if (!file_bfile.empty()) {
     file_str = file_bfile + ".bed";
-    // enforce_msg(loco.empty(), "FIXME: LOCO nyi");
-    if (PlinkKin(file_str, indicator_snp, a_mode - 20, d_pace, matrix_kin) ==
+    // -loco <chr> (v07): only the SNPs of the other chromosomes, as BimbamKin does
+    vector<int> indicator_k = indicator_snp;
+    if (!setKSnps.empty())
+      for (size_t t = 0; t < indicator_k.size(); ++t)
+        if (indicator_k[t] && setKSnps.count(snpInfo[t].rs_number) == 0)
+          indicator_k[t] = 0;
+    if (PlinkKin(file_str, indicator_k, a_mode - 20, d_pace, matrix_kin) ==
         false) {
       error = true;
     }
