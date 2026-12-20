@@ -43,6 +43,10 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
   v0.98.5 as well, but 0 on Bouchet by chance, so the references already hold `0`; Ubuntu
   CI printed 2676586395008836901 and 8588208794388821362 (v04). Now initialised to 0;
   references unchanged.
+- Also `number of total individuals in the reference` (`ni_ref`) in `vc_mqs_mouse`
+  (`-beta -cor -vc 1`): uninitialised, found by the `-ftrivial-auto-var-init=pattern`
+  build (v04); now 0, as in the reference. `ni_study` and `ns_study`, printed in the same
+  log blocks, are initialised to 0 as well. References unchanged.
 - Approval: Xiang's decision 4 (HANDOFF v02); PR fix/uninit-log-values.
 ## mvLMM 3-trait case replaced (decision 2, v04, 2026-12-17)
 
