@@ -1908,17 +1908,22 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
       lambda_interval = safe_log(l_max / l_min) / (double)n_region;
   double dev1_l, dev1_h, logf_l, logf_h;
 
+  // v07: the upper end of interval i is the lower end of interval i + 1 (the same double:
+  // i + 1.0 == (double)(i + 1) exactly), so each grid point is evaluated once
+  // (n_region + 1 evaluations instead of 2 n_region; same values)
+  double dev1_next = 0.0;
   for (size_t i = 0; i < n_region; ++i) {
     lambda_l = l_min * exp(lambda_interval * i);
     lambda_h = l_min * exp(lambda_interval * (i + 1.0));
 
     if (func_name == 'R' || func_name == 'r') { // log-restricted likelihood
-      dev1_l = LogRL_dev1(lambda_l, &params);
+      dev1_l = i > 0 ? dev1_next : LogRL_dev1(lambda_l, &params);
       dev1_h = LogRL_dev1(lambda_h, &params);
     } else {
-      dev1_l = LogL_dev1(lambda_l, &params);
+      dev1_l = i > 0 ? dev1_next : LogL_dev1(lambda_l, &params);
       dev1_h = LogL_dev1(lambda_h, &params);
     }
+    dev1_next = dev1_h;
 
     if (dev1_l * dev1_h <= 0) {
       lambda_lh.push_back(make_pair(lambda_l, lambda_h));
