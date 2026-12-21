@@ -243,9 +243,16 @@ void LMM::WriteFiles() {
    that supplementary information; when a=n_cvt+1, v_a=x; and when
    a=n_cvt+2, v_a=y.
 
-   GEMMA only computes these quantities for the null model (without the
-   random effects term). The alternative-model variant (e_mode = 1, which
-   read a vector ab from Calcab) was never used and has been removed (#94).
+   The random effect is always included: Hi_eval holds the eigenvalues of
+   H^{-1} = (lambda K + I)^{-1} in the rotated space (1 / (lambda d_i + 1)), so
+   row 0 is v_a' H^{-1} v_b and P_p = P_{p-1} - P_{p-1} w_p w_p' P_{p-1} /
+   (w_p' P_{p-1} w_p) projects out one fixed effect per row. The same function
+   serves the null model (rows up to p = n_cvt, covariates only) and each
+   SNP's alternative model (row n_cvt+1 also projects out x), at the lambda
+   being evaluated. The old comment here said "null model (without the
+   random effects term)", which was not what the code does (#340). The
+   e_mode = 1 variant, which started row 0 from v_a' (I - H^{-1}) v_b (vector
+   ab from Calcab), was never used and has been removed (#94).
 
    These quantities were computed based on the initial GEMMA paper,
    and the goal is to finally compute y P_x y, y P_x P_xy,
