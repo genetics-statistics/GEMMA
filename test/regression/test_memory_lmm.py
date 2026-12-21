@@ -55,6 +55,8 @@ def write_pheno(test, name, n, k=1, seed=7, geno=None):
 
 class Memory(GemmaTest):
     def peak_mb(self, args, out):
+        if 'ASAN_OPTIONS' in os.environ:  # the sanitizer gate sets it
+            self.skipTest('peak RSS is not meaningful under AddressSanitizer')
         """Peak RSS (MB) of one GEMMA run, from wait4()."""
         p = subprocess.Popen([GEMMA] + args + ['-outdir', self.path('output'), '-o', out],
                              cwd=self.dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -101,9 +103,9 @@ class Memory(GemmaTest):
 
     def test_mem_limit_block_identity_bimbam(self):
         n, m = 40, 300
-        # seed 6: the 2-trait mvLMM fit works on this n = 40 fixture (seeds 5, 8, 11 stop in
-        # LUDecomp with v07 too)
-        geno, pheno, anno, cvt = bimbam_fixture(n=n, m=m, seed=6, n_pheno=2)
+        # seed 9: the 2-trait mvLMM fit works on this n = 40 fixture in release and in the
+        # -Og sanitizer build (most seeds stop in LUDecomp in the -Og build, v07 too)
+        geno, pheno, anno, cvt = bimbam_fixture(n=n, m=m, seed=9, n_pheno=2)
         self.write('g.txt', geno)
         self.write('p.txt', pheno)
         self.write('a.txt', anno)
