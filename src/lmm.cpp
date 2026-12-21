@@ -48,6 +48,7 @@
 #include "gzstream.h"
 #include "gemma.h"
 #include "gemma_io.h"
+#include "geno_reader.h"
 #include "fastblas.h"
 #include "lapack.h"
 #include "lmm.h"
@@ -467,11 +468,82 @@ void CalcPPPab(const size_t n_cvt,
   return;
 }
 
+// Per-thread workspace of the likelihood functions below (v07): the vectors and Pab
+// matrices that v0.98.5 allocated on every call. ones: a vector of 1s (traces, Iab).
+struct LikWork {
+  size_t n = 0, n_cvt = 0;
+  gsl_vector *v_temp = nullptr, *Hi_eval = nullptr, *HiHi_eval = nullptr,
+             *HiHiHi_eval = nullptr, *ones = nullptr;
+  gsl_matrix *Pab = nullptr, *PPab = nullptr, *PPPab = nullptr, *Iab = nullptr;
+  void release() {
+    for (gsl_vector *v : {v_temp, Hi_eval, HiHi_eval, HiHiHi_eval, ones})
+      if (v)
+        gsl_vector_free(v);
+    for (gsl_matrix *m : {Pab, PPab, PPPab, Iab})
+      if (m)
+        gsl_matrix_free(m);
+  }
+  ~LikWork() { release(); }
+};
+
+static LikWork &lik_work(size_t n, size_t n_cvt) {
+  thread_local LikWork w;
+  if (w.n != n || w.n_cvt != n_cvt || w.Pab == nullptr) {
+    w.release();
+    const size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
+    w.n = n;
+    w.n_cvt = n_cvt;
+    w.v_temp = gsl_vector_safe_alloc(n);
+    w.Hi_eval = gsl_vector_safe_alloc(n);
+    w.HiHi_eval = gsl_vector_safe_alloc(n);
+    w.HiHiHi_eval = gsl_vector_safe_alloc(n);
+    w.ones = gsl_vector_safe_alloc(n);
+    gsl_vector_set_all(w.ones, 1.0);
+    w.Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
+    w.PPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
+    w.PPPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
+    w.Iab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
+  }
+  return w;
+}
+
+#if defined(__clang__)
+#define GEMMA_NO_FP_CONTRACT
+#elif defined(__GNUC__)
+#define GEMMA_NO_FP_CONTRACT __attribute__((optimize("fp-contract=off")))
+#else
+#define GEMMA_NO_FP_CONTRACT
+#endif
+
+// v_temp = eval * l + 1, Hi_eval = 1 / v_temp, and (level >= 2) HiHi_eval = Hi^2,
+// (level 3) HiHiHi_eval = Hi^3, in one pass with the operations and rounding of the
+// v0.98.5 GSL vector calls (memcpy, scale, add_constant, set_all + div, memcpy + mul);
+// floating-point contraction (FMA) is off so the values are the same on every platform.
+static GEMMA_NO_FP_CONTRACT void lik_weights(const gsl_vector *eval, double l, int level,
+                                             LikWork &w) {
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
+  const size_t n = eval->size;
+  for (size_t i = 0; i < n; ++i) {
+    double v = gsl_vector_get(eval, i) * l;
+    v = v + 1.0;
+    const double h = 1.0 / v;
+    gsl_vector_set(w.v_temp, i, v);
+    gsl_vector_set(w.Hi_eval, i, h);
+    if (level >= 2) {
+      const double hh = h * h;
+      gsl_vector_set(w.HiHi_eval, i, hh);
+      if (level >= 3)
+        gsl_vector_set(w.HiHiHi_eval, i, hh * h);
+    }
+  }
+}
+
 double LogL_f(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -483,15 +555,12 @@ double LogL_f(double l, void *params) {
   double f = 0.0, logdet_h = 0.0, d;
   size_t index_yy;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *v_temp = w.v_temp;
 
-  gsl_vector_safe_memcpy(v_temp, p->eval);
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 1, w); // v_temp, Hi_eval
 
   for (size_t i = 0; i < (p->eval)->size; ++i) {
     d = gsl_vector_get(v_temp, i);
@@ -517,9 +586,6 @@ double LogL_f(double l, void *params) {
   if (is_check_mode() || is_debug_mode()) {
     assert(!is_nan(f));
   }
-  gsl_matrix_free(Pab); // FIXME
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(v_temp);
   return f;
 }
 
@@ -528,6 +594,7 @@ double LogL_dev1(double l, void *params) {
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
   size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2; // represents top half of covariate matrix
+  (void)n_index; // used by the debug-build asserts only
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -539,23 +606,16 @@ double LogL_dev1(double l, void *params) {
   double dev1 = 0.0, trace_Hi = 0.0;
   size_t index_yy;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_matrix *PPab = w.PPab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *HiHi_eval = w.HiHi_eval;
 
-  gsl_vector_safe_memcpy(v_temp, p->eval);
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 2, w); // v_temp, Hi_eval, HiHi_eval
 
-  gsl_vector_safe_memcpy(HiHi_eval, Hi_eval);
-  gsl_vector_mul(HiHi_eval, Hi_eval);
 
-  gsl_vector_set_all(v_temp, 1.0);
-  gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
+  gsl_blas_ddot(Hi_eval, w.ones, &trace_Hi);
 
 
   /*
@@ -598,11 +658,6 @@ $8 = 6
   double yPKPy = (P_yy - PP_yy) / l;
   dev1 = -0.5 * trace_HiK + 0.5 * (double)ni_test * yPKPy / P_yy;
 
-  gsl_matrix_free(Pab);   // FIXME: may contain NaN
-  gsl_matrix_free(PPab);  // FIXME: may contain NaN
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(HiHi_eval);
-  gsl_vector_safe_free(v_temp);
 
   return dev1;
 }
@@ -611,7 +666,6 @@ double LogL_dev2(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -623,28 +677,19 @@ double LogL_dev2(double l, void *params) {
   double dev2 = 0.0, trace_Hi = 0.0, trace_HiHi = 0.0;
   size_t index_yy;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_matrix *PPab = w.PPab;
+  gsl_matrix *PPPab = w.PPPab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *HiHi_eval = w.HiHi_eval;
+  gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
 
-  gsl_vector_safe_memcpy(v_temp, p->eval);
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
-  gsl_vector_safe_memcpy(HiHi_eval, Hi_eval);
-  gsl_vector_mul(HiHi_eval, Hi_eval);
-  gsl_vector_safe_memcpy(HiHiHi_eval, HiHi_eval);
-  gsl_vector_mul(HiHiHi_eval, Hi_eval);
 
-  gsl_vector_set_all(v_temp, 1.0);
-  gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
-  gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
+  gsl_blas_ddot(Hi_eval, w.ones, &trace_Hi);
+  gsl_blas_ddot(HiHi_eval, w.ones, &trace_HiHi);
 
 
   CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
@@ -665,13 +710,6 @@ double LogL_dev2(double l, void *params) {
          0.5 * (double)ni_test * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) /
              (P_yy * P_yy);
 
-  gsl_matrix_free(Pab);  // FIXME
-  gsl_matrix_free(PPab);
-  gsl_matrix_free(PPPab);
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(HiHi_eval);
-  gsl_vector_safe_free(HiHiHi_eval);
-  gsl_vector_safe_free(v_temp);
 
   return dev2;
 }
@@ -680,7 +718,6 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   size_t nc_total;
   if (p->calc_null == true) {
@@ -692,28 +729,19 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
   double trace_Hi = 0.0, trace_HiHi = 0.0;
   size_t index_yy;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_matrix *PPab = w.PPab;
+  gsl_matrix *PPPab = w.PPPab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *HiHi_eval = w.HiHi_eval;
+  gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
 
-  gsl_vector_safe_memcpy(v_temp, p->eval);
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
-  gsl_vector_safe_memcpy(HiHi_eval, Hi_eval);
-  gsl_vector_mul(HiHi_eval, Hi_eval);
-  gsl_vector_safe_memcpy(HiHiHi_eval, HiHi_eval);
-  gsl_vector_mul(HiHiHi_eval, Hi_eval);
 
-  gsl_vector_set_all(v_temp, 1.0);
-  gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
-  gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
+  gsl_blas_ddot(Hi_eval, w.ones, &trace_Hi);
+  gsl_blas_ddot(HiHi_eval, w.ones, &trace_HiHi);
 
 
   CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
@@ -737,13 +765,6 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
           0.5 * (double)ni_test * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) /
               (P_yy * P_yy);
 
-  gsl_matrix_free(Pab);   // FIXME: may contain NaN
-  gsl_matrix_free(PPab);  // FIXME: may contain NaN
-  gsl_matrix_free(PPPab); // FIXME: may contain NaN
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(HiHi_eval);
-  gsl_vector_safe_free(HiHiHi_eval);
-  gsl_vector_safe_free(v_temp);
 
   return;
 }
@@ -752,7 +773,6 @@ double LogRL_f(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -767,16 +787,13 @@ double LogRL_f(double l, void *params) {
   double f = 0.0, logdet_h = 0.0, logdet_hiw = 0.0, d;
   size_t index_ww;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *Iab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_matrix *Iab = w.Iab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *v_temp = w.v_temp;
 
-  gsl_vector_safe_memcpy(v_temp, p->eval);
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 1, w); // v_temp, Hi_eval
 
   for (size_t i = 0; i < (p->eval)->size; ++i) {
     d = gsl_vector_get(v_temp, i);
@@ -784,8 +801,7 @@ double LogRL_f(double l, void *params) {
   }
 
   CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
-  gsl_vector_set_all(v_temp, 1.0);
-  CalcPab(n_cvt, v_temp, p->Uab, Iab);
+  CalcPab(n_cvt, w.ones, p->Uab, Iab);
 
   // Calculate |WHiW|-|WW|.
   logdet_hiw = 0.0;
@@ -804,10 +820,6 @@ double LogRL_f(double l, void *params) {
   double c = 0.5 * df * (safe_log(df) - safe_log(2 * M_PI) - 1.0);
   f = c - 0.5 * logdet_h - 0.5 * logdet_hiw - 0.5 * df * safe_log(P_yy);
 
-  gsl_matrix_free(Pab);
-  gsl_matrix_free(Iab); // contains NaN
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(v_temp);
   return f;
 }
 
@@ -815,7 +827,6 @@ double LogRL_dev1(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -830,24 +841,17 @@ double LogRL_dev1(double l, void *params) {
   double dev1 = 0.0, trace_Hi = 0.0;
   size_t index_ww;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_matrix *PPab = w.PPab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *HiHi_eval = w.HiHi_eval;
 
   // write(p->eval, "p->eval");
-  gsl_vector_safe_memcpy(v_temp, p->eval); // initialize with eval
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 2, w); // v_temp, Hi_eval, HiHi_eval
 
-  gsl_vector_safe_memcpy(HiHi_eval, Hi_eval);
-  gsl_vector_mul(HiHi_eval, Hi_eval);
 
-  gsl_vector_set_all(v_temp, 1.0);
-  gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
+  gsl_blas_ddot(Hi_eval, w.ones, &trace_Hi);
 
 
   write(p->eval, "p->eval2");
@@ -873,11 +877,6 @@ double LogRL_dev1(double l, void *params) {
 
   dev1 = -0.5 * trace_PK + 0.5 * df * yPKPy / P_yy;
 
-  gsl_matrix_free(Pab);  // FIXME: may contain NaN
-  gsl_matrix_free(PPab); // FIXME: may contain NaN
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(HiHi_eval);
-  gsl_vector_safe_free(v_temp);
 
   return dev1;
 }
@@ -886,7 +885,6 @@ double LogRL_dev2(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -901,28 +899,19 @@ double LogRL_dev2(double l, void *params) {
   double dev2 = 0.0, trace_Hi = 0.0, trace_HiHi = 0.0;
   size_t index_ww;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_matrix *PPab = w.PPab;
+  gsl_matrix *PPPab = w.PPPab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *HiHi_eval = w.HiHi_eval;
+  gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
 
-  gsl_vector_safe_memcpy(v_temp, p->eval);
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
-  gsl_vector_safe_memcpy(HiHi_eval, Hi_eval);
-  gsl_vector_mul(HiHi_eval, Hi_eval);
-  gsl_vector_safe_memcpy(HiHiHi_eval, HiHi_eval);
-  gsl_vector_mul(HiHiHi_eval, Hi_eval);
 
-  gsl_vector_set_all(v_temp, 1.0);
-  gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
-  gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
+  gsl_blas_ddot(Hi_eval, w.ones, &trace_Hi);
+  gsl_blas_ddot(HiHi_eval, w.ones, &trace_HiHi);
 
 
   CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
@@ -953,13 +942,6 @@ double LogRL_dev2(double l, void *params) {
   dev2 = 0.5 * trace_PKPK -
          0.5 * df * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) / (P_yy * P_yy);
 
-  gsl_matrix_free(Pab);  // FIXME
-  gsl_matrix_free(PPab);
-  gsl_matrix_free(PPPab);
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(HiHi_eval);
-  gsl_vector_safe_free(HiHiHi_eval);
-  gsl_vector_safe_free(v_temp);
 
   return dev2;
 }
@@ -968,7 +950,6 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
   size_t ni_test = p->ni_test;
-  size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
 
   double df;
   size_t nc_total;
@@ -983,28 +964,19 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
   double trace_Hi = 0.0, trace_HiHi = 0.0;
   size_t index_ww;
 
-  gsl_matrix *Pab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_matrix *PPPab = gsl_matrix_safe_alloc(n_cvt + 2, n_index);
-  gsl_vector *Hi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *HiHiHi_eval = gsl_vector_safe_alloc((p->eval)->size);
-  gsl_vector *v_temp = gsl_vector_safe_alloc((p->eval)->size);
+  LikWork &w = lik_work((p->eval)->size, n_cvt);
+  gsl_matrix *Pab = w.Pab;
+  gsl_matrix *PPab = w.PPab;
+  gsl_matrix *PPPab = w.PPPab;
+  gsl_vector *Hi_eval = w.Hi_eval;
+  gsl_vector *HiHi_eval = w.HiHi_eval;
+  gsl_vector *HiHiHi_eval = w.HiHiHi_eval;
 
-  gsl_vector_safe_memcpy(v_temp, p->eval);
-  gsl_vector_scale(v_temp, l);
-  gsl_vector_set_all(Hi_eval, 1.0);
-  gsl_vector_add_constant(v_temp, 1.0);
-  gsl_vector_div(Hi_eval, v_temp);
+  lik_weights(p->eval, l, 3, w); // v_temp, Hi_eval, HiHi_eval, HiHiHi_eval
 
-  gsl_vector_safe_memcpy(HiHi_eval, Hi_eval);
-  gsl_vector_mul(HiHi_eval, Hi_eval);
-  gsl_vector_safe_memcpy(HiHiHi_eval, HiHi_eval);
-  gsl_vector_mul(HiHiHi_eval, Hi_eval);
 
-  gsl_vector_set_all(v_temp, 1.0);
-  gsl_blas_ddot(Hi_eval, v_temp, &trace_Hi);
-  gsl_blas_ddot(HiHi_eval, v_temp, &trace_HiHi);
+  gsl_blas_ddot(Hi_eval, w.ones, &trace_Hi);
+  gsl_blas_ddot(HiHi_eval, w.ones, &trace_HiHi);
 
 
   CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
@@ -1037,13 +1009,6 @@ void LogRL_dev12(double l, void *params, double *dev1, double *dev2) {
   *dev2 = 0.5 * trace_PKPK -
           0.5 * df * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) / (P_yy * P_yy);
 
-  gsl_matrix_free(Pab);  // FIXME
-  gsl_matrix_free(PPab);
-  gsl_matrix_free(PPPab);
-  gsl_vector_safe_free(Hi_eval);
-  gsl_vector_safe_free(HiHi_eval);
-  gsl_vector_safe_free(HiHiHi_eval);
-  gsl_vector_safe_free(v_temp);
 
   return;
 }
@@ -1690,10 +1655,8 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
                         const gsl_matrix *W, const gsl_vector *y,
                         const set<string> gwasnps) {
   debug_msg(file_geno);
-  auto infilen = file_geno.c_str();
-
-  igzstream infile(infilen, igzstream::in);
-  enforce_msg(infile, "error reading genotype file");
+  GenoReader rd(file_geno, "", ni_total); // block-streaming reader (v07)
+  const char *infilen = rd.file();
 
   write(W, "W");
   write(y, "y");
@@ -1718,13 +1681,7 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_set_zero(Xlarge);
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
-  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
-  std::vector<std::string> lines(msize);    // raw genotype lines of the current batch
-
-  auto batch_compute = [&](size_t l) {
-    ConvertBimbamLines(lines, l, Xlarge, infilen);
-    TestColumns(U, Xlarge, UtXlarge, l, batch_rs, eval, UtW, Uty);
-  };
+  std::vector<std::string> batch_rs; // SNP names of the current batch
 
   const auto num_snps = indicator_snp.size();
   enforce_msg(num_snps > 0,"Zero SNPs to process - data corrupt?");
@@ -1732,7 +1689,6 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     cerr << num_snps << " SNPs" << endl;
     warning_msg("very few SNPs processed");
   }
-  const size_t progress_step = (num_snps/50>d_pace ? num_snps/50 : d_pace);
 
   // index of the last tested line: lines after it are not read (as in v0.98.5)
   size_t t_end = 0;
@@ -1740,41 +1696,31 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     if (indicator_snp[t] != 0)
       t_end = t + 1;
 
-  size_t c = 0; // SNPs in the current batch
-  std::string line, snp;
-  for (size_t t = 0; t < t_end; ++t) {
-    if (t % progress_step == 0 || t == (num_snps - 1)) {
-      ProgressBar("Reading SNPs", t, num_snps - 1);
-    }
-    safeGetline(infile, line); // also read SNPs that are skipped
+  // a tested line, unless -loco <chr> leaves it out; its SNP name goes to batch_rs
+  std::string snp;
+  auto take = [&](size_t t, const std::string *line) {
     if (indicator_snp[t] == 0)
-      continue;
-    if (!bimbam_line_snp(line, snp))
-      ConvertBimbamSerial(line, Xlarge, 0, infilen); // no field at all: reports the error
-
+      return false;
+    if (!bimbam_line_snp(*line, snp))
+      ConvertBimbamSerial(*line, Xlarge, 0, infilen); // no field at all: reports the error
     // check whether SNP is included in gwasnps (used by LOCO)
     if (process_gwasnps && gwasnps.count(snp) == 0)
-      continue;
-
-    lines[c].swap(line);
-    batch_rs[c] = snp;
-    c++;
-    if (c == msize) {
-      batch_compute(c);
-      c = 0;
-    }
+      return false;
+    batch_rs.push_back(snp);
+    return true;
+  };
+  GenoBlock blk;
+  while (t_end > 0 && rd.next(msize, num_snps, t_end - 1, take, blk)) {
+    ConvertBimbamLines(blk.lines, blk.size(), Xlarge, infilen);
+    TestColumns(U, Xlarge, UtXlarge, blk.size(), batch_rs, eval, UtW, Uty);
+    batch_rs.clear();
   }
-  if (c > 0)
-    batch_compute(c);
   ProgressBar("Reading SNPs", num_snps - 1, num_snps - 1);
   cout << endl;
 
   gsl_matrix_safe_free(Uab);
   gsl_matrix_safe_free(Xlarge);
   gsl_matrix_safe_free(UtXlarge);
-
-  infile.close();
-  infile.clear();
 }
 
 #include "eigenlib.h"
@@ -1786,14 +1732,8 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
                        const gsl_matrix *UtW, const gsl_vector *Uty,
                        const gsl_matrix *W, const gsl_vector *y,
                        const set<string> gwasnps) {
-  string file_bed = file_bfile + ".bed";
-  debug_msg(file_bed);
-
-  ifstream infile(file_bed.c_str(), ios::binary);
-  enforce_msg(infile,"error reading genotype (.bed) file");
-
-
-  int n_bit;
+  debug_msg(file_bfile + ".bed");
+  GenoReader rd("", file_bfile, ni_total); // block-streaming reader (v07)
 
   // Calculate basic quantities.
   size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
@@ -1805,58 +1745,33 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix *Xlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
-  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
+  std::vector<std::string> batch_rs; // SNP names of the current batch
 
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
 
-  // Calculate n_bit and c, the number of bit for each SNP.
-  if (ni_total % 4 == 0) {
-    n_bit = ni_total / 4;
-  } else {
-    n_bit = ni_total / 4 + 1;
-  }
-  std::vector<unsigned char> rows((size_t)n_bit * msize); // .bed rows of the batch
-
-  auto batch_compute = [&](size_t l) {
-    ConvertPlinkRows(rows.data(), n_bit, l, Xlarge);
-    TestColumns(U, Xlarge, UtXlarge, l, batch_rs, eval, UtW, Uty);
-  };
-
-  size_t c = 0;
-  for (vector<SNPINFO>::size_type t = 0; t < snpInfo.size(); ++t) {
-    if (t % d_pace == 0 || t == snpInfo.size() - 1) {
-      ProgressBar("Reading SNPs  ", t, snpInfo.size() - 1);
-    }
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-    // -loco <chr> (v07): only the SNPs of chromosome chr, as AnalyzeBimbam does
+  // tested SNPs; -loco <chr> (v07): only the SNPs of chromosome chr, as AnalyzeBimbam does
+  auto take = [&](size_t t, const std::string *) {
+    if (indicator_snp[t] == 0)
+      return false;
     if (!gwasnps.empty() && gwasnps.count(snpInfo[t].rs_number) == 0)
-      continue;
-
-    // n_bit, and 3 is the number of magic numbers.
-    infile.seekg(t * n_bit + 3);
-    infile.read(reinterpret_cast<char *>(rows.data() + c * n_bit), n_bit);
-    batch_rs[c] = snpInfo[t].rs_number;
-    c++;
-
-    if (c == msize) {
-      batch_compute(c);
-      c = 0;
-    }
+      return false;
+    batch_rs.push_back(snpInfo[t].rs_number);
+    return true;
+  };
+  GenoBlock blk;
+  while (!snpInfo.empty() &&
+         rd.next(msize, snpInfo.size(), snpInfo.size() - 1, take, blk, "Reading SNPs  ")) {
+    ConvertPlinkRows(blk.rows.data(), rd.n_bit(), blk.size(), Xlarge);
+    TestColumns(U, Xlarge, UtXlarge, blk.size(), batch_rs, eval, UtW, Uty);
+    batch_rs.clear();
   }
-  if (c > 0)
-    batch_compute(c);
   cout << endl;
 
   gsl_matrix_free(Uab);
 
   gsl_matrix_free(Xlarge);
   gsl_matrix_free(UtXlarge);
-
-  infile.close();
-  infile.clear();
 }
 
 void MatrixCalcLR(const gsl_matrix *U, const gsl_matrix *UtX,
@@ -1918,17 +1833,22 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
       lambda_interval = safe_log(l_max / l_min) / (double)n_region;
   double dev1_l, dev1_h, logf_l, logf_h;
 
+  // v07: the upper end of interval i is the lower end of interval i + 1 (the same double:
+  // i + 1.0 == (double)(i + 1) exactly), so each grid point is evaluated once
+  // (n_region + 1 evaluations instead of 2 n_region; same values)
+  double dev1_next = 0.0;
   for (size_t i = 0; i < n_region; ++i) {
     lambda_l = l_min * exp(lambda_interval * i);
     lambda_h = l_min * exp(lambda_interval * (i + 1.0));
 
     if (func_name == 'R' || func_name == 'r') { // log-restricted likelihood
-      dev1_l = LogRL_dev1(lambda_l, &params);
+      dev1_l = i > 0 ? dev1_next : LogRL_dev1(lambda_l, &params);
       dev1_h = LogRL_dev1(lambda_h, &params);
     } else {
-      dev1_l = LogL_dev1(lambda_l, &params);
+      dev1_l = i > 0 ? dev1_next : LogL_dev1(lambda_l, &params);
       dev1_h = LogL_dev1(lambda_h, &params);
     }
+    dev1_next = dev1_h;
 
     if (dev1_l * dev1_h <= 0) {
       lambda_lh.push_back(make_pair(lambda_l, lambda_h));
