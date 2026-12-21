@@ -1,4 +1,5 @@
-$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 1 -a mouse_hs1940.anno.txt -k output/mouse_hs1940.cXX.txt -lmm 4 -threads 4 -o mouse_hs1940_CD8_lmm
+$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 1 -a mouse_hs1940.anno.txt -k \
+    output/mouse_hs1940.cXX.txt -lmm 4 -threads 4 -o mouse_hs1940_CD8_lmm
 
 # output/mouse_hs1940_CD8_lmm.assoc.txt (first 4 lines)
 chr	rs	ps	n_miss	allele1	allele0	af	beta	se	logl_H1	l_remle	l_mle	p_wald	p_lrt	p_score

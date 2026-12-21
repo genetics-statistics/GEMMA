@@ -11,6 +11,11 @@
 # current build prints. Timings and dates in the outputs differ from run to run.
 set -u
 # lines longer than 118 characters are wrapped for the PDF (scriptsize verbatim); " \" marks a continued line
+# command lines: broken at a space into shell continuation lines of at most 118 characters
+wrapcmd() { awk '{ n = split($0, w, " "); line = w[1]
+  for (i = 2; i <= n; i++) { if (length(line) + 1 + length(w[i]) > 116) { print line " \\"; line = "    " w[i] }
+                             else line = line " " w[i] }
+  print line }'; }
 wrap118() { awk '{ while (length($0) > 118) { print substr($0, 1, 116) " \\"; $0 = "  " substr($0, 117) } print }'; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${1:-$ROOT/doc/examples/out}
@@ -27,7 +32,7 @@ export OMP_NUM_THREADS=${OMP_NUM_THREADS:-1}
 ex() {
   local name=$1 cmd=$2
   local f="$OUT/$name.txt"
-  { echo "\$ $cmd"; } >> "$f"
+  { echo "\$ $cmd" | wrapcmd; } >> "$f"
   ( eval "${cmd/#gemma /$G }" ) > "$W/$name.screen" 2>&1
   echo "rc=$?" > "$W/$name.rc"
 }
@@ -118,7 +123,7 @@ screen collinear 'WARNING|ERROR|FAILED|rank'
 
 # 11. Help for the thread and memory options
 ex help 'gemma -h 8'
-grep -A4 -E '^ -(threads|blas-threads|mem-limit|n-each)' "$W/help.screen" >> "$OUT/help.txt"
+grep -A4 -E '^ -(threads|blas-threads|mem-limit|n-each)' "$W/help.screen" | wrap118 >> "$OUT/help.txt"
 
 # exit codes
 for f in "$W"/*.rc; do echo "$(basename $f .rc) $(cat $f)"; done > "$OUT/exit_codes.list"

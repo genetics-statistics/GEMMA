@@ -1,4 +1,5 @@
-$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 2 -a mouse_hs1940.anno.txt -bslmm 1 -w 1000 -s 10000 -seed 1 -o mouse_hs1940_CD8_bslmm
+$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 2 -a mouse_hs1940.anno.txt -bslmm 1 -w 1000 -s \
+    10000 -seed 1 -o mouse_hs1940_CD8_bslmm
 
 # output/mouse_hs1940_CD8_bslmm.hyp.txt (first 3 lines)
 h 	 pve 	 rho 	 pge 	 pi 	 n_gamma
