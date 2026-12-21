@@ -22,8 +22,9 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
-#include <sstream>
+#include <algorithm>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <sys/stat.h>
 #ifdef OPENBLAS
@@ -624,8 +625,8 @@ void GEMMA::PrintHelp(size_t option) {
     cout << " -ksnps    [filename]     "
          << " specify input snps file name to compute K" << endl;
     cout << " -loco     [chr]          "
-         << " leave one chromosome out (LOCO) by name (requires -a annotation "
-            "file)"
+         << " leave one chromosome out (LOCO) by name (BIMBAM: requires -a; "
+            "PLINK: .bim chromosomes)"
          << endl;
     cout << " -a        [filename]     "
          << " specify input BIMBAM SNP annotation file name (LOCO only)"
@@ -706,8 +707,8 @@ void GEMMA::PrintHelp(size_t option) {
          << " specify the number of regions used to evaluate lambda (default 10)"
          << endl;
     cout << " -loco     [chr]          "
-         << " leave one chromosome out (LOCO) by name (requires -a annotation "
-            "file)"
+         << " leave one chromosome out (LOCO) by name (BIMBAM: requires -a; "
+            "PLINK: .bim chromosomes)"
          << endl;
     cout << " -loco all                "
          << " LOCO for every chromosome in one run (-lmm 1-4/9, one phenotype, "
@@ -725,6 +726,12 @@ void GEMMA::PrintHelp(size_t option) {
          << " models in <prefix>.loco.txt. Chromosomes: -a annotation (BIMBAM) or "
             ".bim"
          << endl;
+    cout << " -loco-gk  [num]          "
+         << " with -loco all: relatedness matrix type, 1 centred (as -gk 1, default) "
+            "or 2"
+         << endl;
+    cout << "                          "
+         << " standardised (as -gk 2)" << endl;
     cout << " -threads  [num]          "
          << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
             " if set, else 1); results do not depend on it" << endl;
@@ -1296,6 +1303,13 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       str.clear();
       str.assign(argv[i]);
       cPar.loco = str;
+    } else if (strcmp(argv[i], "-loco-gk") == 0) {
+      enforce_msg(i + 1 < argc, "-loco-gk needs a value (1 or 2)");
+      ++i;
+      str.assign(argv[i]);
+      enforce_msg(str == "1" || str == "2",
+                  "-loco-gk takes 1 (centred, as -gk 1) or 2 (standardised, as -gk 2)");
+      cPar.loco_k_mode = atoi(str.c_str());
     } else if (strcmp(argv[i], "-gk") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
@@ -1834,6 +1848,39 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
 #endif
 
   return;
+}
+
+bool openblas_coretype_issue(const std::string &openblas_config, const char *coretype,
+                             bool cpu_amd, bool cpu_avx512f) {
+  if (!cpu_amd || !cpu_avx512f || coretype == NULL || *coretype == '\0')
+    return false;
+  std::istringstream is(openblas_config);
+  std::string name, version;
+  is >> name >> version;
+  if (name != "OpenBLAS" || version != "0.3.34")
+    return false;
+  std::string core(coretype);
+  std::transform(core.begin(), core.end(), core.begin(), ::tolower);
+  // the AVX-512 kernels of OpenBLAS' DYNAMIC_ARCH x86_64 builds are not affected
+  for (const char *k : {"skylakex", "cooperlake", "sapphirerapids"})
+    if (core == k)
+      return false;
+  return true;
+}
+
+void check_openblas_known_issues() {
+#if defined(OPENBLAS) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+  __builtin_cpu_init();
+  const bool amd = __builtin_cpu_is("amd");
+  const bool avx512f = __builtin_cpu_supports("avx512f");
+  const char *coretype = getenv("OPENBLAS_CORETYPE");
+  if (openblas_coretype_issue(openblas_get_config(), coretype, amd, avx512f))
+    warning_msg("OpenBLAS 0.3.34 with OPENBLAS_CORETYPE " << coretype
+                << " (a kernel without AVX-512) can crash with a segmentation fault on AMD "
+                   "CPUs with AVX-512 (Zen 4/5). Unset OPENBLAS_CORETYPE, or set "
+                   "OPENBLAS_L2_SIZE to 2048, or use OpenBLAS 0.3.33 or 0.3.35 or later "
+                   "(see INSTALL.md, Known issues)");
+#endif
 }
 
 void GEMMA::BatchRun(PARAM &cPar) {
