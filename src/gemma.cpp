@@ -907,7 +907,7 @@ void GEMMA::PrintHelp(size_t option) {
   cout << "The GEMMA software is distributed under the GNU General Public v3" << endl;
   cout << "   -license    show license information" << endl;
   cout <<
-    "   see also http://www.xzlab.org/software.html, https://github.com/genetics-statistics" << endl;
+    "   see also https://xiangzhou.github.io/, https://github.com/genetics-statistics" << endl;
   return;
 }
 

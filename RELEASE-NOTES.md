@@ -77,9 +77,12 @@ bug fixes listed here; every change is recorded with its cases in
 * A note with the number of SNPs whose allele1 is the major allele; the help text
   documents that `beta` is the effect per copy of allele1 (#240, #235, #248).
 * All warnings are repeated in a summary at the end of the run and in the log.
-* `-threads N`: the univariate per-SNP tests (`-lmm`, `-loco`, `-gxe`) run in N OpenMP
+* `-threads N`: the per-SNP tests (`-lmm`, `-loco`, `-gxe`, and multivariate `-lmm`) run in N OpenMP
   threads (default `OMP_NUM_THREADS`, else 1); the output does not depend on N. Built
   with OpenMP when the compiler supports it (`make WITH_OPENMP=0` to disable).
+  mvLMM: the n rank-1 updates of the EM step are no longer one BLAS call each, which
+  serialised the threads on the OpenBLAS buffer lock (2x slower than one thread in the
+  v05 benchmark); now 4.0x at 4 threads and 10% faster at 1 thread (n = 5,000).
 * `--help [topic]` and `--version`.
 
 ### Code
@@ -156,9 +159,8 @@ Maintenance release
   [docs](https://www.gnu.org/software/gsl/doc/html/rng.html).
 * The tests now use a fixed seed for the randomizer
 
-A docker binary that runs on Linux, MaxOS and Windows can be downloaded from
-
-http://ipfs.genenetwork.org/ipfs/Qmaq1q73ox53ykKdRF6tYDXL9bEKJQfnGCqBxFdo1fcYPb/gemma-0.98.3-AMD64-Guix-docker-release.tgz
+A docker binary that runs on Linux, MaxOS and Windows was made available
+(gemma-0.98.3-AMD64-Guix-docker-release.tgz; the download link has been removed).
 
 After loading the image into Docker, run with something like
 
@@ -238,7 +240,7 @@ bug fixes, hardware-based floating point checking and speedups.
 * -no-check is default now
 * Force SIGINT on error so debuggers can get a stack trace
 * Improved CalcPab functions to not break on division by zero
-  https://github.com/genenetwork/GEMMA/commit/8010061e8af476d66a0ca6fb6d509b36acdb9b9a
+  https://github.com/genetics-statistics/GEMMA/commit/8010061e8af476d66a0ca6fb6d509b36acdb9b9a
   (thank you @xiangzhou)
 * Add Windows MingW compilation support (thanks @DannyArends)
 * Fully utilizing GNU Guix containers for a build system (see INSTALL.md)
@@ -325,7 +327,7 @@ This is a massive bug fix release with many improvements.
 ### Added test framework and unit tests
 
 * Added integration and unit tests, as well as
-  [Travis-CI](https://travis-ci.org/genenetwork/GEMMA) support
+  Travis-CI support
 * Improved debug information and testing of input files
 
 ### Other
