@@ -1,0 +1,216 @@
+% FAQ and troubleshooting (input inside "Questions and Answers" in manual.tex).
+% Sources: the verified replies to GitHub issues (issue numbers in brackets),
+% RELEASE-NOTES.md, INSTALL.md (Known issues) and src/. docs/faq.md has the same
+% content in Markdown; keep the two in step.
+
+\subsection{Frequently asked questions and troubleshooting}
+\label{sec:faq}
+
+\subsubsection{Why were SNPs (or whole chromosomes) removed?}
+
+The SNP filters remove SNPs with missingness above \texttt{-miss} (default
+0.05), minor allele frequency below \texttt{-maf} (default 0.01), monomorphic
+SNPs (always), SNPs with Hardy--Weinberg $p$ value below \texttt{-hwe} (off
+by default), SNPs whose $r^2$ with the covariates is above \texttt{-r2}
+(default 0.9999) and SNPs not in the \texttt{-snps} list. If every SNP of a
+chromosome fails a filter, the chromosome disappears from the output. GEMMA
+1.0 reports how many SNPs each filter removed, in total and per chromosome,
+on screen and in the log. To switch filters off use \texttt{-miss 1},
+\texttt{-maf 0}, \texttt{-r2 1} (and leave \texttt{-hwe} at 0). [\#267]
+
+Example on the BXD data. The covariate file needs an intercept column, so it
+is made from \texttt{BXD\_covariates2.txt} first, and the relatedness matrix
+is computed with \texttt{gemma -g BXD\_geno.txt.gz -p BXD\_pheno.txt -gk 1 -o
+  BXD}:
+\begin{verbatim}
+awk 'BEGIN{OFS="\t"} {print 1, $1, $2}' BXD_covariates2.txt > BXD_cov.txt
+\end{verbatim}
+{\scriptsize\verbatiminput{examples/out/filters.txt}}
+Here the \texttt{-r2} filter removed 3 SNPs, all on chromosome 1, and no
+other filter removed any.
+
+\subsubsection{GSL error ``matrix is singular'', or a warning about collinear covariates}
+
+The covariates (\texttt{-c}) are collinear: one column is a linear
+combination of others among the analysed individuals. The most common cause
+is a categorical covariate coded with all $k$ indicator columns next to the
+intercept column of 1s; use $k-1$ indicators. GEMMA 1.0 checks the rank of
+the covariates and warns, naming the redundant column. The run then usually
+stops in the LU decomposition of the singular covariate matrix
+(\texttt{LUDecomp}): with GSL ``matrix is singular'', or, as in the example
+below, \texttt{ERROR: invalid pointer}. Remove the column named in the
+warning. [\#270, \#306] Example with a covariate column that is twice
+another:
+\begin{verbatim}
+awk 'BEGIN{OFS="\t"} {print 1, $2, 2*$2}' BXD_cov.txt > BXD_collinear.txt
+\end{verbatim}
+{\scriptsize\verbatiminput{examples/out/collinear.txt}}
+
+In the multivariate LMM, ``matrix is singular'' can also mean that two
+phenotypes are (almost) the same, or that there are too few individuals for
+the number of phenotypes. GEMMA 1.0 warns about both. [\#249, \#252]
+
+\subsubsection{\texttt{l\_remle} or \texttt{l\_mle} is $10^{-5}$ or $10^5$, or PVE is close to 0 or 1}
+
+GEMMA searches $\lambda$ between \texttt{-lmin} and \texttt{-lmax} (defaults
+$10^{-5}$ and $10^5$). An estimate at one of these bounds means the
+likelihood is largest at the edge: almost no genetic variance ($10^{-5}$,
+PVE near 0) or almost no residual variance ($10^5$, PVE near 1). This is
+common in small samples, where the likelihood is flat; check
+\texttt{se(pve)} in the log. Other causes are a phenotype that mainly
+reflects population or family structure, and duplicated or near-identical
+individuals (GEMMA 1.0 warns about these). The tests remain valid given the
+estimated variance components, but treat the PVE value itself as
+uninformative in this case. [\#271]
+
+\subsubsection{GEMMA stops: ``the null model (without SNPs) could not be fitted''}
+
+Every SNP test depends on the null model, so GEMMA 1.0 stops when it cannot
+be fitted. Check that the phenotype varies among the analysed individuals,
+that the covariates are not collinear and do not explain the phenotype
+completely, and that the relatedness matrix belongs to the same individuals,
+in the same order. If the requested test does not use the failed fit (for
+example the ML fit with \texttt{-lmm 1}), GEMMA warns and continues.
+
+\subsubsection{My case/control phenotype in a \texttt{.fam} file loses most individuals}
+
+PLINK codes case/control status as 1 = control, 2 = case and 0 = missing,
+and \texttt{plink --make-bed} writes 0 as $-9$. GEMMA reads $-9$ and
+\texttt{NA} as missing, so a 0/1 trait loses its controls and becomes
+constant. Code the trait as 1/2 (this changes only the intercept, not
+\texttt{beta}, \texttt{se} or the $p$ values) or give it in a separate
+\texttt{-p} file. GEMMA 1.0 warns when a phenotype is constant and explains
+this coding. [\#298]
+
+\subsubsection{Which test should I use with a small sample?}
+
+Use \texttt{-lmm 1} (Wald) or \texttt{-lmm 3} (score). Their $p$ values use
+an $F(1, n-c-1)$ distribution, which accounts for the sample size. The
+likelihood ratio test (\texttt{-lmm 2}) relies on a large-sample $\chi^2$
+approximation. Variance component estimates (PVE) will be imprecise; check
+\texttt{se(pve)}. [\#296] See Section~\ref{sec:guide-lmm}.
+
+\subsubsection{Which allele does \texttt{beta} refer to?}
+
+\texttt{beta} is the effect per copy of \texttt{allele1}: column 5 of the
+\texttt{.bim} file (PLINK's A1) or column 2 of the BIMBAM mean genotype
+file. \texttt{af} is the frequency of \texttt{allele1}. GEMMA never recodes
+it, so \texttt{allele1} can be the major allele; the log counts such SNPs.
+With \texttt{-lmm 1} or \texttt{-lmm 4}, \texttt{beta} is adjusted for the
+covariates and the random effect, and \texttt{se} is its standard error.
+[\#240, \#248]
+
+\subsubsection{What scale is \texttt{beta} on for a binary trait?}
+
+GEMMA fits the LMM to the 0/1 values (a linear probability model), so
+\texttt{beta} is on that 0/1 scale. Without \texttt{-c} the only fixed effect
+is the intercept. [\#250] See Section~\ref{sec:guide-binary}.
+
+\subsubsection{How do I get residuals?}
+
+For the LMM, \texttt{-lmm 5} fits the null model only and writes
+\texttt{prefix.residU.txt} (estimated random effect $\hat\bu$) and
+\texttt{prefix.residE.txt} (residual $\hat\bepsilon$), one value per
+analysed individual, at the REML estimates.
+
+For the BSLMM, \texttt{-predict 1} predicts only individuals whose phenotype
+is \texttt{NA}: $\hat y_i = \hat\mu + \sum_j (x_{ij} - \bar x_j)(\hat\alpha_j
++ \hat\beta_j \hat\gamma_j)$, with $\hat\mu$ the ``estimated mean'' of the
+BSLMM log, \texttt{alpha}, \texttt{beta}, \texttt{gamma} from
+\texttt{prefix.param.txt}, and $\bar x_j$ the mean genotype of the training
+individuals. For in-sample residuals, compute the same $\hat y_i$ for the
+training individuals and subtract it from the observed phenotype. Do not add
+the \texttt{prefix.bv.txt} values as well: for the linear BSLMM the
+\texttt{alpha} column already contains that polygenic part. [\#300]
+
+\subsubsection{\texttt{-predict} writes only NA, or stops with ``no individuals to predict''}
+
+\texttt{-predict} predicts the phenotypes of the individuals whose phenotype
+is \texttt{NA} in the phenotype file used to fit the BSLMM. Mark the
+individuals to predict as \texttt{NA}. GEMMA 1.0 stops with a message if
+there are none. [\#254]
+
+\subsubsection{What does \texttt{-gxe} test?}
+
+With \texttt{-gxe}, GEMMA adds the environmental variable and the SNP as
+covariates (next to the \texttt{-c} covariates), and \texttt{beta},
+\texttt{se} and the $p$ values are for the SNP $\times$ environment
+interaction. Do not put the environmental variable in the covariate file as
+well; that makes the covariates collinear. To test the SNP main effect, run
+\texttt{-lmm} without \texttt{-gxe}. In GEMMA 1.0, \texttt{-gxe} also works
+with BIMBAM input. [\#286, \#241]
+
+\subsubsection{When should I use LOCO?}
+
+When a strongly associated region lies on a chromosome that also contributes
+to the relatedness matrix, the LMM partly attributes the signal to the
+random effect and loses power. Leave-one-chromosome-out avoids this. In
+GEMMA 1.0, \texttt{-loco all} runs it for every chromosome in one run, with
+PLINK or BIMBAM (\texttt{-a}) input; \texttt{-loco <chr>} with PLINK input is
+fixed. [\#263] See Section~\ref{sec:guide-loco}.
+
+\subsubsection{GEMMA crashes with a segmentation fault on an AMD EPYC 9004/9005 or Ryzen 7000/9000 CPU}
+
+With OpenBLAS 0.3.34 on AMD CPUs with AVX-512 (Zen 4/5), forcing a kernel
+without AVX-512 through \texttt{OPENBLAS\_CORETYPE} (for example
+\texttt{Haswell} or \texttt{Zen}) makes OpenBLAS's matrix products crash.
+This is an OpenBLAS bug, fixed for 0.3.35. GEMMA 1.0 warns at start-up when
+it sees this combination. Any of these avoids it: leave
+\texttt{OPENBLAS\_CORETYPE} unset; set \texttt{OPENBLAS\_L2\_SIZE=2048}; use
+OpenBLAS 0.3.33 (\texttt{conda install "libopenblas<0.3.34"}) or 0.3.35 and
+later.
+
+\subsubsection{Are \texttt{-d} and \texttt{-u} principal components?}
+
+No. \texttt{-d} and \texttt{-u} are the eigenvalues and eigenvectors of the
+relatedness matrix, as written by \texttt{gemma -eigen}; they replace
+\texttt{-k}. If both are given, GEMMA uses \texttt{-k}. To adjust for
+principal components, add them as columns of the covariate file (with a
+first column of 1s). [\#301]
+
+\subsubsection{Why is the diagonal of the relatedness matrix not constant?}
+
+\texttt{-gk 1} computes the centred matrix from unstandardised genotypes, so
+each diagonal element reflects that individual's deviation from the sample
+mean, including inbreeding. \texttt{-gk 2} standardises each SNP and gives
+diagonal values that average close to 1. Both are valid; the scale of the
+matrix is absorbed by the variance component. [\#277]
+
+\subsubsection{Does BSLMM give $p$ values?}
+
+No. Rank SNPs by their posterior inclusion probability, the \texttt{gamma}
+column of \texttt{prefix.param.txt}. For $p$ values, run the LMM. [\#251]
+
+\subsubsection{How do I use mvLMM results in a single-trait meta-analysis?}
+
+Use \texttt{beta\_k} and $\sqrt{\mathtt{Vbeta\_k\_k}}$ as the effect and
+standard error of phenotype $k$. They are estimated jointly with the other
+phenotypes, so the univariate LMM of that phenotype is usually the cleaner
+input for a single-trait meta-analysis. The mvLMM $p$ value is a joint test
+across all phenotypes. [\#244]
+
+\subsubsection{Can I analyse repeated measures or several samples per individual?}
+
+Not directly: GEMMA's models have one observation per individual. Summarise
+each individual (for example the mean, or the slope of a per-individual
+regression) and analyse the summary, or analyse each tissue or time point
+separately. For a paired control/treatment design, the within-individual
+difference as the phenotype tests the SNP $\times$ treatment interaction.
+Replicated designs are tracked in issue \#292. [\#256, \#257, \#305]
+
+\subsubsection{Can I fit several random effects, or test dominance?}
+
+The association tests have one random effect (with covariance given by the
+relatedness matrix) plus the residual. Variance component estimation
+(\texttt{-vc}) accepts several relatedness matrices with \texttt{-mk}.
+[\#284] To test dominance, write a BIMBAM mean genotype file with a
+heterozygote indicator (1 for heterozygotes, 0 otherwise) and run the LMM
+with \texttt{-notsnp}; this tests the indicator alone, not adjusted for the
+additive effect. [\#34]
+
+\subsubsection{Where can I ask questions?}
+
+Use GitHub Discussions
+(\url{https://github.com/genetics-statistics/GEMMA/discussions}). Report bugs
+as GitHub issues with the GEMMA version (\texttt{gemma --version}), the
+exact command, the full screen output and the \texttt{.log.txt} file.

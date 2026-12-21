@@ -1,0 +1,399 @@
+% Reference tables (input from manual.tex, after the practical guide).
+% Derived from the writers in src/: LM::WriteFiles (lm.cpp), LMM::WriteFiles and
+% LMM::TestSnp (lmm.cpp), MVLMM::WriteFiles (mvlmm.cpp), LocoAll (loco.cpp),
+% LmmEach (lmm_each.cpp), BSLMM::WriteParam/WriteBV/WriteResult (bslmm.cpp),
+% PRDT::WriteFiles (prdt.cpp), PARAM::WriteMatrix/WriteVector/WriteMatrixBinary
+% (param.cpp), WriteSnpFilterReport (gemma_io.cpp), GEMMA::WriteLog (gemma.cpp).
+
+\section{Reference: Output Files}
+\label{sec:reference}
+
+All output files are written to the output directory (\texttt{-outdir},
+default \texttt{./output/}) with the prefix given by \texttt{-o} (default
+\texttt{result}). Text files are tab-separated. Every run also writes
+\texttt{prefix.log.txt} (Section~\ref{sec:ref-log}).
+
+\subsection{Association files (\texttt{prefix.assoc.txt})}
+\label{sec:ref-assoc}
+
+Each row is one analysed SNP, in the order of the genotype file. Every
+association file starts with the SNP columns of
+Table~\ref{tab:assoc-snp}, followed by the test columns of
+Table~\ref{tab:assoc-test}.
+
+\begin{longtable}{@{}p{0.16\textwidth}p{0.78\textwidth}@{}}
+\caption{SNP columns of \texttt{prefix.assoc.txt}.}\label{tab:assoc-snp}\\
+\toprule
+Column & Meaning \\
+\midrule
+\endfirsthead
+\toprule
+Column & Meaning \\
+\midrule
+\endhead
+\texttt{chr} & Chromosome (\texttt{.bim} column 1, or annotation file
+  \texttt{-a}; $-9$ without annotation). \\
+\texttt{rs} & SNP id. \\
+\texttt{ps} & Base-pair position (\texttt{.bim} column 4, or annotation file;
+  $-9$ without annotation). \\
+\texttt{n\_miss} & Number of analysed individuals with a missing genotype
+  at this SNP (replaced by the SNP's mean genotype). Named \texttt{n\_mis}
+  in \texttt{-lm} output. \\
+\texttt{n\_obs} & \texttt{-lm} only: number of analysed individuals with a
+  genotype ($n - $\texttt{n\_mis}). \\
+\texttt{allele1} & The counted (effect) allele: \texttt{.bim} column 5 or
+  BIMBAM column 2. \texttt{beta} is per copy of this allele
+  (Section~\ref{sec:guide-alleles}). \\
+\texttt{allele0} & The other allele: \texttt{.bim} column 6 or BIMBAM column
+  3. \\
+\texttt{af} & Frequency of \texttt{allele1} in the analysed individuals
+  (3 decimals). It can be above 0.5. \\
+\bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}p{0.27\textwidth}p{0.67\textwidth}@{}}
+\caption{Test columns of \texttt{prefix.assoc.txt}, after the SNP columns, by
+  mode. $d$ is the number of phenotypes of a multivariate LMM.}
+\label{tab:assoc-test}\\
+\toprule
+Mode & Columns \\
+\midrule
+\endfirsthead
+\toprule
+Mode & Columns \\
+\midrule
+\endhead
+\texttt{-lm 1} & \texttt{beta se p\_wald} \\
+\texttt{-lm 2} & \texttt{p\_lrt} \\
+\texttt{-lm 3} & \texttt{beta se p\_score} \\
+\texttt{-lm 4} & \texttt{beta se p\_wald p\_lrt p\_score} \\
+\midrule
+\texttt{-lmm 1} & \texttt{beta se logl\_H1 l\_remle p\_wald} \\
+\texttt{-lmm 2} & \texttt{logl\_H1 l\_mle p\_lrt} \\
+\texttt{-lmm 3} & \texttt{beta se p\_score} \\
+\texttt{-lmm 4} & \texttt{beta se logl\_H1 l\_remle l\_mle p\_wald p\_lrt p\_score} \\
+\texttt{-lmm 9} & \texttt{beta se l\_mle p\_lrt} \\
+\midrule
+\texttt{-lmm 1-4} with \texttt{-gxe} & As \texttt{-lmm} without
+  \texttt{-gxe}; \texttt{beta}, \texttt{se} and the $p$ values are for the
+  SNP $\times$ environment interaction. \\
+\texttt{-lmm 1-4, 9} with \texttt{-loco all} & As \texttt{-lmm}; only SNPs
+  of the tested chromosomes. \\
+\texttt{-lmm 1-4} with \texttt{-n-each} & As \texttt{-lmm}, one file
+  \texttt{prefix.p<col>.assoc.txt} per phenotype column. \\
+\midrule
+mvLMM \texttt{-lmm 1} & \texttt{beta\_1 \ldots\ beta\_d}, \texttt{Vbeta\_i\_j}
+  for $1 \le i \le j \le d$, \texttt{p\_wald} \\
+mvLMM \texttt{-lmm 2} & \texttt{beta\_1 \ldots\ beta\_d}, \texttt{Vbeta\_i\_j},
+  \texttt{p\_lrt} \\
+mvLMM \texttt{-lmm 3} & \texttt{beta\_1 \ldots\ beta\_d}, \texttt{Vbeta\_i\_j},
+  \texttt{p\_score} \\
+mvLMM \texttt{-lmm 4} & \texttt{beta\_1 \ldots\ beta\_d}, \texttt{Vbeta\_i\_j},
+  \texttt{p\_wald p\_lrt p\_score} \\
+\bottomrule
+\end{longtable}
+
+Meaning of the test columns:
+\begin{description}
+\item[\texttt{beta}, \texttt{se}] Estimated effect per copy of
+  \texttt{allele1} and its standard error. With \texttt{-lmm 1} and
+  \texttt{-lmm 4} they come from the REML fit of the SNP's model (the Wald
+  test); with \texttt{-lmm 3} and \texttt{-lmm 9} they are computed at the
+  null-model ML estimate of $\lambda$. A standard error whose variance
+  estimate is negative beyond round-off is \texttt{nan}.
+\item[\texttt{logl\_H1}] Log-likelihood of the model with the SNP: REML for
+  \texttt{-lmm 1}, ML for \texttt{-lmm 2} and \texttt{-lmm 4}.
+\item[\texttt{l\_remle}, \texttt{l\_mle}] REML and ML estimates of $\lambda$
+  (ratio of genetic to residual variance) in the model with the SNP. They are
+  searched between \texttt{-lmin} and \texttt{-lmax} (defaults $10^{-5}$ and
+  $10^5$).
+\item[\texttt{p\_wald}, \texttt{p\_score}] Wald and score test $p$ values;
+  univariate LMM: $F(1, n-c-1)$ distribution; multivariate LMM: $\chi^2_d$.
+\item[\texttt{p\_lrt}] Likelihood ratio test $p$ value, $\chi^2$ with 1
+  ($d$ for the multivariate LMM) degree of freedom.
+\item[\texttt{beta\_k}] Multivariate LMM: estimated effect of \texttt{allele1}
+  on phenotype $k$ (the $k$-th column given to \texttt{-n}).
+\item[\texttt{Vbeta\_i\_j}] Multivariate LMM: the $(i,j)$ entry of the
+  variance--covariance matrix of the estimated effects, in the order
+  \texttt{Vbeta\_1\_1}, \texttt{Vbeta\_1\_2}, \ldots, \texttt{Vbeta\_1\_d},
+  \texttt{Vbeta\_2\_2}, \ldots, \texttt{Vbeta\_d\_d}. The standard error of
+  \texttt{beta\_k} is $\sqrt{\mathtt{Vbeta\_k\_k}}$.
+\end{description}
+
+If the fit of a SNP fails, the values of that fit are \texttt{nan} (they are
+not carried over from another SNP), and the log reports the number of such
+SNPs. With gene expression input (\texttt{-ge}), the SNP columns are
+replaced by one column \texttt{geneID}.
+
+\subsection{LOCO null models (\texttt{prefix.loco.txt})}
+\label{sec:ref-loco}
+
+Written by \texttt{-loco all}: one row per chromosome, in the order in which
+the chromosomes first appear in the genotype file.
+
+\begin{longtable}{@{}p{0.20\textwidth}p{0.74\textwidth}@{}}
+\toprule
+Column & Meaning \\
+\midrule
+\endhead
+\texttt{chr} & Chromosome. \\
+\texttt{n\_test} & Number of tested SNPs on this chromosome. \\
+\texttt{n\_kin} & Number of SNPs (on the other chromosomes) in this
+  chromosome's relatedness matrix. \\
+\texttt{status} & \texttt{ok}; or \texttt{skipped: no other chromosomes}; or
+  \texttt{skipped: null model failed}. Skipped rows have no further
+  columns. \\
+\texttt{l\_remle}, \texttt{l\_mle} & REML and ML estimates of $\lambda$ in
+  the null model. \\
+\texttt{logl\_remle\_H0}, \texttt{logl\_mle\_H0} & REML and ML
+  log-likelihoods of the null model. \\
+\texttt{vg\_remle}, \texttt{ve\_remle} & REML estimates of the genetic and
+  residual variance components. \\
+\texttt{pve}, \texttt{se\_pve} & PVE estimate and its standard error (REML). \\
+\bottomrule
+\end{longtable}
+
+\subsection{Per-phenotype null models (\texttt{prefix.pheno\_null.txt})}
+\label{sec:ref-neach}
+
+Written by \texttt{-n-each}: one row per listed phenotype column. Columns:
+\texttt{pheno} (phenotype column), \texttt{status} (\texttt{ok} or
+\texttt{skipped: null model failed}; skipped rows have no further columns and
+no \texttt{.assoc.txt} file), \texttt{l\_remle}, \texttt{l\_mle},
+\texttt{logl\_remle\_H0}, \texttt{logl\_mle\_H0}, \texttt{vg\_remle},
+\texttt{ve\_remle}, \texttt{vg\_mle}, \texttt{ve\_mle}, \texttt{pve},
+\texttt{se\_pve}, with the meanings of Section~\ref{sec:ref-loco} (the
+\texttt{\_mle} variance components are the ML estimates).
+
+\subsection{BSLMM files}
+\label{sec:ref-bslmm}
+
+\begin{longtable}{@{}p{0.22\textwidth}p{0.72\textwidth}@{}}
+\toprule
+File & Contents \\
+\midrule
+\endhead
+\texttt{prefix.hyp.txt} & \texttt{-bslmm 1, 3}. Header
+  \texttt{h pve rho pge pi n\_gamma}; one row per recorded MCMC iteration
+  after burn-in (every \texttt{-rpace} iterations, default 10): the sampled
+  $h$, PVE, $\rho$, PGE, $\pi$ and $|\gamma|$. \\
+\texttt{prefix.gamma.txt} & \texttt{-bslmm 1, 3}. Header
+  \texttt{s0 s1 \ldots} (\texttt{-smax} columns); for each recorded iteration
+  the SNPs in the model, as their row numbers (+1) in
+  \texttt{prefix.param.txt}; 0 fills unused columns. \\
+\texttt{prefix.param.txt} & Columns \texttt{chr rs ps n\_miss alpha beta
+  gamma}, one row per analysed SNP. \texttt{alpha}: posterior mean of the
+  small effect; \texttt{beta}: posterior mean of the large effect given that
+  the SNP is in the model ($\beta_i \mid \gamma_i = 1$); \texttt{gamma}:
+  posterior inclusion probability. With \texttt{-bslmm 2} (ridge
+  regression/GBLUP) \texttt{beta} and \texttt{gamma} are 0. \\
+\texttt{prefix.bv.txt} & \texttt{-bslmm 1, 2}. One value per individual of the
+  input files: the estimated breeding value $\hat u_i$; \texttt{NA} for
+  individuals that were not analysed (missing phenotype). \\
+\texttt{prefix.log.txt} & As every log, plus \texttt{estimated mean} and,
+  for \texttt{-bslmm 1, 3}, the MCMC block (Table~\ref{tab:log}). \\
+\bottomrule
+\end{longtable}
+
+\subsection{Prediction (\texttt{prefix.prdt.txt})}
+\label{sec:ref-predict}
+
+\texttt{-predict 1} and \texttt{-predict 2} (with \texttt{-epm}) write one
+line per individual of the input files: \texttt{NA} for individuals with a
+phenotype (the training set) and the predicted value for individuals whose
+phenotype is \texttt{NA}. With \texttt{-predict 2} the predicted values are
+transformed with the normal CDF to the probability scale. Without
+\texttt{-epm} and with several phenotypes (\texttt{-n}), \texttt{-predict}
+imputes missing phenotypes with the multivariate LMM: each line has one value
+per phenotype for the analysed individuals, and \texttt{NA} for the
+others.
+
+\subsection{Relatedness matrices and eigendecomposition}
+\label{sec:ref-kinship}
+
+\texttt{-gk 1} writes \texttt{prefix.cXX.txt}, \texttt{-gk 2} writes
+\texttt{prefix.sXX.txt}: an $n\times n$ matrix for all $n$ individuals of the
+input files, in their order, tab-separated, with 10 significant digits.
+
+With \texttt{-kbin}, \texttt{-gk} writes \texttt{prefix.cXX.bin} or
+\texttt{prefix.sXX.bin} instead, little-endian:
+
+\begin{longtable}{@{}p{0.10\textwidth}p{0.18\textwidth}p{0.62\textwidth}@{}}
+\toprule
+Offset & Type & Contents \\
+\midrule
+\endhead
+0 & 8 bytes & The characters \texttt{GEMMAKIN} \\
+8 & uint32 & Format version, 1 \\
+12 & uint32 & Flags, 1 (lower triangle) \\
+16 & uint64 & $n$, the number of individuals \\
+24 & $n(n+1)/2$ float64 & $K_{ij}$ for $j \le i$, row by row:
+  $K_{11}$, $K_{21}, K_{22}$, $K_{31}, K_{32}, K_{33}$, \ldots \\
+\bottomrule
+\end{longtable}
+
+The file size is $24 + 8\,n(n+1)/2$ bytes. GEMMA checks the header, $n$ and
+the size when it reads the file with \texttt{-k}.
+
+\texttt{-eigen} writes \texttt{prefix.eigenU.txt}, an $n_a\times n_a$ matrix
+whose columns are the eigenvectors, and \texttt{prefix.eigenD.txt}, one
+column of the $n_a$ eigenvalues in the same order ($n_a$: analysed
+individuals), both with 10 significant digits. They are read back with
+\texttt{-u} and \texttt{-d}.
+
+\subsection{Other files}
+
+\begin{itemize}
+\item \texttt{-lmm 5}: fits the null model only and writes
+  \texttt{prefix.residU.txt} and \texttt{prefix.residE.txt}, one value per
+  analysed individual: the estimated random effect $\hat\bu$ and the residual
+  $\hat\bepsilon$ at the REML estimates.
+\item \texttt{-gs}: \texttt{prefix.S.txt}, \texttt{prefix.size.txt};
+  \texttt{-gq}: \texttt{prefix.q.txt}, \texttt{prefix.Vq.txt},
+  \texttt{prefix.size.txt}; \texttt{-vc} with \texttt{-beta} (MQS):
+  \texttt{prefix.S.txt}, \texttt{prefix.q.txt}, \texttt{prefix.Vq.txt},
+  \texttt{prefix.size.txt} (Section on variance component estimation with
+  summary statistics). \texttt{-vc} with \texttt{-k} or \texttt{-mk} writes
+  the log file only.
+\item \texttt{-calccor}: \texttt{prefix.cor.txt}.
+\end{itemize}
+
+\subsection{Log file (\texttt{prefix.log.txt})}
+\label{sec:ref-log}
+
+The log file is written at the end of a successful run. Most lines have the
+form \texttt{\#\# key = value}; Table~\ref{tab:log} lists them in the order
+in which they appear. Lines without ``\texttt{=}'' are headings (for example
+\texttt{\#\# Summary Statistics:}) or matrices. ``LMM'' means \texttt{-lmm 1-5}
+and \texttt{9}, univariate or multivariate; ``BSLMM'' means \texttt{-bslmm}.
+
+\begin{longtable}{@{}p{0.36\textwidth}p{0.36\textwidth}p{0.20\textwidth}@{}}
+\caption{Keys of the log file.}\label{tab:log}\\
+\toprule
+Key & Meaning & Written by \\
+\midrule
+\endfirsthead
+\toprule
+Key & Meaning & Written by \\
+\midrule
+\endhead
+\multicolumn{3}{@{}l}{\textit{Build and run}}\\
+\texttt{GEMMA Version} & Version and release date & all runs \\
+\texttt{Build profile} & Build profile of the binary & all runs \\
+\texttt{GCC version} & Compiler version & GCC-compatible builds \\
+\texttt{GSL Version} & GSL version & all runs \\
+\texttt{OpenBlas} & OpenBLAS version and configuration & OpenBLAS builds \\
+\texttt{\ \ arch} & OpenBLAS kernel (CPU type) & OpenBLAS builds \\
+\texttt{\ \ threads} & OpenBLAS threads (\texttt{-blas-threads}) & OpenBLAS builds \\
+\texttt{\ \ SNP threads} & Threads of the per-SNP tests (\texttt{-threads}) & OpenBLAS builds \\
+\texttt{\ \ parallel type} & OpenBLAS threading model & OpenBLAS builds \\
+\texttt{genotype block} & SNPs per genotype block (\texttt{-mem-limit}) & LMM, \texttt{-loco all} \\
+\texttt{Command Line Input} & The command line & all runs \\
+\texttt{Date} & Date and time & all runs \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Summary statistics (individual-level runs)}}\\
+\texttt{number of total individuals} & Individuals in the input files & all except MQS \\
+\texttt{number of analyzed individuals} & Individuals with phenotypes and
+  covariates & all except MQS, \texttt{-gq} \\
+\texttt{number of individuals with full phenotypes} & Individuals with all
+  phenotypes & \texttt{-predict} without \texttt{-epm} \\
+\texttt{number of covariates} & Columns of \texttt{-c} (1 without \texttt{-c}) & all except MQS \\
+\texttt{number of phenotypes} & Phenotypes analysed & all except MQS \\
+\texttt{number of observed data}, \texttt{number of missing data} & Observed
+  and missing phenotype values & \texttt{-predict} without \texttt{-epm} \\
+\texttt{number of variance components} & Number of relatedness matrices or
+  SNP categories & \texttt{-vc}, \texttt{-ci}, \texttt{-gs}, \texttt{-gq} \\
+\texttt{number of total genes}, \texttt{number of analyzed genes} & Genes
+  read and analysed & gene expression input \\
+\texttt{number of total SNPs/var} & SNPs in the genotype file & runs that read genotypes \\
+\texttt{number of analyzed SNPs/var} & SNPs that passed the filters & runs that read genotypes \\
+\texttt{\ \ not in the -snps list} & SNPs removed by \texttt{-snps} & filter report$^a$ \\
+\texttt{\ \ missingness above -miss X} & SNPs removed by \texttt{-miss} & filter report \\
+\texttt{\ \ minor allele frequency below -maf X} & SNPs removed by \texttt{-maf} & filter report, without \texttt{-notsnp} \\
+\texttt{\ \ monomorphic} & Monomorphic SNPs removed & filter report \\
+\texttt{\ \ HWE p-value below -hwe X} & SNPs removed by \texttt{-hwe} & filter
+  report, with \texttt{-hwe} $\neq 0$ \\
+\texttt{\ \ r2 with the covariates above -r2 X} & SNPs removed by \texttt{-r2}
+  & filter report, with covariates or removals \\
+\texttt{\ \ analyzed after filtering} & SNPs left & filter report \\
+\texttt{analyzed SNPs with allele1 frequency above 0.5} & Analysed SNPs whose
+  \texttt{allele1} is the major allele & filter report \\
+\texttt{\ \ chr <name>} & Per chromosome: total, then removed by
+  \texttt{-snps}, \texttt{-miss}, \texttt{-maf}, monomorphic, \texttt{-hwe},
+  \texttt{-r2}, then analysed & filter report \\
+\texttt{number of cases}, \texttt{number of controls} & Cases and controls & \texttt{-bslmm 3} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Summary statistics (MQS, \texttt{-beta} or \texttt{-cor})}}\\
+\texttt{number of total individuals in the sample} & Study sample size & MQS \\
+\texttt{number of total individuals in the reference} & Reference sample size & MQS \\
+\texttt{number of total SNPs/var in the sample} & SNPs in the summary statistics & \texttt{-beta} with \texttt{-vc}, \texttt{-ci} \\
+\texttt{number of total SNPs/var in the reference panel} & SNPs in the reference genotypes & \texttt{-beta} with \texttt{-vc} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Variance components}}\\
+\texttt{pve estimates}, \texttt{se(pve)} & PVE of each component and its
+  standard error & \texttt{-vc}, \texttt{-ci} \\
+\texttt{total pve}, \texttt{se(total pve)} & Sum over components & as above,
+  with more than one component \\
+\texttt{sigma2 estimates}, \texttt{se(sigma2)} & Variance components &
+  \texttt{-vc} with \texttt{-k}/\texttt{-mk}/\texttt{-beta} \\
+\texttt{sigma2 per snp}, \texttt{se(sigma2 per snp)} & Per-SNP variance
+  components & \texttt{-vc} with \texttt{-cor}, \texttt{-ci} \\
+\texttt{enrichment}, \texttt{se(enrichment)} & Enrichment of each category
+  & runs with \texttt{-beta} or \texttt{-cor} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Null model}}\\
+\texttt{REMLE log-likelihood in the null model} & REML log-likelihood without
+  SNPs & LMM, BSLMM \\
+\texttt{MLE log-likelihood in the null model} & ML log-likelihood without
+  SNPs & LMM, BSLMM \\
+\texttt{pve estimate in the null model}, \texttt{se(pve) in the null model} &
+  PVE (REML) and its standard error & univariate LMM, BSLMM \\
+\texttt{vg estimate in the null model}, \texttt{ve estimate in the null model}
+  & Genetic and residual variance (REML) & univariate LMM; \texttt{nan} for
+  BSLMM \\
+\texttt{beta estimate in the null model}, \texttt{se(beta)} & Covariate
+  coefficients (REML) and standard errors, in the order of the \texttt{-c}
+  columns & univariate LMM, BSLMM \\
+\texttt{REMLE/MLE estimate for Vg/Ve in the null model:}, \texttt{se(Vg):},
+  \texttt{se(Ve):} & $d\times d$ matrices, on the following lines &
+  multivariate LMM \\
+\texttt{estimate for B (d by c) in the null model}, \texttt{se(B):} &
+  Covariate coefficients per phenotype & multivariate LMM \\
+\texttt{-n-each: null models per phenotype in} \ldots & Points to
+  \texttt{prefix.pheno\_null.txt} (no ``='') & \texttt{-n-each} \\
+\texttt{estimated mean} & Phenotype mean used for prediction & BSLMM \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{MCMC (\texttt{-bslmm 1, 3})}}\\
+\texttt{initial value of h}, \texttt{rho}, \texttt{pi}, \texttt{|gamma|} &
+  Starting values of the chain & \texttt{-bslmm 1, 3} \\
+\texttt{random seed} & Seed (\texttt{-seed} or drawn) & \texttt{-bslmm 1, 3} \\
+\texttt{acceptance ratio} & Accepted proposals per MH step & \texttt{-bslmm 1, 3} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Warnings and time}}\\
+\texttt{WARNING (N times): \ldots} & Each distinct warning of the run (no
+  ``='') & runs with warnings \\
+\texttt{total computation time} & Minutes & all runs \\
+\texttt{time on calculating relatedness matrix} & Minutes & \texttt{-gk}, \texttt{-bslmm 1, 3} \\
+\texttt{time on eigen-decomposition} & Minutes & \texttt{-eigen},
+  \texttt{-lmm 1-5}, BSLMM, \texttt{-predict} \\
+\texttt{time on calculating UtX} & Minutes & \texttt{-lmm 1-5}, BSLMM \\
+\texttt{time on optimization} & Minutes & \texttt{-lmm 1-4, 9}, \texttt{-lm} \\
+\texttt{time on proposal}, \texttt{time on mcmc}, \texttt{time on Omega} &
+  Minutes & \texttt{-bslmm 1, 3} \\
+\texttt{time on predicting phenotypes} & Minutes & \texttt{-predict} without
+  \texttt{-epm} \\
+\bottomrule
+\multicolumn{3}{@{}p{0.94\textwidth}@{}}{\footnotesize $^a$ The filter
+  report is written by runs that read and filter genotypes; it follows
+  \texttt{number of analyzed SNPs/var} and starts with the heading
+  \texttt{SNPs removed by each filter}. Each SNP is counted once, at the first
+  filter it fails.}\\
+\end{longtable}
+
+With \texttt{-loco all} and \texttt{-n-each} the null model differs per
+chromosome or phenotype, so the univariate null-model lines are
+\texttt{nan} (and the covariate coefficients are empty); the per-chromosome
+and per-phenotype values are in \texttt{prefix.loco.txt} and
+\texttt{prefix.pheno\_null.txt}. With \texttt{-n-each} the
+\texttt{pve}/\texttt{vg}/\texttt{ve}/\texttt{beta} lines are replaced by the
+pointer line.
