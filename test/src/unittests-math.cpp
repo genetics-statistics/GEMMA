@@ -233,6 +233,8 @@ TEST_CASE("OpenBLAS 0.3.34 coretype warning", "[openblas]") {
   // not AMD, or no AVX-512
   REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", false, true));
   REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", true, false));
+}
+
 TEST_CASE("safe_sqrt round-off threshold (#309, decision 2)", "[math]") {
   debug_set_debug_mode(false);
   debug_set_no_check_mode(true);
