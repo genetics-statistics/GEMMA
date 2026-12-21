@@ -102,6 +102,9 @@ SNPs, at most 20,000. If \texttt{SIZE} is below $2n^2\times 8 + 2n\times 8$
 bytes, GEMMA stops with an error that gives the minimum. The block size does
 not change any result. The log records it (key \texttt{genotype block}).
 For example, with $n = 10{,}000$ the two $n\times n$ matrices take 1.6 GB.
+In the 1.0 benchmark ($n = 5{,}000$, $p = 100{,}000$, default block), the
+peak memory of \texttt{-lmm 4} was 1.8 GiB with one thread (0.98.5: 2.0 GiB),
+and that of \texttt{-loco all} 2.0--2.2 GiB.
 
 \texttt{-loco all} also uses \texttt{-mem-limit} for its genotype blocks. It
 keeps a few more $n\times n$ matrices (the relatedness sums over all
