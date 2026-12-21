@@ -105,6 +105,20 @@ bug fixes listed here; every change is recorded with its cases in
   separate; inside the per-SNP tests BLAS runs in one thread when `-threads` > 1. GEMMA prints
   both counts at the start of a run (`## threads: per-SNP tests N (-threads), BLAS M (source)`);
   the log already has both (`threads`, `SNP threads`). BSLMM results depend on the BLAS count.
+* Memory (v08): `-lmm` and multivariate `-lmm` free the relatedness matrix right after its
+  eigendecomposition; the genotype blocks are no wider than the number of tested SNPs; BIMBAM
+  text is converted in sub-blocks of a few hundred lines instead of holding a whole
+  20,000-SNP block of raw lines. Same output.
+* `-mem-limit SIZE` (v08): memory budget for the genotype blocks of `-lmm`, multivariate
+  `-lmm` and `-loco all` (e.g. `8G`, `512M`; a plain number is GB). Block =
+  (SIZE - 2 n^2 x 8 bytes) / (2 n x 8) SNPs, at most 20,000; without it the blocks get
+  2 GB, so the block stays 20,000 SNPs up to n = 6,710. Results do not depend on the block.
+  The log records it (`genotype block`).
+* `-kbin` (v08): `-gk` writes the relatedness matrix as a binary file (`prefix.cXX.bin` /
+  `prefix.sXX.bin`: exact doubles, lower triangle, half the size of the text file, no
+  parsing); `-k` reads text or binary files. Results with a binary K can differ from those
+  with the text K in the last digits (the text has 10 significant digits). Text stays the
+  default.
 * `--help [topic]` and `--version`.
 
 ### Code

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <sys/stat.h>
@@ -2793,6 +2794,12 @@ void PARAM::SetSnpBlock() {
   snp_block = (size_t)std::min(cap, std::floor(budget / (2.0 * n * d)));
   if (snp_block < 1)
     snp_block = 1;
+#ifdef GEMMA_TESTING
+  // test hook: GEMMA_TEST_SNP_BLOCK=N forces the block (golden runs with small blocks)
+  const char *e = getenv("GEMMA_TEST_SNP_BLOCK");
+  if (e && atoi(e) > 0)
+    snp_block = (size_t)atoi(e);
+#endif
 }
 
 // -kbin (v08): the relatedness matrix as "GEMMAKIN", uint32 version 1, uint32 flags (1 =
