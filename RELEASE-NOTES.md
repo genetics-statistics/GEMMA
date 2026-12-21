@@ -66,6 +66,11 @@ bug fixes listed here; every change is recorded with its cases in
   with fewer rows than the phenotype file; strongly correlated phenotypes in mvLMM (#252,
   #249); near-identical individuals in the relatedness matrix and rare SNPs in the
   standardized relatedness matrix (#72).
+* `-loco all`: leave-one-chromosome-out for every chromosome in one run (BIMBAM with `-a`,
+  or PLINK). Each chromosome's relatedness matrix is (S - S_c)/(p - p_c) from per-SNP sums
+  (as `-gk 1`), with one eigendecomposition per chromosome; one `.assoc.txt` and the
+  per-chromosome null models in `<prefix>.loco.txt`. Chromosomes without tested SNPs are
+  reported and skipped (#145). `-loco <chr>` is unchanged.
 * mvLMM: warnings when the null estimate of Vg or Ve is nearly singular (smallest
   eigenvalue of its correlation matrix below 1e-6) and when there are not more analysed
   individuals than null-model parameters.

@@ -56,6 +56,7 @@ extern "C" {
 #include "ldr.h"
 #include "lm.h"
 #include "lmm.h"
+#include "loco.h"
 #include "mathfunc.h"
 #include "mvlmm.h"
 #include "prdt.h"
@@ -707,6 +708,22 @@ void GEMMA::PrintHelp(size_t option) {
     cout << " -loco     [chr]          "
          << " leave one chromosome out (LOCO) by name (requires -a annotation "
             "file)"
+         << endl;
+    cout << " -loco all                "
+         << " LOCO for every chromosome in one run (-lmm 1-4/9, one phenotype, "
+            "no -k):"
+         << endl;
+    cout << "                          "
+         << " computes each chromosome's relatedness matrix (as -gk 1) from the "
+            "SNPs"
+         << endl;
+    cout << "                          "
+         << " on the other chromosomes and writes one .assoc.txt; per-chromosome "
+            "null"
+         << endl;
+    cout << "                          "
+         << " models in <prefix>.loco.txt. Chromosomes: -a annotation (BIMBAM) or "
+            ".bim"
          << endl;
     cout << " -threads  [num]          "
          << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
@@ -2745,7 +2762,18 @@ void GEMMA::BatchRun(PARAM &cPar) {
   }
 
   // LMM or mvLMM or Eigen-Decomposition
-  if (cPar.a_mode == M_LMM1 || cPar.a_mode == M_LMM2 || cPar.a_mode == M_LMM3 ||
+  // Built-in LOCO (-loco all, v06): kinship, eigen-decomposition, null model and tests
+  // per chromosome (loco.cpp)
+  if (cPar.loco == "all" && (cPar.a_mode == M_LMM1 || cPar.a_mode == M_LMM2 ||
+                             cPar.a_mode == M_LMM3 || cPar.a_mode == M_LMM4 ||
+                             cPar.a_mode == M_LMM9)) {
+    gsl_matrix *Y = gsl_matrix_safe_alloc(cPar.ni_test, cPar.n_ph);
+    gsl_matrix *W = gsl_matrix_safe_alloc(Y->size1, cPar.n_cvt);
+    cPar.CopyCvtPhen(W, Y, 0);
+    LocoAll(cPar, Y, W);
+    gsl_matrix_safe_free(Y);
+    gsl_matrix_safe_free(W);
+  } else if (cPar.a_mode == M_LMM1 || cPar.a_mode == M_LMM2 || cPar.a_mode == M_LMM3 ||
       cPar.a_mode == M_LMM4 || cPar.a_mode == M_LMM5 || cPar.a_mode == M_LMM9 ||
       cPar.a_mode == M_EIGEN) { // Fit LMM or mvLMM or eigen
     write(cPar.a_mode, "Mode");
