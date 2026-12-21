@@ -37,6 +37,8 @@ using namespace std;
 void ProgressBar(string str, double p, double total, double ratio = -1.0);
 
 std::istream &safeGetline(std::istream &is, std::string &t);
+// strtod with an exact fast path for short decimal genotype tokens (v07)
+double geno_strtod(const char *s, char **endp);
 std::istream &safe_get_line(std::istream &is, std::string &t);
 
 bool ReadFile_snps(const string file_snps, set<string> &setSnps);

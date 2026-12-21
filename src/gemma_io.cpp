@@ -160,6 +160,50 @@ std::istream &safeGetline(std::istream &is, std::string &t) {
   }
 }
 
+// strtod for genotype tokens (v07): tokens of the form [+-]digits[.digits] with at most
+// 15 digits and at most 22 after the point are converted as N / 10^k (N and 10^k exact
+// doubles, so the IEEE division is correctly rounded: the same double as strtod, which
+// rounds correctly); everything else (exponents, nan, inf, hex, longer tokens) goes to
+// strtod. Same value and end pointer as strtod (unit test "geno_strtod equals strtod").
+double geno_strtod(const char *s, char **endp) {
+  static const double pow10[23] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
+                                   1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
+                                   1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+  const char *p = s;
+  bool neg = false;
+  if (*p == '+' || *p == '-') {
+    neg = *p == '-';
+    p++;
+  }
+  uint64_t n = 0;
+  int nd = 0, nf = 0;
+  while (*p >= '0' && *p <= '9') {
+    if (nd < 18)
+      n = n * 10 + (uint64_t)(*p - '0');
+    nd++;
+    p++;
+  }
+  if (*p == '.') {
+    p++;
+    while (*p >= '0' && *p <= '9') {
+      if (nd < 18)
+        n = n * 10 + (uint64_t)(*p - '0');
+      nd++;
+      nf++;
+      p++;
+    }
+  }
+  const unsigned char c = (unsigned char)*p;
+  if (nd == 0 || nd > 15 || nf > 22 || isalnum(c) || c == '.' || c == '_')
+    return strtod(s, endp);
+  double v = (double)n;
+  if (nf)
+    v = v / pow10[nf];
+  if (endp)
+    *endp = (char *)p;
+  return neg ? -v : v;
+}
+
 // A BIMBAM genotype token must be NA or a finite number. Otherwise GEMMA stops
 // with the SNP, the individual and the token (exit status 1): "NaN" used to be
 // read as a genotype and a short line gave a misleading message (#141).
@@ -833,7 +877,7 @@ bool first_pass_bimbam_line(const string &line, const set<string> &setSnps,
     double geno = 0;
     if (!na) {
       char *end;
-      geno = strtod(t, &end);
+      geno = geno_strtod(t, &end);
       if (end == t || end != p || !std::isfinite(geno))
         return false;
     }
@@ -4558,7 +4602,7 @@ bool bimbam_line_to_x(const std::string &line, size_t ni_total,
     const bool na = (len == 2 && t[0] == 'N' && t[1] == 'A');
     double d = 0.0;
     if (!na) {
-      d = strtod(t, NULL); // = atof of the NUL-terminated field: strtod stops at a separator
+      d = geno_strtod(t, NULL); // = atof of the NUL-terminated field: strtod stops at a separator
       if (strict && d == 0.0 && !looks_like_float(t, len))
         return false;
     }

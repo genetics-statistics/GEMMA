@@ -120,7 +120,7 @@ bool kin_bimbam(const string &line, size_t ni_total, bool strict, bool standardi
       miss[i] = 1;
       n_miss++;
     } else {
-      const double d = strtod(t, NULL);
+      const double d = geno_strtod(t, NULL);
       if (strict && d == 0.0 && !looks_like_float(t, len))
         return false;
       x[i * stride] = d;

@@ -11,6 +11,9 @@
 #include "fastblas.h"
 #include "fastopenblas.h"
 #include "param.h"
+#include "gemma_io.h"
+#include <cstring>
+#include <random>
 #include "gemma.h"
 
 using namespace std;
@@ -208,6 +211,56 @@ TEST_CASE("NaN handlers", "[math]") {
 
 #endif // TEST_SIGFPE
 
+TEST_CASE("safe_sqrt round-off threshold (#309, decision 2)", "[math]") {
+  debug_set_debug_mode(false);
+  debug_set_no_check_mode(true);
+  // positive arguments: the ordinary square root, however small
+  REQUIRE(safe_sqrt(4.0) == 2.0);
+  REQUIRE(safe_sqrt(1e-30) == sqrt(1e-30));
+  REQUIRE(safe_sqrt(0.0) == 0.0);
+  // -1e-12 <= d < 0 is round-off of a true zero: the result is 0
+  REQUIRE(safe_sqrt(-1e-30) == 0.0);
+  REQUIRE(safe_sqrt(-1e-13) == 0.0);
+  REQUIRE(safe_sqrt(-1e-12) == 0.0);
+  // anything more negative is nan and counted for the end-of-run warning
+  size_t n0 = safe_sqrt_negative_count();
+  REQUIRE(std::isnan(safe_sqrt(-2e-12)));
+  REQUIRE(std::isnan(safe_sqrt(-1e-6)));
+  REQUIRE(std::isnan(safe_sqrt(-5e-4)));  // was sqrt(5e-4) with the 1e-3 rule
+  REQUIRE(std::isnan(safe_sqrt(-1.0)));
+  REQUIRE(safe_sqrt_negative_count() == n0 + 4);
+  REQUIRE(std::isnan(safe_sqrt(nan(""))));
+}
+
+// v07: fast exact parser for genotype tokens; must return exactly strtod's value and end
+TEST_CASE("geno_strtod equals strtod", "[parse]") {
+  std::vector<std::string> toks = {"0", "1", "2", "0.0", "1.000", "2.", ".5", "0.5", "0.1",
+    "0.123", "1.999", "-0", "-1.25", "+2", "0.333333333333333", "123456789012345",
+    "9007199254740993", "0.1234567890123456789", "1e-3", "1E2", "nan", "inf", "0x1A",
+    "NA", "", ".", "-", "1.2.3", "12abc", "00012", "0.000001", "1234.5678"};
+  std::mt19937_64 r(42);
+  for (int k = 0; k < 20000; ++k) {
+    const int digits = 1 + r() % 17, frac = r() % 12;
+    std::string s = std::to_string(r() % 1000000000000000000ULL).substr(0, digits);
+    if (frac) {
+      std::string f = std::to_string(r());
+      s += "." + f.substr(0, frac);
+    }
+    toks.push_back(s);
+  }
+  for (const auto &t : toks) {
+    for (const char *sep : {"", ",", " ", "\t"}) {
+      std::string line = t + sep + "7";
+      char *e1, *e2;
+      const double a = strtod(line.c_str(), &e1);
+      const double b = geno_strtod(line.c_str(), &e2);
+      INFO("token '" << t << "' sep '" << sep << "'");
+      REQUIRE(e1 == e2);
+      REQUIRE(std::memcmp(&a, &b, sizeof a) == 0); // bitwise, incl. -0.0 and nan payload
+    }
+  }
+}
+
 // OpenBLAS 0.3.34 known issue (Xiang, 2026-12-20): warn only for the exact combination
 // AMD CPU with AVX-512 + OpenBLAS 0.3.34 + OPENBLAS_CORETYPE forcing a non-AVX-512 kernel.
 TEST_CASE("OpenBLAS 0.3.34 coretype warning", "[openblas]") {
@@ -233,25 +286,4 @@ TEST_CASE("OpenBLAS 0.3.34 coretype warning", "[openblas]") {
   // not AMD, or no AVX-512
   REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", false, true));
   REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", true, false));
-}
-
-TEST_CASE("safe_sqrt round-off threshold (#309, decision 2)", "[math]") {
-  debug_set_debug_mode(false);
-  debug_set_no_check_mode(true);
-  // positive arguments: the ordinary square root, however small
-  REQUIRE(safe_sqrt(4.0) == 2.0);
-  REQUIRE(safe_sqrt(1e-30) == sqrt(1e-30));
-  REQUIRE(safe_sqrt(0.0) == 0.0);
-  // -1e-12 <= d < 0 is round-off of a true zero: the result is 0
-  REQUIRE(safe_sqrt(-1e-30) == 0.0);
-  REQUIRE(safe_sqrt(-1e-13) == 0.0);
-  REQUIRE(safe_sqrt(-1e-12) == 0.0);
-  // anything more negative is nan and counted for the end-of-run warning
-  size_t n0 = safe_sqrt_negative_count();
-  REQUIRE(std::isnan(safe_sqrt(-2e-12)));
-  REQUIRE(std::isnan(safe_sqrt(-1e-6)));
-  REQUIRE(std::isnan(safe_sqrt(-5e-4)));  // was sqrt(5e-4) with the 1e-3 rule
-  REQUIRE(std::isnan(safe_sqrt(-1.0)));
-  REQUIRE(safe_sqrt_negative_count() == n0 + 4);
-  REQUIRE(std::isnan(safe_sqrt(nan(""))));
 }
