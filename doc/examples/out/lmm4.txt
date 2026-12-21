@@ -42,7 +42,8 @@ chr	rs	ps	n_miss	allele1	allele0	af	beta	se	logl_H1	l_remle	l_mle	p_wald	p_lrt	p
 ##   chr 18 = 456 0 0 72 0 0 0 384
 ##   chr 19 = 302 0 0 40 0 0 0 262
 ## genotype block = 20000 SNPs
-**** WARNING: the relatedness matrix has 6 pair(s) of near-identical individuals (correlation above 0.99), e.g. analysed individuals 359 and 450: duplicated samples, clones or individuals of the same inbred strain. If they are duplicates, keep one of each pair (#72).
+**** WARNING: the relatedness matrix has 6 pair(s) of near-identical individuals (correlation above 0.99), e.g. analysed individuals 359 a \
+  nd 450: duplicated samples, clones or individuals of the same inbred strain. If they are duplicates, keep one of each pair (#72).
 **** INFO: Done.
 
 # output/mouse_hs1940_CD8_lmm.log.txt (null model)

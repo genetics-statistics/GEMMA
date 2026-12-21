@@ -8,4 +8,3 @@ $ gemma -bfile mouse_hs1940 -n 1 -k output/mouse_hs1940.cXX.txt -lmm 4 -threads 
 ##   threads        = 2
 ##   SNP threads    = 8
 ## genotype block   = 20000
-## Command Line Input = /nfs/roberts/project/pi_xz735/xz735/claude_work/gemma/runs/v08_examples1/src/bin/gemma -bfile mouse_hs1940 -n 1 -k output/mouse_hs1940.cXX.txt -lmm 4 -threads 8 -blas-threads 2 -mem-limit 1G -o mouse_threads 
