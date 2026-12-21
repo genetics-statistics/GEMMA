@@ -91,8 +91,21 @@ void LMM::CopyFromParam(PARAM &cPar) {
   snpInfo = cPar.snpInfo;
   setGWASnps = cPar.setGWASnps;
   n_threads = cPar.n_threads;
+  snp_block = cPar.snp_block > 0 ? cPar.snp_block : LMM_BATCH_SIZE;
 
   return;
+}
+
+size_t LMM::BlockColumns(size_t tested) const {
+  return std::max<size_t>(1, std::min(snp_block, tested));
+}
+
+// SNPs with indicator_snp != 0 (an upper bound of the tested SNPs; -loco <chr> tests fewer)
+static size_t count_tested(const vector<int> &indicator_snp) {
+  size_t c = 0;
+  for (int v : indicator_snp)
+    c += v != 0;
+  return c;
 }
 
 void LMM::CopyToParam(PARAM &cPar) {
@@ -1605,7 +1618,7 @@ void LMM::AnalyzeBimbamLines(const gsl_matrix *U, const gsl_vector *eval,
                              const gsl_matrix *UtW, const gsl_vector *Uty,
                              const std::vector<std::string> &lines,
                              const std::vector<std::string> &rs, const char *infilen) {
-  const size_t msize = LMM_BATCH_SIZE;
+  const size_t msize = BlockColumns(lines.size());
   const size_t inds = U->size1;
   gsl_matrix *Xlarge = gsl_matrix_safe_alloc(inds, msize);
   gsl_matrix *UtXlarge = gsl_matrix_safe_alloc(inds, msize);
@@ -1628,7 +1641,7 @@ void LMM::AnalyzePlinkRows(const gsl_matrix *U, const gsl_vector *eval,
                            const gsl_matrix *UtW, const gsl_vector *Uty,
                            const std::vector<unsigned char> &rows, size_t n_bit,
                            const std::vector<std::string> &rs) {
-  const size_t msize = LMM_BATCH_SIZE;
+  const size_t msize = BlockColumns(rs.size());
   const size_t inds = U->size1;
   gsl_matrix *Xlarge = gsl_matrix_safe_alloc(inds, msize);
   gsl_matrix *UtXlarge = gsl_matrix_safe_alloc(inds, msize);
@@ -1672,8 +1685,9 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   enforce(inds == ni_test);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
 
-  // Create a large matrix with LMM_BATCH_SIZE columns for batched processing
-  const size_t msize = LMM_BATCH_SIZE;
+  // Genotype blocks of up to snp_block tested SNPs (v08: -mem-limit), not wider than
+  // the number of tested SNPs
+  const size_t msize = BlockColumns(count_tested(indicator_snp));
   gsl_matrix *Xlarge = gsl_matrix_safe_alloc(inds, msize);
   gsl_matrix *UtXlarge = gsl_matrix_safe_alloc(inds, msize);
   enforce_msg(Xlarge && UtXlarge, "Xlarge memory check"); // just to be sure
@@ -1709,10 +1723,25 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     batch_rs.push_back(snp);
     return true;
   };
+  // The text is read in sub-blocks of `sub` lines, converted into the next columns of
+  // Xlarge, and the block is tested when it holds msize SNPs (v08): the blocks and the
+  // calls are those of v07, but only `sub` raw lines are held at a time, not msize.
+  const size_t sub = std::max<size_t>(256, 64 * (size_t)std::max(1, n_threads));
+  size_t filled = 0;
   GenoBlock blk;
-  while (t_end > 0 && rd.next(msize, num_snps, t_end - 1, take, blk)) {
-    ConvertBimbamLines(blk.lines, blk.size(), Xlarge, infilen);
-    TestColumns(U, Xlarge, UtXlarge, blk.size(), batch_rs, eval, UtW, Uty);
+  while (t_end > 0 &&
+         rd.next(std::min(sub, msize - filled), num_snps, t_end - 1, take, blk)) {
+    gsl_matrix_view X_next = gsl_matrix_submatrix(Xlarge, 0, filled, inds, blk.size());
+    ConvertBimbamLines(blk.lines, blk.size(), &X_next.matrix, infilen);
+    filled += blk.size();
+    if (filled == msize) {
+      TestColumns(U, Xlarge, UtXlarge, filled, batch_rs, eval, UtW, Uty);
+      batch_rs.clear();
+      filled = 0;
+    }
+  }
+  if (filled > 0) {
+    TestColumns(U, Xlarge, UtXlarge, filled, batch_rs, eval, UtW, Uty);
     batch_rs.clear();
   }
   ProgressBar("Reading SNPs", num_snps - 1, num_snps - 1);
@@ -1740,8 +1769,8 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
 
   gsl_matrix *Uab = gsl_matrix_alloc(U->size2, n_index);
 
-  // Create a large matrix.
-  size_t msize = LMM_BATCH_SIZE;
+  // Genotype blocks of up to snp_block tested SNPs (v08: -mem-limit)
+  size_t msize = BlockColumns(count_tested(indicator_snp));
   gsl_matrix *Xlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
@@ -2206,9 +2235,10 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector_view UtW_expand_env = gsl_matrix_column(UtW_expand, UtW->size2);
   gsl_blas_dgemv(CblasTrans, 1.0, U, env, 0.0, &UtW_expand_env.vector);
   // Block of SNPs tested together (-threads, v05)
-  gsl_matrix *Xblock = gsl_matrix_safe_alloc(U->size1, LMM_BATCH_SIZE);
-  std::vector<double> block_mean(LMM_BATCH_SIZE);
-  std::vector<std::string> block_rs(LMM_BATCH_SIZE);
+  const size_t gxe_block = BlockColumns(count_tested(indicator_snp)); // v08
+  gsl_matrix *Xblock = gsl_matrix_safe_alloc(U->size1, gxe_block);
+  std::vector<double> block_mean(gxe_block);
+  std::vector<std::string> block_rs(gxe_block);
   size_t nb = 0;
 
   // Start reading genotypes and analyze.
@@ -2325,9 +2355,10 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   gsl_vector_view UtW_expand_env = gsl_matrix_column(UtW_expand, UtW->size2);
   gsl_blas_dgemv(CblasTrans, 1.0, U, env, 0.0, &UtW_expand_env.vector);
   // Block of SNPs tested together (-threads, v05)
-  gsl_matrix *Xblock = gsl_matrix_safe_alloc(U->size1, LMM_BATCH_SIZE);
-  std::vector<double> block_mean(LMM_BATCH_SIZE);
-  std::vector<std::string> block_rs(LMM_BATCH_SIZE);
+  const size_t gxe_block = BlockColumns(count_tested(indicator_snp)); // v08
+  gsl_matrix *Xblock = gsl_matrix_safe_alloc(U->size1, gxe_block);
+  std::vector<double> block_mean(gxe_block);
+  std::vector<std::string> block_rs(gxe_block);
   size_t nb = 0;
 
   // Calculate n_bit and c, the number of bit for each SNP.

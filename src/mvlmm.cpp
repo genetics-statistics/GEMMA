@@ -94,8 +94,17 @@ void MVLMM::CopyFromParam(PARAM &cPar) {
   snpInfo = cPar.snpInfo;
 
   n_threads = cPar.n_threads;
+  snp_block = cPar.snp_block > 0 ? cPar.snp_block : LMM_BATCH_SIZE;
 
   return;
+}
+
+// Columns of the genotype blocks (v08): min(snp_block, SNPs with indicator_snp != 0), >= 1.
+static size_t block_columns(size_t snp_block, const vector<int> &indicator_snp) {
+  size_t c = 0;
+  for (int v : indicator_snp)
+    c += v != 0;
+  return std::max<size_t>(1, std::min(snp_block, c));
 }
 
 void MVLMM::CopyToParam(PARAM &cPar) {
@@ -3182,7 +3191,7 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   size_t dc_size = d_size * (c_size + 1), v_size = d_size * (d_size + 1) / 2;
 
   // Create a large matrix.
-  size_t msize = LMM_BATCH_SIZE;
+  size_t msize = block_columns(snp_block, indicator_snp); // v08: -mem-limit
   gsl_matrix *Xlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
@@ -3398,7 +3407,6 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   // values of the serial v0.98.5 code below (bimbam_line_to_x); a line the fast
   // converter rejects goes through that serial code, which reports the error.
   const int nt = n_threads > 1 ? n_threads : 1;
-  std::vector<std::string> lines(msize);
   auto convert_serial = [&](std::string ln, size_t col) {
     ch_ptr = strtok_safe((char *)ln.c_str(), " , \t");
     ch_ptr = strtok_safe(NULL, " , \t");
@@ -3438,16 +3446,18 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     gsl_vector_view Xlarge_col = gsl_matrix_column(Xlarge, col);
     gsl_vector_memcpy(&Xlarge_col.vector, x);
   };
-  auto batch_compute = [&](size_t l) {
+  // lines -> columns off, off + 1, ... of Xlarge (v08: called per sub-block of lines)
+  auto convert_lines = [&](const std::vector<std::string> &lines, size_t l, size_t off) {
     std::vector<char> bad(l, 0);
 #pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
     for (long k = 0; k < (long)l; k++)
       bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, false,
-                                 false, Xlarge->data + k, Xlarge->tda);
+                                 false, Xlarge->data + off + k, Xlarge->tda);
     for (size_t k = 0; k < l; k++)
       if (bad[k])
-        convert_serial(lines[k], k);
-
+        convert_serial(lines[k], off + k);
+  };
+  auto batch_compute = [&](size_t l) {
     gsl_matrix_view Xlarge_sub =
         gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
     gsl_matrix_view UtXlarge_sub =
@@ -3473,10 +3483,21 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
       t_end = t + 1;
   GenoBlock blk;
   auto take = [&](size_t t, const std::string *) { return indicator_snp[t] != 0; };
-  while (t_end > 0 && rd.next(msize, indicator_snp.size(), t_end - 1, take, blk)) {
-    lines.swap(blk.lines);
-    batch_compute(blk.size());
+  // sub-blocks of `sub` lines fill the msize-SNP block (v08; same blocks as v07, but
+  // only `sub` raw lines held at a time)
+  const size_t sub = std::max<size_t>(256, 64 * (size_t)nt);
+  size_t filled = 0;
+  while (t_end > 0 &&
+         rd.next(std::min(sub, msize - filled), indicator_snp.size(), t_end - 1, take, blk)) {
+    convert_lines(blk.lines, blk.size(), filled);
+    filled += blk.size();
+    if (filled == msize) {
+      batch_compute(filled);
+      filled = 0;
+    }
   }
+  if (filled > 0)
+    batch_compute(filled);
   cout << endl;
 
   infile.close();
@@ -3543,7 +3564,7 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   size_t dc_size = d_size * (c_size + 1), v_size = d_size * (d_size + 1) / 2;
 
   // Create a large matrix.
-  size_t msize = LMM_BATCH_SIZE;
+  size_t msize = block_columns(snp_block, indicator_snp); // v08: -mem-limit
   gsl_matrix *Xlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);

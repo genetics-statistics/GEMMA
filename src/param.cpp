@@ -24,6 +24,7 @@
 #include <string>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <sys/stat.h>
@@ -40,6 +41,7 @@
 #include "gemma_io.h"
 #include "mathfunc.h"
 #include "param.h"
+#include "lmm.h" // LMM_BATCH_SIZE
 #include "fastblas.h"
 
 using namespace std;
@@ -131,7 +133,8 @@ PARAM::PARAM(void)
       rho_scale(-1), logp_min(0.0), logp_max(0.0), logp_scale(-1), h_ngrid(10),
       rho_ngrid(10), s_min(0), s_max(300), w_step(100000), s_step(1000000),
       r_pace(10), w_pace(1000), n_accept(0), n_mh(10), geo_mean(2000.0),
-      randseed(-1), window_cm(0), window_bp(0), window_ns(0), n_block(200), n_threads(0), n_blas_threads(0),
+      randseed(-1), window_cm(0), window_bp(0), window_ns(0), n_block(200), n_threads(0), n_blas_threads(0), mem_limit(0), kbin(false),
+      snp_block(0),
       error(false), ni_subsample(0), n_cvt(1), n_cat(0), n_vc(1),
       time_total(0.0), time_G(0.0), time_eigen(0.0), time_UtX(0.0),
       time_UtZ(0.0), time_opt(0.0), time_Omega(0.0) {
@@ -2765,4 +2768,48 @@ void PARAM::UpdateSNP(const map<string, double> &mapRS2wA) {
   }
 
   return;
+}
+
+// Genotype block of the LMM, mvLMM and -loco all tests (v08): the X and UtX blocks hold
+// n x block doubles each (n = analysed individuals). Default: at most LMM_BATCH_SIZE
+// (20,000) SNPs and a 2 GiB budget for the two blocks, so the block stays 20,000 up to
+// n = 6,710. With -mem-limit SIZE the budget is SIZE minus K and U (2 n^2 doubles). The
+// per-SNP results do not depend on the block size (each column of UtX = U'x only depends
+// on its own SNP), so outputs are byte-identical for any block.
+void PARAM::SetSnpBlock() {
+  const double n = (double)ni_test, d = sizeof(double);
+  const double cap = LMM_BATCH_SIZE;
+  double budget = 2.0 * 1024 * 1024 * 1024;
+  if (mem_limit > 0) {
+    budget = (double)mem_limit - 2.0 * n * n * d;
+    if (budget < 2.0 * n * d) {
+      std::ostringstream msg;
+      msg << "-mem-limit " << mem_limit << " bytes is below the minimum for " << ni_test
+          << " analysed individuals: " << (size_t)(2.0 * n * n * d + 2.0 * n * d)
+          << " bytes (K and U, n x n each, plus a 1-SNP genotype block)";
+      gemma_fatal(msg.str());
+    }
+  }
+  snp_block = (size_t)std::min(cap, std::floor(budget / (2.0 * n * d)));
+  if (snp_block < 1)
+    snp_block = 1;
+}
+
+// -kbin (v08): the relatedness matrix as "GEMMAKIN", uint32 version 1, uint32 flags (1 =
+// lower triangle), uint64 n, then the n (n + 1) / 2 doubles K[i][j], j <= i, row by row;
+// little-endian (as written on x86-64/ARM64). Read by ReadFile_kin (gemma_io.cpp).
+void PARAM::WriteMatrixBinary(const gsl_matrix *K, const string suffix) {
+  const string file_str = path_out + "/" + file_out + "." + suffix + ".bin";
+  ofstream out(file_str.c_str(), ofstream::out | ofstream::binary);
+  enforce_msg(out, ("cannot write " + file_str).c_str());
+  const uint32_t version = 1, flags = 1;
+  const uint64_t n = K->size1;
+  out.write("GEMMAKIN", 8);
+  out.write((const char *)&version, sizeof(version));
+  out.write((const char *)&flags, sizeof(flags));
+  out.write((const char *)&n, sizeof(n));
+  for (size_t i = 0; i < K->size1; ++i)
+    out.write((const char *)gsl_matrix_const_ptr(K, i, 0), (i + 1) * sizeof(double));
+  out.close();
+  enforce_msg(out, ("error writing " + file_str).c_str());
 }

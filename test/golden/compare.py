@@ -61,7 +61,8 @@ NA = 'NA'  # missing value written by GEMMA; must match NA exactly
 # values describe the build, the machine or the run time rather than the results
 LOG_IGNORE_KEYS = frozenset([
     'GEMMA Version', 'Build profile', 'GCC version', 'GSL Version', 'OpenBlas', 'arch',
-    'threads', 'SNP threads', 'parallel type', 'Command Line Input', 'Date',
+    'threads', 'SNP threads', 'parallel type', 'genotype block', 'Command Line Input',
+    'Date',
     'Computation Time', 'total computation time', 'computation time break down',
     'time on calculating relatedness matrix', 'time on eigen-decomposition',
     'time on calculating UtX', 'time on optimization', 'time on proposal',

@@ -62,6 +62,7 @@ public:
   double time_UtX; // Time spent on optimization iterations.
   double time_opt; // Time spent on optimization iterations.
   int n_threads;   // -threads: workers for the per-SNP tests (v05)
+  size_t snp_block; // genotype block in SNPs (v08: -mem-limit; default LMM_BATCH_SIZE)
 
   // Indicator for individuals (phenotypes): 0 missing, 1
   // available for analysis.
