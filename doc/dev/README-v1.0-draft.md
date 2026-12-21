@@ -20,20 +20,34 @@ actively developed and maintained in this repository.
 
 ## What's new in 1.0
 
-<!-- TODO(1.0): confirm each bullet against RELEASE-NOTES.md before release -->
+<!-- Matches doc/manual-1.0/whatsnew.tex and RELEASE-NOTES.md; confirm before release. -->
 
-- **Faster:** multithreaded kinship and association tests (`-threads N`), faster file
-  reading, and lower memory use. Results match 0.98.5 (within floating-point tolerance)
-  except for documented bug fixes.
-- **More input formats:** VCF/BCF, BGEN and PLINK 2 (`.pgen`), in addition to BIMBAM and PLINK 1 (`.bed`).
-- **Built-in LOCO:** leave-one-chromosome-out analysis for all input formats in a single run.
-- **Clearer messages:** input errors point to the file, line and column, and the log
-  reports how many SNPs and individuals each filter removed.
-- **Bug fixes:** including Windows line endings, files without a final newline, and
-  failed fits that previously reported values from another SNP. See
-  [RELEASE-NOTES.md](RELEASE-NOTES.md) for the full list, including every fix that changes output values.
-- **R and Python wrappers** that run GEMMA and return data frames.
-- **Fully backward compatible:** existing commands, input files and output columns work unchanged.
+- **Faster:** per-SNP tests of the univariate and multivariate LMM in parallel
+  (`-threads N`), separate control of OpenBLAS threads (`-blas-threads N`), parallel
+  genotype parsing, a kinship (`-gk`) memory leak fixed, and lower memory use with a
+  configurable budget (`-mem-limit 8G`).
+- **Built-in LOCO:** `-loco all` runs leave-one-chromosome-out association for every
+  chromosome in one run (PLINK or BIMBAM input; `-loco-gk 2` for standardised matrices).
+  `-loco <chr>` now works with PLINK input.
+- **Many phenotypes:** `-n-each 1-100` runs the univariate LMM for each phenotype in one
+  pass over the genotypes. <!-- TODO(1.0): pending Xiang's approval (needs-xiang) -->
+- **Binary relatedness matrices:** `-kbin` writes exact, smaller kinship files; `-k`
+  reads text or binary.
+- **Clearer messages:** a report of the SNPs removed by each filter (total and per
+  chromosome), a note on which allele `beta` refers to (`allele1`, the counted allele),
+  pre-flight warnings (collinear covariates, constant phenotypes, near-identical
+  individuals, ...), an end-of-run warning summary, errors that name the file and line,
+  `--help [topic]` and `--version`.
+- **Bug fixes**, including Windows line endings, files without a final newline, gzipped
+  annotation files, `-gxe` with BIMBAM input, and failed fits that previously reported
+  values from another SNP. See [RELEASE-NOTES.md](RELEASE-NOTES.md) for the full list,
+  including every fix that changes output values.
+- **Backward compatible:** existing commands, input files and output columns work
+  unchanged; results match 0.98.5 except for the documented fixes.
+
+<!-- TODO(1.0): VCF/BCF, BGEN and PLINK 2 (.pgen) input, and the R and Python wrappers,
+     are in the 1.0 scope (CLAUDE.md decision 5) but not implemented yet. Add them here
+     only when they ship. -->
 
 ## Key features
 
@@ -61,12 +75,13 @@ Pick one:
 | Docker <!-- TODO(1.0): confirm image name --> | `docker run --rm -v "$PWD":/data -w /data ghcr.io/genetics-statistics/gemma gemma -h` |
 | Pre-built binaries | Download from [Releases](https://github.com/genetics-statistics/GEMMA/releases) (Linux x86_64/aarch64, macOS arm64/x86_64) |
 
-Package-manager versions may lag behind the latest release; check with `gemma -h`.
+Package-manager versions may lag behind the latest release; check with `gemma --version`.
 
 ### Building from source
 
-Dependencies: a C++17 compiler, GSL 2.x, OpenBLAS (or another BLAS/LAPACK) and zlib.
-Optional: htslib for VCF/BCF input. <!-- TODO(1.0): confirm optional dependencies -->
+Dependencies: a C++11 compiler (GCC or Clang), GSL 2.x, OpenBLAS (or another
+BLAS/LAPACK) and zlib. OpenMP is used for `-threads` when the compiler supports it
+(`make WITH_OPENMP=0` to build without). <!-- TODO(1.0): add optional dependencies if VCF/BGEN input ships -->
 
 ```sh
 # Ubuntu/Debian
@@ -80,48 +95,43 @@ make -j          # binary is written to bin/gemma
 make check       # run the test suite
 ```
 
-See [INSTALL.md](INSTALL.md) for build options (static builds, alternative BLAS libraries,
-optional input formats).
+See [INSTALL.md](INSTALL.md) for build options (static builds, alternative BLAS libraries)
+and known issues (OpenBLAS 0.3.34 on AMD Zen 4/5).
 
 ## Quick start
 
-The example data are in [`example/`](example/).
+The example data are in [`example/`](example/). Run from that folder; results go to
+`output/`.
 
 ```sh
 # 1. Relatedness (kinship) matrix
-gemma -g example/mouse_hs1940.geno.txt.gz -p example/mouse_hs1940.pheno.txt \
-      -gk -o mouse_hs1940
+gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -gk 1 -o mouse_hs1940
 
-# 2. Univariate LMM association test for phenotype 1
-gemma -g example/mouse_hs1940.geno.txt.gz -p example/mouse_hs1940.pheno.txt -n 1 \
-      -a example/mouse_hs1940.anno.txt -k output/mouse_hs1940.cXX.txt \
-      -lmm 4 -o mouse_hs1940_CD8_lmm
+# 2. Univariate LMM, all three tests, 4 threads
+gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 1 -a mouse_hs1940.anno.txt -k output/mouse_hs1940.cXX.txt -lmm 4 -threads 4 -o mouse_hs1940_CD8_lmm
+
+# 3. Leave-one-chromosome-out for every chromosome (PLINK input, no -k needed)
+gemma -bfile mouse_hs1940 -n 1 -loco all -lmm 4 -threads 4 -o mouse_hs1940_loco
+
+# 4. Multivariate LMM for phenotypes 1 and 6
+gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 1 6 -a mouse_hs1940.anno.txt -k output/mouse_hs1940.cXX.txt -lmm 1 -threads 4 -o mouse_hs1940_CD8MCH_mvlmm
 ```
 
-Results are written to `output/`: `*.assoc.txt` holds one row per SNP, and `*.log.txt`
-records the command, settings, filter counts and variance-component estimates.
+Results are written to `output/`: `*.assoc.txt` holds one row per SNP (`beta` is the
+effect per copy of `allele1`), and `*.log.txt` records the command, settings, filter
+counts, null-model estimates and warnings.
 
-With PLINK files, replace `-g ... -p ... -a ...` with `-bfile prefix`.
-
-<!-- TODO(1.0): confirm final flag names for the new features below -->
-
-```sh
-# Use 8 threads
-gemma -bfile mydata -k output/mydata.cXX.txt -lmm 4 -threads 8 -o run1
-
-# Leave-one-chromosome-out in a single run
-gemma -bfile mydata -lmm 4 -loco all -threads 8 -o run_loco
-
-# VCF input (uses dosages from the DS field if present, otherwise GT)
-gemma -vcf mydata.vcf.gz -p pheno.txt -lmm 4 -k output/mydata.cXX.txt -o run_vcf
-```
-
-Run `gemma -h` for an overview of options, or `gemma -h N` for help on a specific topic.
+Run `gemma -h` for the help topics and `gemma -h 8` for the LMM options (including
+`-threads`, `-blas-threads`, `-loco all`, `-n-each` and `-mem-limit`).
 
 ## Documentation
 
-- [User manual](doc/manual.pdf): models, options, input and output formats.
-- Documentation website: quick start, FAQ, output-column reference. <!-- TODO(1.0): add URL -->
+- [User manual](doc/manual.pdf) (source `doc/manual.tex` and `doc/manual-1.0/`): models,
+  input formats, every option, output columns and log keys, a practical guide (choice of
+  test, threads and memory, LOCO, covariates, binary traits), FAQ and migration notes from
+  0.98.
+- Documentation website (GitHub Pages, from [`docs/`](docs/)): quick start and
+  [FAQ](docs/faq.md). <!-- TODO(1.0): add the Pages URL once Pages is enabled -->
 - [Detailed example with HS mouse data](example/demo.txt).
 - [Tutorial on GEMMA for genome-wide association analysis](https://github.com/rcc-uchicago/genetic-data-analysis-2).
 
