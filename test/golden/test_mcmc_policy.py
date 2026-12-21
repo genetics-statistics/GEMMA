@@ -260,9 +260,15 @@ class Rules(unittest.TestCase):
                                       'bslmm1_mouse_k': 'bslmm-linear',
                                       'bslmm3_mouse': 'bslmm-structure',
                                       'predict1_mouse': 'predict',
-                                      # v07 task 6: bv correlation 0.990 on the CI kernels
-                                      'bslmm1_human': 'bslmm-structure'})
+                                      # v08 (decision 4): -s 5000; bv r 0.9977-0.9979 on
+                                      # the CI kernels (0.990 with -s 1000)
+                                      'bslmm1_human': 'bslmm-linear'})
         self.assertNotIn('bslmm2_mouse', self.rules)  # deterministic: exact everywhere
+
+    def test_bslmm1_human_chain_length(self):
+        # decision 4 (Xiang, 2026-12-21): the longer chain makes bv.txt pass r >= 0.995
+        cases = {c['id']: c for c in R.load_cases(os.path.join(HERE, 'cases.tsv'))}
+        self.assertIn('-s 5000', cases['bslmm1_human']['args'])
 
     def test_reference_toolchain_is_exact(self):
         self.assertIsNone(R.mcmc_kind('bslmm1_mouse', self.rules, reference=True))
