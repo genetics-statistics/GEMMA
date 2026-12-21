@@ -1612,6 +1612,8 @@ void LMM::TestColumns(const gsl_matrix *U, gsl_matrix *Xlarge, gsl_matrix *UtXla
 
   gsl_matrix_set_zero(Xlarge);
   TestBatch(&UtXlarge_sub.matrix, l, rs, eval, UtW, Uty);
+  for (auto &co : co_tests) // -n-each (v08): the same UtX for the other phenotypes
+    co.first->TestBatch(&UtXlarge_sub.matrix, l, rs, eval, UtW, co.second);
 }
 
 void LMM::AnalyzeBimbamLines(const gsl_matrix *U, const gsl_vector *eval,

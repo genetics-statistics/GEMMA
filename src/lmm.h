@@ -70,6 +70,9 @@ public:
   size_t n_cvt;
   int n_threads;   // -threads: worker threads for the per-SNP tests (v05)
   size_t snp_block; // genotype block in SNPs (v08: -mem-limit; default LMM_BATCH_SIZE)
+  // -n-each (v08): further phenotypes tested on the same UtX blocks, each with its own LMM
+  // (null model, results) and Uty; TestColumns runs their TestBatch after this one's
+  std::vector<std::pair<LMM *, const gsl_vector *>> co_tests;
   // columns of the genotype blocks for `tested` SNPs: min(snp_block, tested), >= 1 (v08)
   size_t BlockColumns(size_t tested) const;
   double time_UtX; // Time spent on optimization iterations.

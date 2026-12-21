@@ -119,6 +119,12 @@ bug fixes listed here; every change is recorded with its cases in
   parsing); `-k` reads text or binary files. Results with a binary K can differ from those
   with the text K in the last digits (the text has 10 significant digits). Text stays the
   default.
+* `-n-each COLS` (v08, needs Xiang's approval): univariate `-lmm 1/2/3/4` for many phenotypes
+  in one run (`-n-each 1-100`; lists and ranges). The genotypes are read, K eigen-decomposed
+  and UtX computed once; each phenotype gets its own null model and tests and its own
+  `prefix.p<col>.assoc.txt`, byte-identical to a run with `-n <col>`; `prefix.pheno_null.txt`
+  has the null models. The phenotypes must have the same missing individuals. `-n 1 2`
+  stays the multivariate LMM.
 * `--help [topic]` and `--version`.
 
 ### Code

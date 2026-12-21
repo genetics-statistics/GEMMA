@@ -59,6 +59,7 @@ extern "C" {
 #include "lm.h"
 #include "lmm.h"
 #include "loco.h"
+#include "lmm_each.h"
 #include "mathfunc.h"
 #include "mvlmm.h"
 #include "prdt.h"
@@ -759,6 +760,21 @@ void GEMMA::PrintHelp(size_t option) {
     cout << "                          "
          << " BLAS runs in one thread when -threads > 1. BSLMM results depend on it"
          << endl;
+    cout << " -n-each   [cols]         "
+         << " univariate LMM for each listed phenotype column in one run, e.g."
+         << endl;
+    cout << "                          "
+         << " -n-each 1-100 (lists and ranges). Genotypes, K's eigendecomposition and"
+         << endl;
+    cout << "                          "
+         << " UtX are computed once. Output prefix.p<col>.assoc.txt (identical to a run"
+         << endl;
+    cout << "                          "
+         << " with -n <col>) and prefix.pheno_null.txt (null models). The phenotypes"
+         << endl;
+    cout << "                          "
+         << " must have the same missing individuals. -n 1 2 is the multivariate LMM"
+         << endl;
     cout << " -mem-limit [size]        "
          << " memory budget for the genotype blocks of -lmm, multivariate -lmm and"
          << endl;
@@ -1264,7 +1280,34 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       str.clear();
       str.assign(argv[i]);
       cPar.k_mode = atoi(str.c_str());
+    } else if (strcmp(argv[i], "-n-each") == 0) { // v08: phenotypes, list/ranges
+      vector<size_t> cols;
+      while (argv[i + 1] != NULL && argv[i + 1][0] != '-') {
+        ++i;
+        str.assign(argv[i]);
+        size_t dash = str.find('-');
+        char *e1 = NULL, *e2 = NULL;
+        long a = strtol(str.c_str(), &e1, 10), b = a;
+        bool ok = e1 != str.c_str();
+        if (ok && dash != string::npos) {
+          ok = (size_t)(e1 - str.c_str()) == dash;
+          b = strtol(str.c_str() + dash + 1, &e2, 10);
+          ok = ok && *e2 == '\0' && e2 != str.c_str() + dash + 1;
+        } else {
+          ok = ok && *e1 == '\0';
+        }
+        if (!ok || a < 1 || b < a)
+          gemma_fatal("-n-each takes phenotype columns and ranges such as 1 2 5-10, got '" +
+                      str + "'");
+        for (long c = a; c <= b; c++)
+          cols.push_back((size_t)c);
+      }
+      if (cols.empty())
+        gemma_fatal("-n-each needs at least one phenotype column, e.g. -n-each 1-100");
+      cPar.p_column = cols;
+      cPar.n_each = true;
     } else if (strcmp(argv[i], "-n") == 0) { // set pheno column (list/range)
+      cPar.n_option = true;
       (cPar.p_column).clear();
       while (argv[i + 1] != NULL && argv[i + 1][0] != '-') {
         ++i;
@@ -3199,6 +3242,9 @@ void GEMMA::BatchRun(PARAM &cPar) {
           }
           cLmm.WriteFiles();
           cLmm.CopyToParam(cPar);
+        } else if (cPar.n_each) {
+          debug_msg("fit LMM for each phenotype (-n-each)");
+          LmmEach(cPar, U, eval, UtW, W, Y);
         } else {
           debug_msg("fit mvLMM (multiple phenotypes)");
           check_mvlmm_sample_size(cPar.ni_test, cPar.n_ph, cPar.n_cvt);
@@ -3781,7 +3827,10 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
             << cPar.logl_remle_H0 << endl;
     outfile << "## MLE log-likelihood in the null model = " << cPar.logl_mle_H0
             << endl;
-    if (cPar.n_ph == 1) {
+    if (cPar.n_each) { // v08: one null model per phenotype
+      outfile << "## -n-each: null models per phenotype in " << cPar.file_out
+              << ".pheno_null.txt" << endl;
+    } else if (cPar.n_ph == 1) {
       // outfile<<"## lambda REMLE estimate in the null (linear mixed) model =
       // "<<cPar.l_remle_null<<endl;
       // outfile<<"## lambda MLE estimate in the null (linear mixed) model =
