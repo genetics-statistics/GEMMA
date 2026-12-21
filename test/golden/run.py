@@ -116,6 +116,9 @@ def materialise_data(data_dir, out):
     dst = os.path.join(out, '_data')
     os.makedirs(dst, exist_ok=True)
     for name in os.listdir(data_dir):
+        if name.endswith('.bed'):  # binary PLINK genotypes (v07): copied unchanged
+            shutil.copyfile(os.path.join(data_dir, name), os.path.join(dst, name))
+            continue
         with open(os.path.join(data_dir, name)) as f:
             text = f.read()
         with open(os.path.join(dst, name), 'w') as f:
