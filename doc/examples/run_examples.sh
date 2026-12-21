@@ -10,6 +10,8 @@
 # The manual's example sections \input these files, so the manual always shows what the
 # current build prints. Timings and dates in the outputs differ from run to run.
 set -u
+# lines longer than 140 characters are wrapped for the PDF; " \" marks a continued line
+wrap140() { awk '{ while (length($0) > 140) { print substr($0, 1, 138) " \\"; $0 = "  " substr($0, 139) } print }'; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${1:-$ROOT/doc/examples/out}
 G=$ROOT/bin/gemma
@@ -36,14 +38,14 @@ show() {
 }
 # screen NAME PATTERN: lines of the screen output matching PATTERN (no progress bars)
 screen() {
-  tr '\r' '\n' < "$W/$1.screen" | grep -v '^ *[0-9]*%$\|=====' | grep -E "$2" | fold -w 140 >> "$OUT/$1.txt"
+  tr '\r' '\n' < "$W/$1.screen" | grep -v '^ *[0-9]*%$\|=====' | grep -E "$2" | wrap140 >> "$OUT/$1.txt"
 }
 headn() { # NAME FILE N : first N lines of a result file, long lines cut
-  head -n "$3" "$2" | fold -w 140 >> "$OUT/$1.txt"
+  head -n "$3" "$2" | wrap140 >> "$OUT/$1.txt"
 }
 logkeys() { # NAME LOG PATTERN
   grep -E "$3" "$2" | sed "s#Command Line Input = [^ ]*/gemma #Command Line Input = gemma #" |
-    fold -w 140 >> "$OUT/$1.txt"
+    wrap140 >> "$OUT/$1.txt"
 }
 rm -f "$OUT"/*.txt
 
