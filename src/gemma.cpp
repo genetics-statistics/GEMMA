@@ -643,7 +643,7 @@ void GEMMA::PrintHelp(size_t option) {
          << " write K as a binary file (prefix.cXX.bin / .sXX.bin: exact doubles,"
          << endl;
     cout << "                          "
-         << " lower triangle, about half the size of the text file); -k reads both"
+         << " lower triangle: 4 n^2 bytes, about 1/4 of the text file); -k reads both"
          << endl;
     cout << "                          "
          << " formats. Results can differ from the text K in the last digits (the"
