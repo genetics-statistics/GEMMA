@@ -98,6 +98,7 @@ int main(int argc, char *argv[]) {
   }
 
   check_openblas_known_issues();
+  apply_blas_threads(cPar);
   cGemma.BatchRun(cPar);
 
   if (cPar.error == true) {

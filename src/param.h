@@ -227,6 +227,8 @@ public:
   // vc-related parameters.
   size_t n_block;
   int n_threads; // -threads (v05); 0 until Assign sets the default
+  int n_blas_threads; // -blas-threads (v08): OpenBLAS threads outside the per-SNP
+                      // regions; 0 = keep the environment's
 
   // Summary statistics.
   bool error;

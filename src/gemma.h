@@ -76,5 +76,6 @@ bool openblas_coretype_issue(const std::string &openblas_config, const char *cor
                              bool cpu_amd, bool cpu_avx512f);
 // Warns (once, at start-up) when openblas_coretype_issue holds on this machine.
 void check_openblas_known_issues();
+void apply_blas_threads(const PARAM &cPar);
 
 #endif

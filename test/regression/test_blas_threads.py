@@ -9,6 +9,7 @@ counts at the start of a run, and the log records both (`threads` in the OpenBLA
 `SNP threads`). Results with the same BLAS thread count do not depend on -threads.
 Builds without OpenBLAS accept the option, warn and ignore it.
 """
+import os
 import re
 import subprocess
 import unittest
@@ -47,8 +48,10 @@ class BlasThreads(GemmaTest):
         p = self.gemma(['-bfile', 'd', '-gk', '1'], 'k2', env={'OPENBLAS_NUM_THREADS': '2'})
         if not self.openblas('k2'):
             return
-        self.assertEqual(self.log_value('k2', 'threads'), '2')
-        self.assertIn('BLAS 2 (OPENBLAS_NUM_THREADS)', self.thread_line(p))
+        # OpenBLAS caps the environment's count at the CPUs available to the process
+        want = str(min(2, len(os.sched_getaffinity(0))))
+        self.assertEqual(self.log_value('k2', 'threads'), want)
+        self.assertIn('BLAS %s (OPENBLAS_NUM_THREADS)' % want, self.thread_line(p))
 
     def test_both_counts_logged_and_results_identical(self):
         make_fileset(self, 'd')

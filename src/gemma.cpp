@@ -31,6 +31,7 @@
 extern "C" {
   // these functions are defined in cblas.h - but if we include that we
   // conflicts with other BLAS includes (GSL)
+  void openblas_set_num_threads(int num_threads);
   int openblas_get_num_threads(void);
   int openblas_get_parallel(void);
   char* openblas_get_config(void);
@@ -735,6 +736,18 @@ void GEMMA::PrintHelp(size_t option) {
     cout << " -threads  [num]          "
          << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
             " if set, else 1); results do not depend on it" << endl;
+    cout << " -blas-threads [num]      "
+         << " number of OpenBLAS threads for the work outside the per-SNP tests"
+         << endl;
+    cout << "                          "
+         << " (kinship, eigendecomposition, UtX, BSLMM; default: the environment's,"
+         << endl;
+    cout << "                          "
+         << " OPENBLAS_NUM_THREADS, else OpenBLAS's own). Inside the per-SNP tests"
+         << endl;
+    cout << "                          "
+         << " BLAS runs in one thread when -threads > 1. BSLMM results depend on it"
+         << endl;
     cout << endl;
   }
 
@@ -1803,6 +1816,15 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       cPar.n_threads = atoi(str.c_str());
       if (cPar.n_threads < 1)
         gemma_fatal("-threads needs a number of threads of at least 1, got '" + str + "'");
+    } else if (strcmp(argv[i], "-blas-threads") == 0) {
+      // v08 (decision 8): OpenBLAS threads outside the per-SNP regions
+      str = (argv[i + 1] == NULL) ? "" : argv[i + 1];
+      char *end = NULL;
+      long v = str.empty() ? 0 : strtol(str.c_str(), &end, 10);
+      if (str.empty() || *end != '\0' || v < 1 || v > 4096)
+        gemma_fatal("-blas-threads needs a number of threads of at least 1, got '" + str + "'");
+      ++i;
+      cPar.n_blas_threads = (int)v;
     } else if (strcmp(argv[i], "-debug") == 0) {
       // cPar.mode_debug = true;
       debug_set_debug_mode(true);
@@ -1880,6 +1902,30 @@ void check_openblas_known_issues() {
                    "CPUs with AVX-512 (Zen 4/5). Unset OPENBLAS_CORETYPE, or set "
                    "OPENBLAS_L2_SIZE to 2048, or use OpenBLAS 0.3.33 or 0.3.35 or later "
                    "(see INSTALL.md, Known issues)");
+#endif
+}
+
+// -blas-threads (v08, decision 8) and the start-of-run line with both thread counts.
+void apply_blas_threads(const PARAM &cPar) {
+#ifdef OPENBLAS
+  string source;
+  if (cPar.n_blas_threads > 0) {
+    openblas_set_num_threads(cPar.n_blas_threads);
+    source = "-blas-threads";
+  } else {
+    const char *e = getenv("OPENBLAS_NUM_THREADS");
+    source = (e && atoi(e) > 0) ? "OPENBLAS_NUM_THREADS"
+                                : "OpenBLAS default: OMP_NUM_THREADS or the CPU count";
+  }
+  cout << "## threads: per-SNP tests " << cPar.n_threads << " (-threads), BLAS "
+       << openblas_get_num_threads() << " (" << source << ")" << endl;
+#else
+  if (cPar.n_blas_threads > 0)
+    warning_msg("this GEMMA was not built with OpenBLAS; -blas-threads "
+                << cPar.n_blas_threads
+                << " is ignored (set your BLAS library's own thread variable)");
+  cout << "## threads: per-SNP tests " << cPar.n_threads
+       << " (-threads), BLAS: set by the BLAS library" << endl;
 #endif
 }
 
