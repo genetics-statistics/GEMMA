@@ -1,0 +1,6 @@
+$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 1 6 -a mouse_hs1940.anno.txt -k output/mouse_hs1940.cXX.txt -lmm 1 -threads 4 -o mouse_hs1940_CD8MCH_mvlmm
+
+# output/mouse_hs1940_CD8MCH_mvlmm.assoc.txt (first 3 lines)
+chr	rs	ps	n_miss	allele1	allele0	af	beta_1	beta_2	Vbeta_1_1	Vbeta_1_2	Vbeta_2_2	p_wald
+1	rs3683945	3197400	0	A	G	0.451	-9.611213e-02	8.165302e-02	3.966873e-03	-2.526118e-04	5.540032e-03	1.862363e-01
+1	rs3707673	3407393	0	G	A	0.451	-8.464470e-02	7.130876e-02	3.986286e-03	-2.593467e-04	5.571616e-03	2.757067e-01

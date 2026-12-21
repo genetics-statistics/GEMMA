@@ -1,0 +1,39 @@
+$ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_cov.txt -a BXD_snps.txt -k output/BXD.cXX.txt -lmm 4 -maf 0.05 -o BXD_lmm
+## threads: per-SNP tests 1 (-threads), BLAS 1 (OPENBLAS_NUM_THREADS)
+**** WARNING: The maximum genotype value is not 2.0 - this is not the BIMBAM standard and will skew l_lme and effect sizes
+## number of total individuals = 198
+## number of analyzed individuals = 67
+## number of covariates = 3
+## number of phenotypes = 1
+## number of total SNPs/var        =     7320
+## number of analyzed SNPs         =     7317
+## SNPs removed by each filter (a SNP is counted once, at the first filter it fails):
+##   not in the -snps list = 0
+##   missingness above -miss 0.05 = 0
+##   minor allele frequency below -maf 0.05 = 0
+##   monomorphic = 0
+##   r2 with the covariates above -r2 0.9999 = 3
+##   analyzed after filtering = 7317
+## analyzed SNPs with allele1 frequency above 0.5 = 0
+## SNPs per chromosome (total, then removed by -snps, -miss, -maf, monomorphic, -hwe, -r2, then analyzed):
+##   chr 1 = 636 0 0 0 0 0 3 633
+##   chr 2 = 583 0 0 0 0 0 0 583
+##   chr 3 = 431 0 0 0 0 0 0 431
+##   chr 4 = 460 0 0 0 0 0 0 460
+##   chr 5 = 470 0 0 0 0 0 0 470
+##   chr 6 = 449 0 0 0 0 0 0 449
+##   chr 7 = 437 0 0 0 0 0 0 437
+##   chr 8 = 319 0 0 0 0 0 0 319
+##   chr 9 = 447 0 0 0 0 0 0 447
+##   chr 10 = 317 0 0 0 0 0 0 317
+##   chr 11 = 375 0 0 0 0 0 0 375
+##   chr 12 = 308 0 0 0 0 0 0 308
+##   chr 13 = 244 0 0 0 0 0 0 244
+##   chr 14 = 281 0 0 0 0 0 0 281
+##   chr 15 = 247 0 0 0 0 0 0 247
+##   chr 16 = 272 0 0 0 0 0 0 272
+##   chr 17 = 291 0 0 0 0 0 0 291
+##   chr 18 = 250 0 0 0 0 0 0 250
+##   chr 19 = 310 0 0 0 0 0 0 310
+##   chr X = 193 0 0 0 0 0 0 193
+## genotype block = 20000 SNPs

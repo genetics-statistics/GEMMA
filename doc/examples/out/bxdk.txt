@@ -1,0 +1,1 @@
+$ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -gk 1 -o BXD

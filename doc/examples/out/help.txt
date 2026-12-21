@@ -1,0 +1,16 @@
+$ gemma -h 8
+ -threads  [num]           number of threads for the per-SNP tests (default: OMP_NUM_THREADS if set, else 1); results do not depend on it
+ -blas-threads [num]       number of OpenBLAS threads for the work outside the per-SNP tests
+                           (kinship, eigendecomposition, UtX, BSLMM; default: the environment's,
+                           OPENBLAS_NUM_THREADS, else OpenBLAS's own). Inside the per-SNP tests
+                           BLAS runs in one thread when -threads > 1. BSLMM results depend on it
+ -n-each   [cols]          univariate LMM for each listed phenotype column in one run, e.g.
+                           -n-each 1-100 (lists and ranges). Genotypes, K's eigendecomposition and
+                           UtX are computed once. Output prefix.p<col>.assoc.txt (identical to a run
+                           with -n <col>) and prefix.pheno_null.txt (null models). The phenotypes
+                           must have the same missing individuals. -n 1 2 is the multivariate LMM
+ -mem-limit [size]         memory budget for the genotype blocks of -lmm, multivariate -lmm and
+                           -loco all, e.g. 8G or 512M (plain number: GB). Block = (size - 2 n^2 x 8
+                           bytes) / (2 n x 8) SNPs, at most 20,000 (n: analysed individuals). The
+                           default budget is 2 GB for the blocks. Results do not depend on it
+

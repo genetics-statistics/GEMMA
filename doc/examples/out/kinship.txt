@@ -1,0 +1,25 @@
+$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -gk 1 -o mouse_hs1940
+
+# output/mouse_hs1940.cXX.txt: 1940 x 1940, first 3 rows and columns
+0.3350589588	-0.02272259412	0.0103535287
+-0.02272259412	0.3035959579	-0.02537616406
+0.0103535287	-0.02537616406	0.3536103511
+
+# screen
+## threads: per-SNP tests 1 (-threads), BLAS 1 (OPENBLAS_NUM_THREADS)
+## number of total individuals = 1940
+## number of analyzed individuals = 1410
+## number of covariates = 1
+## number of phenotypes = 1
+## number of total SNPs/var        =    12226
+## number of analyzed SNPs         =    10768
+## SNPs removed by each filter (a SNP is counted once, at the first filter it fails):
+##   not in the -snps list = 0
+##   missingness above -miss 0.05 = 0
+##   minor allele frequency below -maf 0.01 = 1458
+##   monomorphic = 0
+##   analyzed after filtering = 10768
+## analyzed SNPs with allele1 frequency above 0.5 = 62
+## SNPs per chromosome (total, then removed by -snps, -miss, -maf, monomorphic, -hwe, -r2, then analyzed):
+##   chr -9 = 12226 0 0 1458 0 0 0 10768
+**** INFO: Done.

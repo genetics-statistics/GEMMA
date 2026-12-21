@@ -1,0 +1,58 @@
+$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 1 -a mouse_hs1940.anno.txt -k output/mouse_hs1940.cXX.txt -lmm 4 -threads 4 -o mouse_hs1940_CD8_lmm
+
+# output/mouse_hs1940_CD8_lmm.assoc.txt (first 4 lines)
+chr	rs	ps	n_miss	allele1	allele0	af	beta	se	logl_H1	l_remle	l_mle	p_wald	p_lrt	p_score
+1	rs3683945	3197400	0	A	G	0.443	-7.788665e-02	6.193502e-02	-1.583931e+03	4.317993e+00	4.312281e+00	2.087616e-01	2.085491e-01	2.092064e-01
+1	rs3707673	3407393	0	G	A	0.443	-6.654282e-02	6.210234e-02	-1.584148e+03	4.316144e+00	4.310280e+00	2.841271e-01	2.840289e-01	2.848479e-01
+1	rs6269442	3492195	0	A	G	0.365	-5.344241e-02	5.377464e-02	-1.584228e+03	4.323611e+00	4.323805e+00	3.204804e-01	3.202466e-01	3.206926e-01
+
+# screen (filter report and summary)
+## threads: per-SNP tests 4 (-threads), BLAS 1 (OPENBLAS_NUM_THREADS)
+## number of total individuals = 1940
+## number of analyzed individuals = 1410
+## number of covariates = 1
+## number of phenotypes = 1
+## number of total SNPs/var        =    12226
+## number of analyzed SNPs         =    10768
+## SNPs removed by each filter (a SNP is counted once, at the first filter it fails):
+##   not in the -snps list = 0
+##   missingness above -miss 0.05 = 0
+##   minor allele frequency below -maf 0.01 = 1458
+##   monomorphic = 0
+##   analyzed after filtering = 10768
+## analyzed SNPs with allele1 frequency above 0.5 = 62
+## SNPs per chromosome (total, then removed by -snps, -miss, -maf, monomorphic, -hwe, -r2, then analyzed):
+##   chr 1 = 1044 0 0 94 0 0 0 950
+##   chr 2 = 948 0 0 122 0 0 0 826
+##   chr 3 = 857 0 0 63 0 0 0 794
+##   chr 4 = 778 0 0 37 0 0 0 741
+##   chr 5 = 770 0 0 172 0 0 0 598
+##   chr 6 = 709 0 0 54 0 0 0 655
+##   chr 7 = 658 0 0 71 0 0 0 587
+##   chr 8 = 615 0 0 70 0 0 0 545
+##   chr 9 = 630 0 0 67 0 0 0 563
+##   chr 10 = 481 0 0 106 0 0 0 375
+##   chr 11 = 706 0 0 35 0 0 0 671
+##   chr 12 = 550 0 0 42 0 0 0 508
+##   chr 13 = 573 0 0 91 0 0 0 482
+##   chr 14 = 590 0 0 114 0 0 0 476
+##   chr 15 = 527 0 0 69 0 0 0 458
+##   chr 16 = 497 0 0 42 0 0 0 455
+##   chr 17 = 535 0 0 97 0 0 0 438
+##   chr 18 = 456 0 0 72 0 0 0 384
+##   chr 19 = 302 0 0 40 0 0 0 262
+## genotype block = 20000 SNPs
+**** WARNING: the relatedness matrix has 6 pair(s) of near-identical individuals (correlation above 0.99), e.g. analysed individuals 359 and 450: duplicated samples, clones or individuals of the same inbred strain. If they are duplicates, keep one of each pair (#72).
+**** INFO: Done.
+
+# output/mouse_hs1940_CD8_lmm.log.txt (null model)
+##   threads        = 1
+##   SNP threads    = 4
+## genotype block   = 20000
+## REMLE log-likelihood in the null model = -1584.34
+## MLE log-likelihood in the null model = -1584.72
+## pve estimate in the null model = 0.608801
+## se(pve) in the null model = 0.032774
+## vg estimate in the null model = 1.47657
+## ve estimate in the null model = 0.341097
+## beta estimate in the null model =   -1.18575e-16

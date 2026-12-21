@@ -1,0 +1,11 @@
+$ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 2 -a mouse_hs1940.anno.txt -bslmm 1 -w 1000 -s 10000 -seed 1 -o mouse_hs1940_CD8_bslmm
+
+# output/mouse_hs1940_CD8_bslmm.hyp.txt (first 3 lines)
+h 	 pve 	 rho 	 pge 	 pi 	 n_gamma
+4.777635e-01	5.735643e-01	4.181280e-01	4.496945e-01	2.106763e-03	25	
+5.278073e-01	5.624888e-01	3.339020e-01	4.489705e-01	2.084355e-03	26	
+
+# log (chain summary)
+##   threads        = 1
+## estimated mean = 0.129289
+## acceptance ratio = 0.162273
