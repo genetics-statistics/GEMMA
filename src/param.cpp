@@ -285,6 +285,10 @@ void PARAM::ReadFiles(void) {
 
   // Read genotype and phenotype file for PLINK format.
   if (!file_bfile.empty()) {
+    // -nind (a testing option) is applied to BIMBAM input only, as in v0.98.5 (v07: warn)
+    if (ni_max)
+      warning_msg("-nind is ignored with PLINK input (-bfile): all individuals of the "
+                  ".fam file are used");
     file_str = file_bfile + ".bim";
     snpInfo.clear();
     if (ReadFile_bim(file_str, snpInfo) == false) {
