@@ -71,7 +71,15 @@ GEMMA has two kinds of threads:
 \end{itemize}
 
 Inside the per-SNP tests BLAS runs in one thread when \texttt{-threads} is
-above 1, so the two settings do not multiply. A reasonable start on a machine
+above 1, so the two settings do not multiply. Any two runs with
+\texttt{-threads} above 1 give byte-identical output. A run with
+\texttt{-threads 1} uses the BLAS threads inside the per-SNP tests too, as
+0.98.5 does; with more than one BLAS thread, the last digits can then differ
+from a \texttt{-threads 8} run on some CPUs (in a test with $n = 20{,}000$
+on Intel Xeon 8562Y+ and 32 BLAS threads, 2 of 1,000 \texttt{p\_lrt}
+values differed by $10^{-7}$ relative). With one BLAS thread
+(\texttt{-blas-threads 1} or \texttt{OPENBLAS\_NUM\_THREADS=1}) every
+\texttt{-threads} setting gives the same output. A reasonable start on a machine
 or job with $P$ cores is \texttt{-threads P}; \texttt{-blas-threads} matters
 mainly for the eigendecomposition of a large relatedness matrix and for
 \texttt{-gk}. On a shared cluster, set both to no more than the cores you

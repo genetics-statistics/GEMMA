@@ -18,7 +18,8 @@ switched on by new options. The full list of changes is in the file
   \texttt{-loco}, \texttt{-gxe} and the multivariate \texttt{-lmm} in
   \texttt{N} OpenMP threads. The default is the value of
   \texttt{OMP\_NUM\_THREADS} if it is set, else 1. The output does not
-  depend on \texttt{N}. With \texttt{-threads}, the genotype lines (BIMBAM)
+  depend on \texttt{N} (for \texttt{N} = 1 with one BLAS thread; see
+  Section~\ref{sec:guide-threads}). With \texttt{-threads}, the genotype lines (BIMBAM)
   or \texttt{.bed} rows (PLINK) of each block of SNPs are also converted to
   numbers in parallel; gzip decompression stays serial.
 
@@ -151,7 +152,8 @@ Section~\ref{sec:migration}. The new options do not change results:
 \texttt{-threads}, \texttt{-mem-limit} and \texttt{-n-each} give the same
 output as a single-threaded run, a run with the default block and separate
 \texttt{-n} runs. The number of BLAS threads can change the last printed
-digits, because it changes the order of floating-point operations.
+digits, because it changes the order of floating-point operations (with
+\texttt{-threads 1} this includes the per-SNP tests).
 
 \subsection{Reproducibility of MCMC results}
 
