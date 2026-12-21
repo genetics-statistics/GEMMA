@@ -115,7 +115,8 @@ bug fixes listed here; every change is recorded with its cases in
   2 GB, so the block stays 20,000 SNPs up to n = 6,710. Results do not depend on the block.
   The log records it (`genotype block`).
 * `-kbin` (v08): `-gk` writes the relatedness matrix as a binary file (`prefix.cXX.bin` /
-  `prefix.sXX.bin`: exact doubles, lower triangle, half the size of the text file, no
+  `prefix.sXX.bin`: exact doubles, lower triangle, 4 n^2 bytes or about a quarter of the
+  text file (mouse_hs1940, n = 1,940: 15.1 MB vs 55.6 MB), no
   parsing); `-k` reads text or binary files. Results with a binary K can differ from those
   with the text K in the last digits (the text has 10 significant digits). Text stays the
   default.
