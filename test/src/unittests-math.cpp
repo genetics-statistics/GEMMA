@@ -259,6 +259,8 @@ TEST_CASE("geno_strtod equals strtod", "[parse]") {
       REQUIRE(std::memcmp(&a, &b, sizeof a) == 0); // bitwise, incl. -0.0 and nan payload
     }
   }
+}
+
 // OpenBLAS 0.3.34 known issue (Xiang, 2026-12-20): warn only for the exact combination
 // AMD CPU with AVX-512 + OpenBLAS 0.3.34 + OPENBLAS_CORETYPE forcing a non-AVX-512 kernel.
 TEST_CASE("OpenBLAS 0.3.34 coretype warning", "[openblas]") {
