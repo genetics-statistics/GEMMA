@@ -82,13 +82,13 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
                    const double &r2_level, map<string, string> &mapRS2chr,
                    map<string, long int> &mapRS2bp,
                    map<string, double> &mapRS2cM, vector<SNPINFO> &snpInfo,
-                   size_t &ns_test);
+                   size_t &ns_test, int n_threads = 1);
 bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
                   const gsl_matrix *W, vector<int> &indicator_idv,
                   vector<int> &indicator_snp, vector<SNPINFO> &snpInfo,
                   const double &maf_level, const double &miss_level,
                   const double &hwe_level, const double &r2_level,
-                  size_t &ns_test);
+                  size_t &ns_test, int n_threads = 1);
 bool Bimbam_ReadOneSNP(const size_t inc, const vector<int> &indicator_idv,
                        igzstream &infile, gsl_vector *geno, double &geno_mean);
 void Plink_ReadOneSNP(const int pos, const vector<int> &indicator_idv,
