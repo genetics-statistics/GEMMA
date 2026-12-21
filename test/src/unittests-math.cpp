@@ -11,6 +11,10 @@
 #include "fastblas.h"
 #include "fastopenblas.h"
 #include "param.h"
+#include "gemma_io.h"
+#include <cstring>
+#include <random>
+#include "gemma.h"
 
 using namespace std;
 
@@ -226,4 +230,58 @@ TEST_CASE("safe_sqrt round-off threshold (#309, decision 2)", "[math]") {
   REQUIRE(std::isnan(safe_sqrt(-1.0)));
   REQUIRE(safe_sqrt_negative_count() == n0 + 4);
   REQUIRE(std::isnan(safe_sqrt(nan(""))));
+}
+
+// v07: fast exact parser for genotype tokens; must return exactly strtod's value and end
+TEST_CASE("geno_strtod equals strtod", "[parse]") {
+  std::vector<std::string> toks = {"0", "1", "2", "0.0", "1.000", "2.", ".5", "0.5", "0.1",
+    "0.123", "1.999", "-0", "-1.25", "+2", "0.333333333333333", "123456789012345",
+    "9007199254740993", "0.1234567890123456789", "1e-3", "1E2", "nan", "inf", "0x1A",
+    "NA", "", ".", "-", "1.2.3", "12abc", "00012", "0.000001", "1234.5678"};
+  std::mt19937_64 r(42);
+  for (int k = 0; k < 20000; ++k) {
+    const int digits = 1 + r() % 17, frac = r() % 12;
+    std::string s = std::to_string(r() % 1000000000000000000ULL).substr(0, digits);
+    if (frac) {
+      std::string f = std::to_string(r());
+      s += "." + f.substr(0, frac);
+    }
+    toks.push_back(s);
+  }
+  for (const auto &t : toks) {
+    for (const char *sep : {"", ",", " ", "\t"}) {
+      std::string line = t + sep + "7";
+      char *e1, *e2;
+      const double a = strtod(line.c_str(), &e1);
+      const double b = geno_strtod(line.c_str(), &e2);
+      INFO("token '" << t << "' sep '" << sep << "'");
+      REQUIRE(e1 == e2);
+      REQUIRE(std::memcmp(&a, &b, sizeof a) == 0); // bitwise, incl. -0.0 and nan payload
+    }
+  }
+// OpenBLAS 0.3.34 known issue (Xiang, 2026-12-20): warn only for the exact combination
+// AMD CPU with AVX-512 + OpenBLAS 0.3.34 + OPENBLAS_CORETYPE forcing a non-AVX-512 kernel.
+TEST_CASE("OpenBLAS 0.3.34 coretype warning", "[openblas]") {
+  const std::string c34 = "OpenBLAS 0.3.34  USE64BITINT DYNAMIC_ARCH NO_AFFINITY Cooperlake MAX_THREADS=128";
+  const std::string c33 = "OpenBLAS 0.3.33 DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64";
+  const std::string c35 = "OpenBLAS 0.3.35 DYNAMIC_ARCH Haswell";
+  // the combination
+  REQUIRE(openblas_coretype_issue(c34, "Haswell", true, true));
+  REQUIRE(openblas_coretype_issue(c34, "ZEN", true, true));
+  REQUIRE(openblas_coretype_issue(c34, "sandybridge", true, true));
+  // AVX-512 kernels forced: fine
+  REQUIRE_FALSE(openblas_coretype_issue(c34, "SkylakeX", true, true));
+  REQUIRE_FALSE(openblas_coretype_issue(c34, "COOPERLAKE", true, true));
+  REQUIRE_FALSE(openblas_coretype_issue(c34, "SapphireRapids", true, true));
+  // nothing forced, or empty
+  REQUIRE_FALSE(openblas_coretype_issue(c34, nullptr, true, true));
+  REQUIRE_FALSE(openblas_coretype_issue(c34, "", true, true));
+  // other versions (0.3.340 is not 0.3.34)
+  REQUIRE_FALSE(openblas_coretype_issue(c33, "Haswell", true, true));
+  REQUIRE_FALSE(openblas_coretype_issue(c35, "Haswell", true, true));
+  REQUIRE_FALSE(openblas_coretype_issue("OpenBLAS 0.3.340 Haswell", "Haswell", true, true));
+  REQUIRE_FALSE(openblas_coretype_issue("", "Haswell", true, true));
+  // not AMD, or no AVX-512
+  REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", false, true));
+  REQUIRE_FALSE(openblas_coretype_issue(c34, "Haswell", true, false));
 }

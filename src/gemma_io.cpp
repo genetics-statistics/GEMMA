@@ -36,6 +36,10 @@
 #include <vector>
 #include <limits>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gsl/gsl_blas.h"
 #include "gsl/gsl_cdf.h"
 #include "gsl/gsl_linalg.h"
@@ -154,6 +158,50 @@ std::istream &safeGetline(std::istream &is, std::string &t) {
       t += (char)c;
     }
   }
+}
+
+// strtod for genotype tokens (v07): tokens of the form [+-]digits[.digits] with at most
+// 15 digits and at most 22 after the point are converted as N / 10^k (N and 10^k exact
+// doubles, so the IEEE division is correctly rounded: the same double as strtod, which
+// rounds correctly); everything else (exponents, nan, inf, hex, longer tokens) goes to
+// strtod. Same value and end pointer as strtod (unit test "geno_strtod equals strtod").
+double geno_strtod(const char *s, char **endp) {
+  static const double pow10[23] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
+                                   1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
+                                   1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+  const char *p = s;
+  bool neg = false;
+  if (*p == '+' || *p == '-') {
+    neg = *p == '-';
+    p++;
+  }
+  uint64_t n = 0;
+  int nd = 0, nf = 0;
+  while (*p >= '0' && *p <= '9') {
+    if (nd < 18)
+      n = n * 10 + (uint64_t)(*p - '0');
+    nd++;
+    p++;
+  }
+  if (*p == '.') {
+    p++;
+    while (*p >= '0' && *p <= '9') {
+      if (nd < 18)
+        n = n * 10 + (uint64_t)(*p - '0');
+      nd++;
+      nf++;
+      p++;
+    }
+  }
+  const unsigned char c = (unsigned char)*p;
+  if (nd == 0 || nd > 15 || nf > 22 || isalnum(c) || c == '.' || c == '_')
+    return strtod(s, endp);
+  double v = (double)n;
+  if (nf)
+    v = v / pow10[nf];
+  if (endp)
+    *endp = (char *)p;
+  return neg ? -v : v;
 }
 
 // A BIMBAM genotype token must be NA or a finite number. Otherwise GEMMA stops
@@ -754,8 +802,253 @@ void WriteSnpFilterReport(ostream &out, const PARAM &cPar, bool per_chr) {
   }
 }
 
+// First genotype pass, per SNP (v07): the statistics the SNP filters use, computed for a
+// block of lines in parallel and applied in file order by ReadFile_geno/ReadFile_bed.
+namespace {
+
+struct FirstPassStat {
+  bool parsed = false;  // BIMBAM: false -> the serial v0.98.5 code handles the line
+  bool in_snps = true;  // passes -snps
+  string rs, minor, major;
+  size_t n_miss = 0, n_0 = 0, n_1 = 0, n_2 = 0;
+  double maf = 0;       // allele1 frequency
+  bool poly = false;    // genotypes differ (BIMBAM: flag_poly == 1)
+  double min_g = std::numeric_limits<float>::max();
+  double max_g = std::numeric_limits<float>::min();
+  double v_x = 0, v_w = 0; // -r2: x'x and x'W (W'W)^-1 W'x
+};
+
+// Covariate part of the -r2 filter, as in v0.98.5: missing genotypes set to 2 * maf.
+void first_pass_r2(const gsl_matrix *W, const gsl_matrix *WtWi, gsl_vector *genotype,
+                   const vector<char> &miss, double maf, gsl_vector *Wtx,
+                   gsl_vector *WtWiWtx, FirstPassStat &st) {
+  for (size_t i = 0; i < genotype->size; ++i) {
+    if (miss[i])
+      gsl_vector_set(genotype, i, maf * 2.0);
+  }
+  gsl_blas_dgemv(CblasTrans, 1.0, W, genotype, 0.0, Wtx);
+  gsl_blas_dgemv(CblasNoTrans, 1.0, WtWi, Wtx, 0.0, WtWiWtx);
+  gsl_blas_ddot(genotype, genotype, &st.v_x);
+  gsl_blas_ddot(Wtx, WtWiWtx, &st.v_w);
+}
+
+inline bool geno_sep(char c) { return c == ' ' || c == ',' || c == '\t'; }
+
+// BIMBAM line -> statistics, with the tokenising of strtok(" ,\t") and the checks of
+// check_bimbam_genotype. Returns false for any line the serial code rejects (it then
+// reports the error). genotype/miss: workspace of the analysed individuals.
+bool first_pass_bimbam_line(const string &line, const set<string> &setSnps,
+                            const vector<int> &indicator_idv, size_t ni_test,
+                            gsl_vector *genotype, vector<char> &miss, FirstPassStat &st) {
+  const char *p = line.c_str();
+  const char *tok[3];
+  size_t len[3];
+  for (int f = 0; f < 3; f++) {
+    while (*p && geno_sep(*p))
+      p++;
+    if (!*p)
+      return false;
+    tok[f] = p;
+    while (*p && !geno_sep(*p))
+      p++;
+    len[f] = p - tok[f];
+  }
+  st.rs.assign(tok[0], len[0]);
+  st.minor.assign(tok[1], len[1]);
+  st.major.assign(tok[2], len[2]);
+  if (setSnps.size() != 0 && setSnps.count(st.rs) == 0) {
+    st.in_snps = false;
+    st.parsed = true;
+    return true;
+  }
+  const size_t ni_total = indicator_idv.size();
+  size_t c_idv = 0;
+  int flag_poly = 0;
+  double geno_old = -9, maf = 0;
+  for (size_t i = 0; i < ni_total; ++i) {
+    while (*p && geno_sep(*p))
+      p++;
+    if (!*p)
+      return false;
+    const char *t = p;
+    while (*p && !geno_sep(*p))
+      p++;
+    const bool na = (p - t == 2 && t[0] == 'N' && t[1] == 'A');
+    double geno = 0;
+    if (!na) {
+      char *end;
+      geno = geno_strtod(t, &end);
+      if (end == t || end != p || !std::isfinite(geno))
+        return false;
+    }
+    if (indicator_idv[i] == 0)
+      continue;
+    if (na) {
+      miss[c_idv] = 1;
+      st.n_miss++;
+      c_idv++;
+      continue;
+    }
+    miss[c_idv] = 0;
+    if (geno >= 0 && geno <= 0.5)
+      st.n_0++;
+    if (geno > 0.5 && geno < 1.5)
+      st.n_1++;
+    if (geno >= 1.5 && geno <= 2.0)
+      st.n_2++;
+    gsl_vector_set(genotype, c_idv, geno);
+    if (geno < st.min_g)
+      st.min_g = geno;
+    if (geno > st.max_g)
+      st.max_g = geno;
+    if (flag_poly == 0) {
+      geno_old = geno;
+      flag_poly = 2;
+    }
+    if (flag_poly == 2 && geno != geno_old)
+      flag_poly = 1;
+    maf += geno;
+    c_idv++;
+  }
+  st.maf = maf / (2.0 * (double)(ni_test - st.n_miss));
+  st.poly = flag_poly == 1;
+  st.parsed = true;
+  return true;
+}
+
+// The v0.98.5 per-line code, for lines first_pass_bimbam_line rejects: it stops with
+// the error message (parse_position is set by the caller).
+void first_pass_bimbam_serial(const string &line_in, const set<string> &setSnps,
+                              const vector<int> &indicator_idv, size_t ni_test,
+                              const char *infilen, gsl_vector *genotype,
+                              vector<char> &miss, FirstPassStat &st) {
+  string line = line_in;
+  char *ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t", infilen);
+  st.rs = ch_ptr;
+  ch_ptr = strtok(NULL, " ,\t");
+  if (ch_ptr)
+    st.minor = ch_ptr;
+  char *ch_major = ch_ptr ? strtok(NULL, " ,\t") : NULL;
+  if (!ch_major)
+    fail_msg(parse_where() + " (SNP " + st.rs + "): expected the SNP id, allele1 and "
+             "allele0, then one genotype per individual. A BIMBAM mean genotype "
+             "file has no header line; fields are separated by commas, spaces or "
+             "tabs.");
+  st.major = ch_major;
+  if (setSnps.size() != 0 && setSnps.count(st.rs) == 0) {
+    st.in_snps = false;
+    st.parsed = true;
+    return;
+  }
+  const int ni_total = indicator_idv.size();
+  int flag_poly = 0, c_idv = 0;
+  double geno_old = -9, maf = 0;
+  for (int i = 0; i < ni_total; ++i) {
+    ch_ptr = strtok(NULL, " ,\t");
+    check_bimbam_genotype(ch_ptr, st.rs, i, ni_total, infilen);
+    if (indicator_idv[i] == 0)
+      continue;
+    enforce_msg(ch_ptr, "Problem reading geno file (not enough genotypes in line)");
+    if (strcmp(ch_ptr, "NA") == 0) {
+      miss[c_idv] = 1;
+      st.n_miss++;
+      c_idv++;
+      continue;
+    }
+    miss[c_idv] = 0;
+    double geno = atof(ch_ptr);
+    if (geno >= 0 && geno <= 0.5)
+      st.n_0++;
+    if (geno > 0.5 && geno < 1.5)
+      st.n_1++;
+    if (geno >= 1.5 && geno <= 2.0)
+      st.n_2++;
+    gsl_vector_set(genotype, c_idv, geno);
+    if (geno < st.min_g)
+      st.min_g = geno;
+    if (geno > st.max_g)
+      st.max_g = geno;
+    if (flag_poly == 0) {
+      geno_old = geno;
+      flag_poly = 2;
+    }
+    if (flag_poly == 2 && geno != geno_old)
+      flag_poly = 1;
+    maf += geno;
+    c_idv++;
+  }
+  st.maf = maf / (2.0 * (double)(ni_test - st.n_miss));
+  st.poly = flag_poly == 1;
+  st.parsed = true;
+}
+
+#ifdef OPENBLAS
+extern "C" {
+void openblas_set_num_threads(int num_threads);
+int openblas_get_num_threads(void);
+}
+#endif
+
+// BLAS single-threaded while the first pass runs its own threads (as the per-SNP tests).
+struct FirstPassBlas {
+  int prev = 0;
+  bool active;
+  explicit FirstPassBlas(bool on) : active(on) {
+#ifdef OPENBLAS
+    if (active) {
+      prev = openblas_get_num_threads();
+      openblas_set_num_threads(1);
+    }
+#endif
+  }
+  ~FirstPassBlas() {
+#ifdef OPENBLAS
+    if (active)
+      openblas_set_num_threads(prev);
+#endif
+  }
+};
+
+const size_t FIRST_PASS_BLOCK = 4096; // lines (BIMBAM) or rows (PLINK) per block
+// schedule(static, 16): chunk c of every block runs on thread c % nt, so stat[k] is only
+// ever touched by one thread. (With a dynamic schedule a slot moves between threads from
+// one block to the next; that is ordered by the region's join and fork, but ThreadSanitizer
+// cannot see them in an uninstrumented libgomp and reports the slot reuse as a race.)
+
+// Workspace of one thread.
+struct FirstPassWork {
+  gsl_vector *genotype, *Wtx, *WtWiWtx;
+  vector<char> miss;
+  FirstPassWork(size_t n, size_t c)
+      : genotype(gsl_vector_safe_alloc(n)), Wtx(gsl_vector_safe_alloc(c)),
+        WtWiWtx(gsl_vector_safe_alloc(c)), miss(n, 0) {}
+  ~FirstPassWork() {
+    gsl_vector_free(genotype);
+    gsl_vector_free(Wtx);
+    gsl_vector_free(WtWiWtx);
+  }
+};
+
+// (W'W)^-1 as in v0.98.5.
+gsl_matrix *first_pass_WtWi(const gsl_matrix *W) {
+  gsl_matrix *WtW = gsl_matrix_safe_alloc(W->size2, W->size2);
+  gsl_matrix *WtWi = gsl_matrix_safe_alloc(W->size2, W->size2);
+  gsl_permutation *pmt = gsl_permutation_alloc(W->size2);
+  gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
+  int sig;
+  LUDecomp(WtW, pmt, &sig);
+  LUInvert(WtW, pmt, WtWi);
+  gsl_matrix_free(WtW);
+  gsl_permutation_free(pmt);
+  return WtWi;
+}
+
+} // namespace
+
 // Read bimbam mean genotype file, the first time, to obtain #SNPs for
-// analysis (ns_test) and total #SNP (ns_total).
+// analysis (ns_test) and total #SNP (ns_total). v07: the lines of a block are read
+// serially and their statistics computed with n_threads threads; the filters are then
+// applied in file order exactly as in v0.98.5 (same counts, same messages).
 bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
                    const gsl_matrix *W, vector<int> &indicator_idv,
                    vector<int> &indicator_snp, const double &maf_level,
@@ -763,7 +1056,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
                    const double &r2_level, map<string, string> &mapRS2chr,
                    map<string, long int> &mapRS2bp,
                    map<string, double> &mapRS2cM, vector<SNPINFO> &snpInfo,
-                   size_t &ns_test) {
+                   size_t &ns_test, int n_threads) {
   debug_msg("entered");
   indicator_snp.clear();
   snpInfo.clear();
@@ -774,220 +1067,159 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     return false;
   }
 
-  gsl_vector *genotype = gsl_vector_safe_alloc(W->size1);
-  gsl_vector *genotype_miss = gsl_vector_safe_alloc(W->size1);
-  gsl_matrix *WtW = gsl_matrix_safe_alloc(W->size2, W->size2);
-  gsl_matrix *WtWi = gsl_matrix_safe_alloc(W->size2, W->size2);
-  gsl_vector *Wtx = gsl_vector_safe_alloc(W->size2);
-  gsl_vector *WtWiWtx = gsl_vector_safe_alloc(W->size2);
-  gsl_permutation *pmt = gsl_permutation_alloc(W->size2);
-
-  gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
-  int sig;
-  LUDecomp(WtW, pmt, &sig);
-
-  LUInvert(WtW, pmt, WtWi); // @@
-
-  double v_x, v_w;
-  int c_idv = 0;
-
-  string line;
-  char *ch_ptr;
-
-  string rs;
-  long int b_pos;
-  string chr;
-  string major;
-  string minor;
-  double cM;
-  size_t file_pos;
-
-  double maf, geno, geno_old;
-  size_t n_miss;
-  size_t n_0, n_1, n_2;
-  double min_g = std::numeric_limits<float>::max();
-  double max_g = std::numeric_limits<float>::min();
-
-  int flag_poly;
+  gsl_matrix *WtWi = first_pass_WtWi(W);
+  const bool r2_on = W->size2 != 1; // with only the intercept the -r2 filter is off
+  const int nt = n_threads > 1 ? n_threads : 1;
 
   int ni_total = indicator_idv.size();
-  int ni_test = 0;
+  size_t ni_test = 0;
   for (int i = 0; i < ni_total; ++i) {
     ni_test += indicator_idv[i];
   }
   ns_test = 0;
 
-  file_pos = 0;
+  double min_g = std::numeric_limits<float>::max();
+  double max_g = std::numeric_limits<float>::min();
+  size_t file_pos = 0;
   auto count_warnings = 0;
   auto infilen = file_geno.c_str();
-  // for (auto& [key, value] : mapRS2bp) {
-  //      cerr << key << endl;
-  // }
   size_t line_no = 0;
-  while (!safe_get_line(infile, line).eof()) {
-    // cout << line;
-    parse_position(infilen, ++line_no);
-    ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
-    rs = ch_ptr;
-    ch_ptr = strtok(NULL, " ,\t");
-    if (ch_ptr) minor = ch_ptr;
-    char *ch_major = ch_ptr ? strtok(NULL, " ,\t") : NULL;
-    if (!ch_major)
-      fail_msg(parse_where() + " (SNP " + rs + "): expected the SNP id, allele1 and "
-               "allele0, then one genotype per individual. A BIMBAM mean genotype "
-               "file has no header line; fields are separated by commas, spaces or "
-               "tabs.");
-    major = ch_major;
 
-    if (setSnps.size() != 0 && setSnps.count(rs) == 0) {
-      // if SNP in geno but not in -snps we add an missing value
-      SNPINFO sInfo = {"-9", rs, -9, -9, minor, major,
-                       0,    -9, -9, 0,  0,     file_pos};
-      snpInfo.push_back(sInfo);
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(mapRS2chr.count(rs) ? mapRS2chr[rs] : "-9", SF_SNPS);
+  vector<string> lines(FIRST_PASS_BLOCK);
+  vector<FirstPassStat> stat(FIRST_PASS_BLOCK);
+  vector<FirstPassWork *> work(nt);
+  for (int k = 0; k < nt; ++k)
+    work[k] = new FirstPassWork(W->size1, W->size2);
+  FirstPassBlas blas_guard(nt > 1);
 
-      file_pos++;
-      continue;
+  bool more = true;
+  while (more) {
+    size_t l = 0;
+    while (l < FIRST_PASS_BLOCK) {
+      if (safe_get_line(infile, lines[l]).eof()) {
+        more = false;
+        break;
+      }
+      l++;
     }
-
-    if (mapRS2bp.count(rs) == 0) {
-      if (is_debug_mode() && count_warnings++ < 10) {
-        std::string msg = "Can't figure out position for <" + rs + ">";
-        debug_msg(msg);
-        if (count_warnings == 10)
-          debug_msg("Skipping similar warnings");
-      }
-      chr = "-9";
-      b_pos = -9;
-      cM = -9;
-    } else {
-      b_pos = mapRS2bp[rs];
-      chr = mapRS2chr[rs];
-      cM = mapRS2cM[rs];
+    if (l == 0)
+      break;
+#pragma omp parallel for num_threads(nt) schedule(static, 16) if (nt > 1)
+    for (long k = 0; k < (long)l; ++k) {
+#ifdef _OPENMP
+      FirstPassWork &w = *work[omp_get_thread_num()];
+#else
+      FirstPassWork &w = *work[0];
+#endif
+      stat[k] = FirstPassStat();
+      if (first_pass_bimbam_line(lines[k], setSnps, indicator_idv, ni_test, w.genotype,
+                                 w.miss, stat[k]) &&
+          stat[k].in_snps && r2_on)
+        first_pass_r2(W, WtWi, w.genotype, w.miss, stat[k].maf, w.Wtx, w.WtWiWtx,
+                      stat[k]);
     }
-
-    // Start on a new marker/SNP
-    maf = 0;
-    n_miss = 0;
-    flag_poly = 0;
-    geno_old = -9;
-    n_0 = 0;
-    n_1 = 0;
-    n_2 = 0;
-    c_idv = 0;
-    gsl_vector_set_zero(genotype_miss);
-    auto infilen = file_geno.c_str();
-    for (int i = 0; i < ni_total; ++i) {
-      ch_ptr = strtok(NULL, " ,\t");
-      check_bimbam_genotype(ch_ptr, rs, i, ni_total, infilen);
-      if (indicator_idv[i] == 0)
-        continue;
-
-      enforce_msg(ch_ptr,"Problem reading geno file (not enough genotypes in line)");
-      if (strcmp(ch_ptr, "NA") == 0) {
-        gsl_vector_set(genotype_miss, c_idv, 1);
-        n_miss++;
-        c_idv++;
-        continue;
+    // apply the filters in file order, as v0.98.5
+    for (size_t k = 0; k < l; ++k) {
+      parse_position(infilen, ++line_no);
+      FirstPassStat &st = stat[k];
+      if (!st.parsed) {
+        FirstPassWork &w = *work[0];
+        st = FirstPassStat();
+        first_pass_bimbam_serial(lines[k], setSnps, indicator_idv, ni_test, infilen,
+                                 w.genotype, w.miss, st); // reports the error
+        if (st.in_snps && r2_on)
+          first_pass_r2(W, WtWi, w.genotype, w.miss, st.maf, w.Wtx, w.WtWiWtx, st);
       }
-
-      geno = atof(ch_ptr);
-      if (geno >= 0 && geno <= 0.5) {
-        n_0++;
-      }
-      if (geno > 0.5 && geno < 1.5) {
-        n_1++;
-      }
-      if (geno >= 1.5 && geno <= 2.0) {
-        n_2++;
-      }
-
-      gsl_vector_set(genotype, c_idv, geno);
-      if (geno < min_g) min_g = geno;
-      if (geno > max_g) max_g = geno;
-
-      // going through genotypes with 0.0 < geno < 2.0
-      if (flag_poly == 0) { // first init in marker
-        geno_old = geno;    // set geno_old (double) to previous genotype
-        flag_poly = 2;      // initialized state
-      }
-      if (flag_poly == 2 && geno != geno_old) {
-        flag_poly = 1;      // genotypes differ
-      }
-
-      maf += geno;
-
-      c_idv++;
-    }
-    maf /= 2.0 * (double)(ni_test - n_miss);
-
-    SNPINFO sInfo = {chr,    rs,
-                     cM,     b_pos,
-                     minor,  major,
-                     n_miss, (double)n_miss / (double)ni_test,
-                     maf,    ni_test - n_miss,
-                     0,      file_pos};
-    snpInfo.push_back(sInfo);
-    file_pos++;
-
-    // -miss flag
-    if ((double)n_miss / (double)ni_test > miss_level) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(chr, SF_MISS);
-      continue;
-    }
-
-    // -maf flag
-    if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(chr, SF_MAF);
-      continue;
-    }
-
-    // remove genotype lines that are identical to the one read before
-    if (flag_poly != 1) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(chr, SF_MONO);
-      continue;
-    }
-
-    // -hwe flag
-    if (hwe_level != 0 && maf_level != -1) {
-      if (CalcHWE(n_0, n_2, n_1) < hwe_level) {
+      const string &rs = st.rs;
+      if (!st.in_snps) {
+        // if SNP in geno but not in -snps we add an missing value
+        SNPINFO sInfo = {"-9", rs, -9, -9, st.minor, st.major,
+                         0,    -9, -9, 0,  0,        file_pos};
+        snpInfo.push_back(sInfo);
         indicator_snp.push_back(0);
-        snp_filter_counts().add(chr, SF_HWE);
+        snp_filter_counts().add(mapRS2chr.count(rs) ? mapRS2chr[rs] : "-9", SF_SNPS);
+        file_pos++;
         continue;
       }
-    }
 
-
-    // -r2 flag
-    for (size_t i = 0; i < genotype->size; ++i) {
-      if (gsl_vector_get(genotype_miss, i) == 1) {
-        geno = maf * 2.0;
-        gsl_vector_set(genotype, i, geno);
+      string chr;
+      long int b_pos;
+      double cM;
+      if (mapRS2bp.count(rs) == 0) {
+        if (is_debug_mode() && count_warnings++ < 10) {
+          std::string msg = "Can't figure out position for <" + rs + ">";
+          debug_msg(msg);
+          if (count_warnings == 10)
+            debug_msg("Skipping similar warnings");
+        }
+        chr = "-9";
+        b_pos = -9;
+        cM = -9;
+      } else {
+        b_pos = mapRS2bp[rs];
+        chr = mapRS2chr[rs];
+        cM = mapRS2cM[rs];
       }
+      if (st.min_g < min_g)
+        min_g = st.min_g;
+      if (st.max_g > max_g)
+        max_g = st.max_g;
+      const size_t n_miss = st.n_miss;
+      const double maf = st.maf;
+
+      SNPINFO sInfo = {chr,    rs,
+                       cM,     b_pos,
+                       st.minor, st.major,
+                       n_miss, (double)n_miss / (double)ni_test,
+                       maf,    ni_test - n_miss,
+                       0,      file_pos};
+      snpInfo.push_back(sInfo);
+      file_pos++;
+
+      // -miss flag
+      if ((double)n_miss / (double)ni_test > miss_level) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(chr, SF_MISS);
+        continue;
+      }
+
+      // -maf flag
+      if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(chr, SF_MAF);
+        continue;
+      }
+
+      // remove genotype lines that are identical to the one read before
+      if (!st.poly) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(chr, SF_MONO);
+        continue;
+      }
+
+      // -hwe flag
+      if (hwe_level != 0 && maf_level != -1) {
+        if (CalcHWE(st.n_0, st.n_2, st.n_1) < hwe_level) {
+          indicator_snp.push_back(0);
+          snp_filter_counts().add(chr, SF_HWE);
+          continue;
+        }
+      }
+
+      // Filter SNP if it is correlated with covariates W, unless W has
+      // only one column, of 1s (-r2 flag)
+      if (r2_on && st.v_w / st.v_x > r2_level) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(chr, SF_R2);
+        continue;
+      }
+
+      indicator_snp.push_back(1);
+      ns_test++;
+      snp_filter_counts().add(chr, SF_KEPT);
+      if (maf > 0.5) // maf is the allele1 frequency here (#240)
+        snp_filter_counts().n_allele1_major++;
     }
-
-    gsl_blas_dgemv(CblasTrans, 1.0, W, genotype, 0.0, Wtx);
-    gsl_blas_dgemv(CblasNoTrans, 1.0, WtWi, Wtx, 0.0, WtWiWtx);
-    gsl_blas_ddot(genotype, genotype, &v_x);
-    gsl_blas_ddot(Wtx, WtWiWtx, &v_w);
-
-    // Filter SNP if it is correlated with covariates W, unless W has
-    // only one column, of 1s (-r2 flag)
-    if (W->size2 != 1 && v_w / v_x > r2_level) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(chr, SF_R2);
-      continue;
-    }
-
-    indicator_snp.push_back(1);
-    ns_test++;
-    snp_filter_counts().add(chr, SF_KEPT);
-    if (maf > 0.5) // maf is the allele1 frequency here (#240)
-      snp_filter_counts().n_allele1_major++;
   }
 
   parse_position_clear();
@@ -997,13 +1229,9 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
   if (max_g != 2.0)
     warning_msg("The maximum genotype value is not 2.0 - this is not the BIMBAM standard and will skew l_lme and effect sizes");
 
-  gsl_vector_free(genotype);
-  gsl_vector_free(genotype_miss);
-  gsl_matrix_free(WtW);
+  for (auto w : work)
+    delete w;
   gsl_matrix_free(WtWi);
-  gsl_vector_free(Wtx);
-  gsl_vector_free(WtWiWtx);
-  gsl_permutation_free(pmt);
 
   infile.close();
   infile.clear();
@@ -1011,13 +1239,15 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
   return true;
 }
 
-// Read bed file, the first time.
+// Read bed file, the first time. v07: the rows of a block are read serially and their
+// statistics computed with n_threads threads; the filters are applied in SNP order exactly
+// as in v0.98.5.
 bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
                   const gsl_matrix *W, vector<int> &indicator_idv,
                   vector<int> &indicator_snp, vector<SNPINFO> &snpInfo,
                   const double &maf_level, const double &miss_level,
                   const double &hwe_level, const double &r2_level,
-                  size_t &ns_test) {
+                  size_t &ns_test, int n_threads) {
   debug_msg("entered");
   indicator_snp.clear();
   size_t ns_total = snpInfo.size();
@@ -1028,24 +1258,9 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
     return false;
   }
 
-  gsl_vector *genotype = gsl_vector_safe_alloc(W->size1);
-  gsl_vector *genotype_miss = gsl_vector_safe_alloc(W->size1);
-  gsl_matrix *WtW = gsl_matrix_safe_alloc(W->size2, W->size2);
-  gsl_matrix *WtWi = gsl_matrix_safe_alloc(W->size2, W->size2);
-  gsl_vector *Wtx = gsl_vector_safe_alloc(W->size2);
-  gsl_vector *WtWiWtx = gsl_vector_safe_alloc(W->size2);
-  gsl_permutation *pmt = gsl_permutation_alloc(W->size2);
-
-  gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
-  int sig;
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
-
-  double v_x, v_w, geno;
-  size_t c_idv = 0;
-
-  char ch[1];
-  bitset<8> b;
+  gsl_matrix *WtWi = first_pass_WtWi(W);
+  const bool r2_on = W->size2 != 1; // with only the intercept the -r2 filter is off
+  const int nt = n_threads > 1 ? n_threads : 1;
 
   size_t ni_total = indicator_idv.size();
   size_t ni_test = 0;
@@ -1062,148 +1277,139 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
     n_bit = ni_total / 4 + 1;
   }
 
-  // Ignore the first three magic numbers.
-  for (int i = 0; i < 3; ++i) {
-    infile.read(ch, 1);
-    b = ch[0];
-  }
+  vector<unsigned char> rows(FIRST_PASS_BLOCK * n_bit);
+  vector<size_t> ts(FIRST_PASS_BLOCK);
+  vector<FirstPassStat> stat(FIRST_PASS_BLOCK);
+  vector<FirstPassWork *> work(nt);
+  for (int k = 0; k < nt; ++k)
+    work[k] = new FirstPassWork(W->size1, W->size2);
+  FirstPassBlas blas_guard(nt > 1);
 
-  double maf;
-  size_t n_miss;
-  size_t n_0, n_1, n_2, c;
-
-  // Start reading snps and doing association test.
-  for (size_t t = 0; t < ns_total; ++t) {
-
-    // n_bit, and 3 is the number of magic numbers.
-    infile.seekg(t * n_bit + 3);
-
-    if (setSnps.size() != 0 && setSnps.count(snpInfo[t].rs_number) == 0) {
-      snpInfo[t].n_miss = -9;
-      snpInfo[t].missingness = -9;
-      snpInfo[t].maf = -9;
-      snpInfo[t].file_position = t;
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(snpInfo[t].chr, SF_SNPS);
-      continue;
+  for (size_t t0 = 0; t0 < ns_total; t0 += FIRST_PASS_BLOCK) {
+    const size_t t1 = std::min(ns_total, t0 + FIRST_PASS_BLOCK);
+    // rows of the SNPs in -snps (n_bit, and 3 is the number of magic numbers)
+    size_t l = 0;
+    for (size_t t = t0; t < t1; ++t) {
+      if (setSnps.size() != 0 && setSnps.count(snpInfo[t].rs_number) == 0)
+        continue;
+      infile.seekg(t * n_bit + 3);
+      infile.read(reinterpret_cast<char *>(rows.data() + l * n_bit), n_bit);
+      ts[l++] = t;
     }
-
-    // Read genotypes.
-    c = 0;
-    maf = 0.0;
-    n_miss = 0;
-    n_0 = 0;
-    n_1 = 0;
-    n_2 = 0;
-    c_idv = 0;
-    gsl_vector_set_zero(genotype_miss);
-    for (size_t i = 0; i < n_bit; ++i) {
-      infile.read(ch, 1);
-      b = ch[0];
-
-      // Minor allele homozygous: 2.0; major: 0.0;
-      for (size_t j = 0; j < 4; ++j) {
-        if ((i == (n_bit - 1)) && c == ni_total) {
-          break;
-        }
-        if (indicator_idv[c] == 0) {
-          c++;
+#pragma omp parallel for num_threads(nt) schedule(static, 16) if (nt > 1)
+    for (long k = 0; k < (long)l; ++k) {
+#ifdef _OPENMP
+      FirstPassWork &w = *work[omp_get_thread_num()];
+#else
+      FirstPassWork &w = *work[0];
+#endif
+      FirstPassStat &st = stat[k];
+      st = FirstPassStat();
+      const unsigned char *row = rows.data() + k * n_bit;
+      // Minor allele homozygous: 2.0; major: 0.0 (the bit pairs of v0.98.5)
+      double maf = 0.0;
+      size_t c_idv = 0;
+      for (size_t c = 0; c < ni_total; ++c) {
+        if (indicator_idv[c] == 0)
           continue;
-        }
-        c++;
-
-        if (b[2 * j] == 0) {
-          if (b[2 * j + 1] == 0) {
-            gsl_vector_set(genotype, c_idv, 2.0);
+        const int b0 = (row[c >> 2] >> (2 * (c & 3))) & 1;
+        const int b1 = (row[c >> 2] >> (2 * (c & 3) + 1)) & 1;
+        w.miss[c_idv] = 0;
+        if (b0 == 0) {
+          if (b1 == 0) {
+            gsl_vector_set(w.genotype, c_idv, 2.0);
             maf += 2.0;
-            n_2++;
+            st.n_2++;
           } else {
-            gsl_vector_set(genotype, c_idv, 1.0);
+            gsl_vector_set(w.genotype, c_idv, 1.0);
             maf += 1.0;
-            n_1++;
+            st.n_1++;
           }
         } else {
-          if (b[2 * j + 1] == 1) {
-            gsl_vector_set(genotype, c_idv, 0.0);
+          if (b1 == 1) {
+            gsl_vector_set(w.genotype, c_idv, 0.0);
             maf += 0.0;
-            n_0++;
+            st.n_0++;
           } else {
-            gsl_vector_set(genotype_miss, c_idv, 1);
-            n_miss++;
+            w.miss[c_idv] = 1;
+            st.n_miss++;
           }
         }
         c_idv++;
       }
+      st.maf = maf / (2.0 * (double)(ni_test - st.n_miss));
+      st.parsed = true;
+      if (r2_on)
+        first_pass_r2(W, WtWi, w.genotype, w.miss, st.maf, w.Wtx, w.WtWiWtx, st);
     }
-    maf /= 2.0 * (double)(ni_test - n_miss);
-
-    snpInfo[t].n_miss = n_miss;
-    snpInfo[t].missingness = (double)n_miss / (double)ni_test;
-    snpInfo[t].maf = maf;
-    snpInfo[t].n_idv = ni_test - n_miss;
-    snpInfo[t].n_nb = 0;
-    snpInfo[t].file_position = t;
-
-    if ((double)n_miss / (double)ni_test > miss_level) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(snpInfo[t].chr, SF_MISS);
-      continue;
-    }
-
-    if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(snpInfo[t].chr, SF_MAF);
-      continue;
-    }
-
-    if ((n_0 + n_1) == 0 || (n_1 + n_2) == 0 || (n_2 + n_0) == 0) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(snpInfo[t].chr, SF_MONO);
-      continue;
-    }
-
-    if (hwe_level != 0 && maf_level != -1) {
-      if (CalcHWE(n_0, n_2, n_1) < hwe_level) {
+    // apply the filters in SNP order, as v0.98.5
+    size_t k = 0;
+    for (size_t t = t0; t < t1; ++t) {
+      if (k == l || ts[k] != t) { // not in -snps
+        snpInfo[t].n_miss = -9;
+        snpInfo[t].missingness = -9;
+        snpInfo[t].maf = -9;
+        snpInfo[t].file_position = t;
         indicator_snp.push_back(0);
-        snp_filter_counts().add(snpInfo[t].chr, SF_HWE);
+        snp_filter_counts().add(snpInfo[t].chr, SF_SNPS);
         continue;
       }
-    }
+      const FirstPassStat &st = stat[k++];
+      const size_t n_miss = st.n_miss;
+      const double maf = st.maf;
 
-    // Filter SNP if it is correlated with W unless W has
-    // only one column, of 1s.
-    for (size_t i = 0; i < genotype->size; ++i) {
-      if (gsl_vector_get(genotype_miss, i) == 1) {
-        geno = maf * 2.0;
-        gsl_vector_set(genotype, i, geno);
+      snpInfo[t].n_miss = n_miss;
+      snpInfo[t].missingness = (double)n_miss / (double)ni_test;
+      snpInfo[t].maf = maf;
+      snpInfo[t].n_idv = ni_test - n_miss;
+      snpInfo[t].n_nb = 0;
+      snpInfo[t].file_position = t;
+
+      if ((double)n_miss / (double)ni_test > miss_level) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(snpInfo[t].chr, SF_MISS);
+        continue;
       }
+
+      if ((maf < maf_level || maf > (1.0 - maf_level)) && maf_level != -1) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(snpInfo[t].chr, SF_MAF);
+        continue;
+      }
+
+      if ((st.n_0 + st.n_1) == 0 || (st.n_1 + st.n_2) == 0 || (st.n_2 + st.n_0) == 0) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(snpInfo[t].chr, SF_MONO);
+        continue;
+      }
+
+      if (hwe_level != 0 && maf_level != -1) {
+        if (CalcHWE(st.n_0, st.n_2, st.n_1) < hwe_level) {
+          indicator_snp.push_back(0);
+          snp_filter_counts().add(snpInfo[t].chr, SF_HWE);
+          continue;
+        }
+      }
+
+      // Filter SNP if it is correlated with W unless W has
+      // only one column, of 1s.
+      if (r2_on && st.v_w / st.v_x > r2_level) {
+        indicator_snp.push_back(0);
+        snp_filter_counts().add(snpInfo[t].chr, SF_R2);
+        continue;
+      }
+
+      indicator_snp.push_back(1);
+      ns_test++;
+      snp_filter_counts().add(snpInfo[t].chr, SF_KEPT);
+      if (maf > 0.5) // maf is the allele1 frequency here (#240)
+        snp_filter_counts().n_allele1_major++;
     }
-
-    gsl_blas_dgemv(CblasTrans, 1.0, W, genotype, 0.0, Wtx);
-    gsl_blas_dgemv(CblasNoTrans, 1.0, WtWi, Wtx, 0.0, WtWiWtx);
-    gsl_blas_ddot(genotype, genotype, &v_x);
-    gsl_blas_ddot(Wtx, WtWiWtx, &v_w);
-
-    if (W->size2 != 1 && v_w / v_x > r2_level) {
-      indicator_snp.push_back(0);
-      snp_filter_counts().add(snpInfo[t].chr, SF_R2);
-      continue;
-    }
-
-    indicator_snp.push_back(1);
-    ns_test++;
-    snp_filter_counts().add(snpInfo[t].chr, SF_KEPT);
-    if (maf > 0.5) // maf is the allele1 frequency here (#240)
-      snp_filter_counts().n_allele1_major++;
   }
 
-  gsl_vector_free(genotype);
-  gsl_vector_free(genotype_miss);
-  gsl_matrix_free(WtW);
+  for (auto w : work)
+    delete w;
   gsl_matrix_free(WtWi);
-  gsl_vector_free(Wtx);
-  gsl_vector_free(WtWiWtx);
-  gsl_permutation_free(pmt);
 
   infile.close();
   infile.clear();
@@ -4396,7 +4602,7 @@ bool bimbam_line_to_x(const std::string &line, size_t ni_total,
     const bool na = (len == 2 && t[0] == 'N' && t[1] == 'A');
     double d = 0.0;
     if (!na) {
-      d = strtod(t, NULL); // = atof of the NUL-terminated field: strtod stops at a separator
+      d = geno_strtod(t, NULL); // = atof of the NUL-terminated field: strtod stops at a separator
       if (strict && d == 0.0 && !looks_like_float(t, len))
         return false;
     }
