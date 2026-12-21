@@ -1,11 +1,12 @@
 \documentclass[11pt]{article}
+\usepackage{verbatim,longtable,booktabs}
 \usepackage{amsmath,latexsym,natbib,fullpage,color,subfigure,rotating,
   url,setspace,multirow,amssymb,hyperref}
 \onehalfspacing
 
 \providecommand{\url}[1]{\texttt{#1}}
 
-\title{GEMMA User Manual}
+\title{GEMMA User Manual\\ Version 1.0}
 \author{Xiang Zhou}
 \date{\today}
 
@@ -106,9 +107,9 @@ available open-source numerical libraries.
   Bayesian sparse linear mixed models. PLoS Genetics. 9(2): e1003264.
 
 \item Variance component estimation with individual-level or summary
-  data\\ Xiang Zhou (2016). A unified framework for variance component
+  data\\ Xiang Zhou (2017). A unified framework for variance component
   estimation with summary statistics in genome-wide association
-  studies. bioRxiv. 042846.
+  studies. Annals of Applied Statistics. 11(4): 2027-2051.
 \end{itemize}
 
 \subsection{Models}
@@ -296,24 +297,49 @@ estimated relatedness matrix will be full of ``nan"s.
 
 \newpage
 
+\input{manual-1.0/whatsnew}
+
+\newpage
+
 \section{Installing and Compiling GEMMA}
+\label{sec:install}
 
-If you have downloaded a binary executable, no installation is
-necessary. In some cases, you may need to use ``chmod a+x gemma"
-before using the binary executable. In addition, notice that the
-end-of-line coding in Windows (DOS) is different from that in Linux,
-and so you may have to convert input files using the utility {\it
-  dos2unix} or {\it unix2dos} in order to use them in a different
-platform.
+\subsection{Packages}
 
-The binary executable of GEMMA works well for a reasonably large
-number of individuals (say, for example, the ``-eigen " option works
-for at least 45,000 individuals).
+GEMMA is packaged by several distributions. Packaged versions can lag behind
+the latest release; check the version with \texttt{gemma --version} (options
+new in 1.0 are listed in Section~\ref{sec:whatsnew}).
 
-If you want to compile GEMMA by yourself, you will need to download
-the source code, and you will need a standard C/C++ compiler such as
-GNU gcc, as well as GSL and OpenBLAS libraries.  A sample
-Makefile is provided along with the source code.
+\begin{itemize}
+\item Bioconda (no root permissions needed): \texttt{conda install gemma}
+  (from the \texttt{bioconda} channel).
+\item GNU Guix: \texttt{guix install gemma}.
+\item Debian and FreeBSD (ports) also package GEMMA.
+\end{itemize}
+
+If you have downloaded a binary executable, no installation is necessary;
+you may need \texttt{chmod a+x gemma} first.
+
+\subsection{Compiling from source}
+
+GEMMA needs a C++ compiler (GCC or Clang), the GNU Scientific Library (GSL)
+2.x, OpenBLAS (or another BLAS/LAPACK) and zlib. The continuous integration
+builds and tests GEMMA on Ubuntu (GCC and Clang) and macOS arm64; the
+packages it installs are listed in \texttt{.github/workflows/ci.yml}. To
+build and test:
+\begin{verbatim}
+make -j 4
+make check
+\end{verbatim}
+The binary is written to \texttt{bin/gemma}. The \texttt{Makefile} uses
+OpenMP for \texttt{-threads} when the compiler supports it;
+\texttt{make WITH\_OPENMP=0} builds without it (\texttt{-threads} then runs
+in one thread, with a warning). Other build options (static builds, other
+BLAS libraries, debug builds) are described in the \texttt{Makefile} and in
+\texttt{INSTALL.md}, which also lists known issues with particular OpenBLAS
+versions.
+
+GEMMA reads text files with Unix (LF) or Windows (CRLF) line endings.
 
 \newpage
 
@@ -334,9 +360,10 @@ files: one contains marginal z-scores and the other contains SNP
 category.
 
 Notice that the BIMBAM mean genotype file, the relatedness matrix
-file, the marginal z-score file and the category file can be provided
-in compressed gzip format, while other files should be provided in
-uncompressed format.
+file, the BIMBAM annotation file, the marginal z-score file and the
+category file can be provided in compressed gzip format, while other
+files should be provided in uncompressed format. Text files may have
+Unix (LF) or Windows (CRLF) line endings.
 
 \subsection{PLINK Binary PED File Format}
 
@@ -359,14 +386,14 @@ as the phenotype column by using ``-n [num]", where "-n 1" uses the
 original sixth column as phenotypes, and ``-n 2" uses the seventh
 column, and so on and so forth.
 
-GEMMA codes alleles as 0/1 according to the plink webpage on binary
-plink format
-(\url{http://pngu.mgh.harvard.edu/~purcell/plink/binary.shtml}). Specifically,
-the column 5 of the *.bim file is the minor allele and is coded as 1,
-while the column 6 of the *.bim file is the major allele and is coded
-as 0. The minor allele in column 5 is therefore the effect allele
-(notice that GEMMA version 0.92 and before treats the major allele as
-the effect allele).
+GEMMA counts the copies of the allele in column 5 of the *.bim file
+(PLINK's A1 allele), which is reported as \texttt{allele1} in the
+output and is the effect allele: \texttt{beta} is the effect per copy
+of this allele. Column 6 is reported as \texttt{allele0}. PLINK usually
+writes the minor allele in column 5, but not always, and GEMMA does
+not recode it, so \texttt{allele1} can be the major allele
+(Section~\ref{sec:guide-alleles}). (GEMMA version 0.92 and before
+treated the allele in column 6 as the effect allele.)
 
 GEMMA will read the phenotypes as provided and will recognize either
 ``-9" or ``NA" as missing phenotypes. If the phenotypes in the *.fam
@@ -394,9 +421,11 @@ below.
 \subsubsection{Mean Genotype File}
 
 This file contains genotype information. The first column is SNP id,
-the second and third columns are allele types with minor allele first,
-and the remaining columns are the posterior/imputed mean genotypes of
-different individuals numbered between 0 and 2. An example mean
+the second and third columns are allele types (\texttt{allele1}, then
+\texttt{allele0}; usually the minor allele first), and the remaining
+columns are the posterior/imputed mean genotypes of different
+individuals numbered between 0 and 2: the expected number of copies of
+\texttt{allele1}. An example mean
 genotype file with two SNPs and three individuals is as follows:
 %
 \begin{verbatim}
@@ -404,10 +433,13 @@ rs1, A, T, 0.02, 0.80, 1.50
 rs2, G, C, 0.98, 0.04, 1.00
 \end{verbatim}
 %
-GEMMA codes alleles exactly as provided in the BIMBAM mean genotype file, and
-ignores the allele types in the second and third columns. Therefore,
-the minor allele is the effect allele only if one codes minor allele
-as 2 and major allele as 0.
+GEMMA codes alleles exactly as provided in the BIMBAM mean genotype
+file: it uses the numbers as given and does not check them against the
+allele types in the second and third columns. \texttt{allele1} (column
+2) is the effect allele: \texttt{beta} is the effect per copy of the
+allele that the genotype values count. GEMMA does not recode it when
+it is the major allele; the log file counts such SNPs
+(Section~\ref{sec:guide-alleles}).
 
 Missing genotypes are represented as ``NA'' values.
 
@@ -480,8 +512,9 @@ GEMMA.
 This file contains SNP information. The first column is SNP id, the
 second column is its base-pair position, and the third column is its
 chromosome number. The rows are not required to be in the same order
-of the mean genotype file, but must contain all SNPs in that file. An
-example annotation file with four SNPs is as follows:
+of the mean genotype file, but must contain all SNPs in that file. The
+file can be gzipped, and blank lines are skipped. An example
+annotation file with four SNPs is as follows:
 %
 \begin{verbatim}
 rs1, 1200, 1
@@ -542,6 +575,12 @@ format only works with the PLINK binary ped format. One can use ``-km
 accompany PLINK binary ped format, and use ``-km 1" to accompany
 BIMBAM format.
 
+GEMMA 1.0 can also write and read the relatedness matrix as a binary
+file (option \texttt{-kbin}; Section~\ref{sec:guide-kbin}), which holds
+the lower triangle of the $n\times n$ matrix in exact double precision
+(layout in Section~\ref{sec:ref-kinship}). \texttt{-k} recognises such
+a file automatically.
+
 \subsubsection{Eigen Value and Eigen Vector Format}
 
 GEMMA can also read the relatedness matrix in its decomposed forms. To
@@ -580,6 +619,12 @@ covariates (the first column is the intercept) is as follows:
 1  1   2.0
 \end{verbatim}
 %
+GEMMA treats every covariate as a number. A categorical covariate with
+$k$ levels is coded as $k-1$ indicator (0/1) columns next to the
+intercept column; all $k$ indicators plus the intercept are collinear.
+GEMMA 1.0 checks the rank of the covariates and warns, naming the
+redundant columns (Section~\ref{sec:guide-covariates}).
+
 It can happen, especially in a small GWAS data set, that some of the
 covariates will be identical to some of the genotypes (up to a scaling
 factor). This can cause problems in the optimization algorithm and
@@ -707,8 +752,13 @@ use GEMMA to estimate the relatedness matrix from genotypes, how to
 perform association tests using both the univariate linear mixed model
 and the multivariate linear mixed model, how to fit the Bayesian
 sparse linear mixed model and how to obtain predicted values using the
-output files from fitting BSLMM. The output results from GEMMA for all
-the examples are also available inside the ``result" subfolder.
+output files from fitting BSLMM.
+
+The examples in this manual are run from the \texttt{example} folder
+with the command \texttt{gemma}, and their output is written to
+\texttt{output/}. The outputs shown are produced by the script
+\texttt{doc/examples/run\_examples.sh} with the current build of GEMMA;
+run times and dates differ from run to run.
 
 \subsection{SNP filters}
 
@@ -744,6 +794,13 @@ The are a few SNP filters implemented in the software.
   list of SNPs to be included in the analysis.
 
 \end{itemize}
+
+SNPs are removed in this order: not in the \texttt{-snps} list,
+missingness, minor allele frequency, monomorphic, Hardy-Weinberg
+equilibrium, $r^2$ with the covariates. GEMMA 1.0 reports on screen and
+in the log file how many SNPs each filter removed, in total and per
+chromosome; each SNP is counted once, at the first filter it fails. An
+example is in Section~\ref{sec:faq}.
 
 Calculations of the above filtering thresholds are based on analyzed
 individuals (i.e. individuals with no missing phenotypes and no
@@ -808,9 +865,12 @@ chr     rs      ps      n_mis   n_obs   allele1 allele0 af      beta    se      
 
 The 11 columns are: chromosome numbers, snp ids, base pair positions
 on the chromosome, number of missing individuals for a given snp,
-number of non-missing individuals for a given snp, minor allele, major
-allele, allele frequency, beta estimates (additive effect), standard
-errors for beta, and $p$ values from the Wald test.
+number of non-missing individuals for a given snp, the counted
+(effect) allele \texttt{allele1}, the other allele \texttt{allele0},
+the frequency of \texttt{allele1}, beta estimates (additive effect per
+copy of \texttt{allele1}), standard errors for beta, and $p$ values
+from the Wald test. The columns of every mode are listed in
+Section~\ref{sec:ref-assoc}.
 
 \subsection{Estimate Relatedness Matrix from Genotypes}
 
@@ -871,7 +931,19 @@ There will be two output files, both inside an output folder in the
 current directory. The prefix.log.txt file contains some detailed
 information about the running parameters and computation time, while
 the prefix.cXX.txt or prefix.sXX.txt contains a $n\times n$ matrix of
-estimated relatedness matrix.
+estimated relatedness matrix. With \texttt{-kbin} the matrix is written
+as prefix.cXX.bin or prefix.sXX.bin instead
+(Section~\ref{sec:guide-kbin}). With \texttt{-loco [chr]} the matrix
+leaves out the SNPs of chromosome \texttt{[chr]}
+(Section~\ref{sec:guide-loco}).
+
+\subsubsection{Example}
+
+The centred relatedness matrix of the mouse example data (the first 3
+rows and columns of the $1940\times 1940$ matrix, then the screen
+output):
+
+{\scriptsize\verbatiminput{examples/out/kinship.txt}}
 
 \subsection{Perform Eigen-Decomposition of the Relatedness Matrix}
 
@@ -930,13 +1002,25 @@ prefix; ``-g [filename]" specifies BIMBAM mean genotype file name;
 ``-p [filename]" specifies BIMBAM phenotype file name; ``-a
 [filename]" (optional) specifies BIMBAM SNP annotation file name; ``-k
 [filename]" specifies relatedness matrix file name; ``-o [prefix]"
-specifies output file prefix.
+specifies output file prefix. ``-lmm 9" performs the likelihood ratio
+test and also reports \texttt{beta} and \texttt{se}; ``-lmm 5" only
+fits the null model and writes its estimated random effects and
+residuals (Section~\ref{sec:reference}). Section~\ref{sec:guide-lmm}
+discusses which test to choose.
+
+With ``-threads [num]" the SNPs are tested in parallel; the results do
+not depend on the number of threads (Section~\ref{sec:guide-threads}).
+``-loco all" runs a leave-one-chromosome-out analysis without
+``-k" (Section~\ref{sec:guide-loco}), and ``-n-each [cols]" runs the
+test for many phenotypes in one run (Section~\ref{sec:guide-neach}).
+% -n-each: pending Xiang's approval.
 
 To detect gene environmental interactions, you can add "-gxe
 [filename]". This gxe file contains a column of environmental
 variables. In this case, for each SNP in turn, GEMMA will fit a linear
 mixed model that controls both the SNP main effect and environmental
-main effect, while testing for the interaction effect.
+main effect, while testing for the interaction effect. Do not include
+the environmental variable in the covariates file as well.
 
 Notice that ``-k [filename]" could be replaced by ``-d [filename]" and
 ``-u [filename]", where ``-d [filename]" specifies the eigen value
@@ -974,55 +1058,31 @@ robustness of the linear model to model misspecification
 There will be two output files, both inside an output folder in the
 current directory. The prefix.log.txt file contains some detailed
 information about the running parameters and computation time. In
-addition, prefix.log.txt contains PVE estimate and its standard error
-in the null linear mixed model. Here is an example log file in which
-an additional covariates file is also provided:
-%
-\begin{verbatim}
-## Summary Statistics:
-## number of total individuals = 1940
-## number of analyzed individuals = 1197
-## number of covariates = 2
-## number of phenotypes = 1
-## number of total SNPs = 12226
-## number of analyzed SNPs = 10758
-## REMLE log-likelihood in the null model = -1355.27
-## MLE log-likelihood in the null model = -1356.45
-## pve estimate in the null model = 0.598772
-## se(pve) in the null model = 0.0356942
-## vg estimate in the null model = 1.42894
-## ve estimate in the null model = 0.344439
-## beta estimate in the null model = 0.00735198 0.0425024
-## se(beta) = 0.0169633 0.025582
-\end{verbatim}
-%
-In this example, the ``null model'' in which none of the 10,758
-analyzed SNPs have an effect on phenotype, explains about 60\% of the
-variance in the phenotype residuals (with standard error of 3.6\%)
-after removing linear effects of the two covariates. The genetic and
-environmental variance components of the residuals are 1.43 and 0.34,
-respectively. The last two values are the regression coefficients for
-the covariates in the fitted linear mixed model, with standard
-errors. The first number (0.007) is the estimate of the intercept
-because the first column in the covariates file is a column of ones.
+addition, prefix.log.txt contains the estimates of the null linear
+mixed model (without SNPs): the REML and ML log-likelihoods, the PVE
+estimate and its standard error, the genetic (vg) and environmental
+(ve) variance components, and the regression coefficients of the
+covariates (beta) with their standard errors. The first coefficient is
+the intercept when the first column of the covariates file is a column
+of ones (or when no covariates file is given).
 
-The prefix.assoc.txt contains the results. An example file with a few
-SNPs is shown below:
-%
-\begin{verbatim}
-chr	rs	ps	n_miss	allele1	allele0	af	beta	se	l_remle	p_wald
-1	rs3683945	3197400	0	A	G	0.443	-7.788665e-02	6.193502e-02	4.317993e+00	2.087616e-01
-1	rs3707673	3407393	0	G	A	0.443	-6.654282e-02	6.210234e-02	4.316144e+00	2.841271e-01
-1	rs6269442	3492195	0	A	G	0.365	-5.344241e-02	5.377464e-02	4.323611e+00	3.204804e-01
-1	rs6336442	3580634	0	A	G	0.443	-6.770154e-02	6.209267e-02	4.315713e+00	2.757541e-01
-1	rs13475700	4098402	0	A	C	0.127	-5.659089e-02	7.175374e-02	4.340145e+00	4.304306e-01
-\end{verbatim}
-%
-The 11 columns are: chromosome numbers, snp ids, base pair positions
-on the chromosome, number of missing values for a given snp, minor
-allele, major allele, allele frequency, beta estimates, standard
-errors for beta, remle estimates for lambda, and $p$ values from Wald
-test.
+The prefix.assoc.txt contains the results, one row per analysed SNP.
+With ``-lmm 1" the columns are: chromosome numbers, snp ids, base pair
+positions on the chromosome, number of missing values for a given snp,
+the counted (effect) allele \texttt{allele1}, the other allele
+\texttt{allele0}, the frequency of \texttt{allele1}, beta estimates
+(per copy of \texttt{allele1}), standard errors for beta, the
+log-likelihood of the model with the SNP (\texttt{logl\_H1}), remle
+estimates for lambda, and $p$ values from Wald test. The columns of
+the other tests are listed in Section~\ref{sec:ref-assoc}.
+
+\subsubsection{Example}
+
+All three tests (``-lmm 4") for the CD8 phenotype of the mouse example
+data, in 4 threads: the first lines of prefix.assoc.txt, the SNP filter
+report and summary on screen, and the null-model lines of the log file.
+
+{\scriptsize\verbatiminput{examples/out/lmm4.txt}}
 
 \subsection{Association Tests with Multivariate Linear Mixed Models}
 
@@ -1082,9 +1142,26 @@ format as the result file from the univariate association tests. The
 number of columns will depend on the number of phenotypes used for
 analysis. The first few columns are: chromosome numbers, snp ids, base
 pair positions on the chromosome, number of missing values for a given
-snp, minor allele, major allele and allele frequency. The last column
-contains $p$ values from the association tests. The middle columns
-contain beta estimates and the variance matrix for these estimates.
+snp, \texttt{allele1}, \texttt{allele0} and the frequency of
+\texttt{allele1}. The middle columns contain the beta estimates
+(\texttt{beta\_1}, \ldots, \texttt{beta\_d}, one per phenotype, in the
+order given to ``-n") and the variance matrix for these estimates
+(\texttt{Vbeta\_1\_1}, \texttt{Vbeta\_1\_2}, \ldots, upper triangle row
+by row). The last column(s) contain $p$ values from the association
+tests (\texttt{p\_wald}, \texttt{p\_lrt}, \texttt{p\_score}, or all
+three with ``-lmm 4"); see Section~\ref{sec:ref-assoc}.
+
+The per-SNP tests run in parallel with ``-threads [num]". GEMMA 1.0
+warns when two phenotypes are almost perfectly correlated, when the
+null estimate of $\bV_g$ or $\bV_e$ is nearly singular, and when there
+are not more analysed individuals than null-model parameters.
+
+\subsubsection{Example}
+
+The Wald test for CD8 and MCH (phenotypes 1 and 6) of the mouse example
+data:
+
+{\scriptsize\verbatiminput{examples/out/mvlmm.txt}}
 
 \subsection{Fit a Bayesian Sparse Linear Mixed Model}
 
@@ -1116,6 +1193,10 @@ Notice that a large memory is needed to fit BSLMM (e.g. may need 20 GB
 for a data set with 4000 individuals and 400,000 SNPs), because the
 software has to store the whole genotype matrix in the physical
 memory.
+
+The MCMC results are reproducible with the same ``-seed", the same
+number of BLAS threads (for example ``-blas-threads 1") and the same
+OpenBLAS build on the same CPU type (Section~\ref{sec:guide-bslmm}).
 
 In default, GEMMA does not require the user to provide a relatedness
 matrix explicitly. It internally calculates and uses the centered
@@ -1210,6 +1291,15 @@ The prefix.gamma.txt contains the posterior samples for the gamma, for
 every $10$th iteration. Each row lists the SNPs included in the model
 in that iteration, and those SNPs are represented by their row numbers
 (+1) in the prefix.param.txt file.
+
+\subsubsection{Example}
+
+A short chain (``-w 1000 -s 10000"; use longer chains for real
+analyses) for the CD8 training phenotype (column 2) of the mouse
+example data: the first lines of prefix.hyp.txt and the chain summary
+of the log file.
+
+{\scriptsize\verbatiminput{examples/out/bslmm.txt}}
 
 \subsection{Predict Phenotypes Using Output from BSLMM}
 
@@ -1435,6 +1525,16 @@ category and the number of individuals in the study.
 \clearpage
 \newpage
 
+\input{manual-1.0/guide}
+
+\clearpage
+\newpage
+
+\input{manual-1.0/reference}
+
+\clearpage
+\newpage
+
 \section{Questions and Answers}
 
 \subsection{How do I use a unique output directory?}
@@ -1474,10 +1574,22 @@ prefix.prdt.txt file will match the total sample size. Please refer to
 the GWAS sample data set and some demo scripts included with the GEMMA
 source code for detailed examples.
 
+\input{manual-1.0/faq}
+
+\clearpage
+\newpage
+
+\input{manual-1.0/migration}
+
 \clearpage
 \newpage
 
 \section{Options}
+
+Run \texttt{gemma -h} (or \texttt{gemma --help}) for the list of help
+topics and \texttt{gemma -h [num]} for the options of one topic.
+\texttt{gemma --version} prints the version and the versions of the
+compiler, GSL and OpenBLAS that GEMMA was built with.
 
 \textcolor{blue}{File I/O Related Options}
 %
@@ -1486,6 +1598,7 @@ source code for detailed examples.
 \item \textcolor{red}{-g        [filename]}      \quad specify input bimbam mean genotype file name
 \item  \textcolor{red}{-p        [filename]}      \quad specify input bimbam phenotype file name
 \item  \textcolor{red}{-n        [num]}      \quad specify phenotype column in the phenotype file (default 1); or to specify which phenotypes are used in the mvLMM analysis
+\item  \textcolor{red}{-n-each   [cols]}      \quad univariate LMM (-lmm 1-4) for each listed phenotype column in one run, e.g. -n-each 1-100 (lists and ranges); output prefix.p[col].assoc.txt for each column and prefix.pheno\_null.txt (null models); the phenotypes must have the same missing individuals (new in 1.0)
 \item  \textcolor{red}{-a        [filename]}      \quad specify input bimbam SNPs annotation file name (optional)
 \item  \textcolor{red}{ -k        [filename]}     \quad  specify input kinship/relatedness matrix file name
 \item  \textcolor{red}{ -km       [num]}     \quad           specify input kinship/relatedness file type (default 1; valid value 1 or 2).
@@ -1502,10 +1615,10 @@ source code for detailed examples.
 \item  \textcolor{red}{ -emu        [filename] }     \quad    specify input log file name containing estimated mean
 \item  \textcolor{red}{ -mu        [filename] }     \quad    specify estimated mean value directly, instead of using -emu file
 \item  \textcolor{red}{ -snps        [filename] }     \quad    specify input snps file name to only analyze a certain set of snps; contains a column of snp ids
-\item  \textcolor{red}{ -pace     [num]}     \quad           specify terminal display update pace (default 100000).
-\item  \textcolor{red}{ -outdir        [prefix]}     \quad        specify output directory path (default ``./output/")
+\item  \textcolor{red}{ -pace     [num]}     \quad           specify terminal display update pace (default 1000).
 \item  \textcolor{red}{ -o        [prefix]}     \quad        specify output file prefix (default ``result")
 \item  \textcolor{red}{ -outdir        [path]}     \quad        specify output directory path (default ``./output/")
+\item  \textcolor{red}{ -silence}     \quad        silent terminal display (also --quiet)
 \end{itemize}
 %
 \textcolor{blue}{SNP Quality Control Options}
@@ -1528,6 +1641,8 @@ source code for detailed examples.
 %
 \begin{itemize}
 \item  \textcolor{red}{-gk       [num]}     \quad           specify which type of kinship/relatedness matrix to generate (default 1; valid value 1-2; 1: centered matrix; 2: standardized matrix.)
+\item  \textcolor{red}{-loco     [chr]}     \quad           leave chromosome [chr] out of the relatedness matrix (BIMBAM: requires -a; PLINK: .bim chromosomes)
+\item  \textcolor{red}{-kbin}     \quad           write the relatedness matrix as a binary file (prefix.cXX.bin or prefix.sXX.bin: exact doubles, lower triangle); -k reads text and binary files (new in 1.0)
 \end{itemize}
 %
 \textcolor{blue}{Eigen Decomposition Options}
@@ -1539,10 +1654,21 @@ source code for detailed examples.
 \textcolor{blue}{Linear Mixed Model Options}
 %
 \begin{itemize}
-\item  \textcolor{red}{-lmm       [num]}     \quad          specify frequentist analysis choice (default 1; valid value 1-4; 1: Wald test; 2: likelihood ratio test; 3: score test; 4: all 1-3.)
+\item  \textcolor{red}{-lmm       [num]}     \quad          specify frequentist analysis choice (default 1; valid value 1-5 and 9; 1: Wald test; 2: likelihood ratio test; 3: score test; 4: all 1-3; 5: parameter estimation in the null model only; 9: likelihood ratio test, also reporting beta and se.)
 \item  \textcolor{red}{-lmin     [num] }     \quad          specify minimal value for lambda (default 1e-5)
 \item  \textcolor{red}{-lmax     [num] }     \quad          specify maximum value for lambda (default 1e+5)
 \item  \textcolor{red}{-region   [num]}     \quad           specify the number of regions used to evaluate lambda (default 10)
+\item  \textcolor{red}{-loco     [chr]}     \quad           test only the SNPs of chromosome [chr], with a relatedness matrix computed without it (-gk -loco [chr])
+\item  \textcolor{red}{-loco all}     \quad           leave-one-chromosome-out for every chromosome in one run (-lmm 1-4 or 9, one phenotype, no -k); writes one prefix.assoc.txt and the per-chromosome null models in prefix.loco.txt (new in 1.0)
+\item  \textcolor{red}{-loco-gk  [num]}     \quad           with -loco all: relatedness matrix type, 1: centred, as -gk 1 (default); 2: standardised, as -gk 2 (new in 1.0)
+\end{itemize}
+%
+\textcolor{blue}{Threads and Memory Options (new in 1.0)}
+%
+\begin{itemize}
+\item  \textcolor{red}{-threads  [num]}     \quad           number of threads for the per-SNP tests of -lmm, -loco, -gxe and the multivariate -lmm (default: OMP\_NUM\_THREADS if set, else 1); results do not depend on it
+\item  \textcolor{red}{-blas-threads [num]}     \quad           number of OpenBLAS threads for the work outside the per-SNP tests (relatedness matrix, eigendecomposition, UtX, BSLMM; default: OPENBLAS\_NUM\_THREADS if set, else OpenBLAS's own default); inside the per-SNP tests BLAS runs in one thread when -threads is above 1; BSLMM results depend on it
+\item  \textcolor{red}{-mem-limit [size]}     \quad           memory budget for the genotype blocks of -lmm, the multivariate -lmm and -loco all, e.g. 8G or 512M (a plain number is GB); block = (size - 2 n\^{}2 x 8 bytes) / (2 n x 8) SNPs, at most 20,000, where n is the number of analysed individuals; the default budget is 2 GB for the blocks; results do not depend on it
 \end{itemize}
 %
 \textcolor{blue}{Bayesian Sparse Linear Mixed Model Options}
