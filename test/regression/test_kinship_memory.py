@@ -30,6 +30,8 @@ def write_bimbam(test, name, m, seed):
 class KinshipMemory(GemmaTest):
     def peak_mb(self, args, out):
         """Peak RSS (MB) of one GEMMA run, from wait4()."""
+        if 'ASAN_OPTIONS' in os.environ:  # the sanitizer gate sets it
+            self.skipTest('peak RSS is not meaningful under AddressSanitizer')
         p = subprocess.Popen([GEMMA] + args + ['-outdir', self.path('output'), '-o', out],
                              cwd=self.dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              env=dict(os.environ, OPENBLAS_NUM_THREADS='1'))
