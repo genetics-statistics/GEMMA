@@ -1824,6 +1824,9 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
     if (indicator_snp[t] == 0) {
       continue;
     }
+    // -loco <chr> (v07): only the SNPs of chromosome chr, as AnalyzeBimbam does
+    if (!gwasnps.empty() && gwasnps.count(snpInfo[t].rs_number) == 0)
+      continue;
 
     // n_bit, and 3 is the number of magic numbers.
     infile.seekg(t * n_bit + 3);
