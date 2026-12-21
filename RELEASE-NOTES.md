@@ -39,6 +39,10 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### Fixes
 
+* `-loco <chr>` for a chromosome without tested SNPs (absent from the annotation or `.bim`
+  file, or all its SNPs filtered out) stops with an ERROR. In 0.98.5 the empty SNP set
+  meant "every SNP", so the relatedness matrix and the tests silently used all SNPs
+  (#145; decision of 2026-12-20).
 * CRLF line endings and a last line without newline are read correctly in every text
   input (#311, #310).
 * Clear errors instead of crashes or silent garbage for NaN, non-numeric or missing
@@ -75,7 +79,7 @@ bug fixes listed here; every change is recorded with its cases in
   or PLINK). Each chromosome's relatedness matrix is (S - S_c)/(p - p_c) from per-SNP sums
   (as `-gk 1`), with one eigendecomposition per chromosome; one `.assoc.txt` and the
   per-chromosome null models in `<prefix>.loco.txt`. Chromosomes without tested SNPs are
-  reported and skipped (#145). `-loco <chr>` is unchanged.
+  reported and skipped (#145). `-loco <chr>` for such a chromosome stops with an ERROR (see Fixes).
 * mvLMM: warnings when the null estimate of Vg or Ve is nearly singular (smallest
   eigenvalue of its correlation matrix below 1e-6) and when there are not more analysed
   individuals than null-model parameters.

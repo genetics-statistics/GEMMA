@@ -543,6 +543,15 @@ void PARAM::ReadFiles(void) {
     } else {
       LOCO_set_Snps(setKSnps, setGWASnps, mapRS2chr, loco);
     }
+    // #145 (v07): an empty SNP set would mean "every SNP"; stop instead
+    size_t n_loco = 0;
+    for (size_t t = 0; t < indicator_snp.size() && t < snpInfo.size(); ++t)
+      if (indicator_snp[t] && setGWASnps.count(snpInfo[t].rs_number))
+        n_loco++;
+    if (n_loco == 0)
+      fail_msg("-loco " + loco + ": chromosome " + loco + " has no tested SNPs (it is "
+               "not in the " + (file_bfile.empty() ? "annotation file -a" : ".bim file") +
+               ", or all its SNPs were removed by the filters); nothing to leave out (#145)");
   }
   return;
 }
