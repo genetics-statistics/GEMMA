@@ -195,7 +195,8 @@ two-step workflow below.
 chromosome \texttt{c}, compute the matrix without it, then test its SNPs:
 \begin{verbatim}
 gemma -bfile [prefix] -gk 1 -loco [c] -o [prefix]_loco[c]
-gemma -bfile [prefix] -k output/[prefix]_loco[c].cXX.txt -lmm 4 -loco [c] -o [prefix]_lmm[c]
+gemma -bfile [prefix] -k output/[prefix]_loco[c].cXX.txt -lmm 4 -loco [c] \
+    -o [prefix]_lmm[c]
 \end{verbatim}
 In 1.0, \texttt{-loco <chr>} with PLINK input leaves the chromosome out as it
 does with BIMBAM input (this did not work in 0.98.5), and \texttt{-loco <chr>}
