@@ -36,13 +36,14 @@ show() {
 }
 # screen NAME PATTERN: lines of the screen output matching PATTERN (no progress bars)
 screen() {
-  tr '\r' '\n' < "$W/$1.screen" | grep -v '^ *[0-9]*%$\|=====' | grep -E "$2" >> "$OUT/$1.txt"
+  tr '\r' '\n' < "$W/$1.screen" | grep -v '^ *[0-9]*%$\|=====' | grep -E "$2" | fold -w 140 >> "$OUT/$1.txt"
 }
 headn() { # NAME FILE N : first N lines of a result file, long lines cut
-  head -n "$3" "$2" | cut -c1-160 >> "$OUT/$1.txt"
+  head -n "$3" "$2" | fold -w 140 >> "$OUT/$1.txt"
 }
 logkeys() { # NAME LOG PATTERN
-  grep -E "$3" "$2" >> "$OUT/$1.txt"
+  grep -E "$3" "$2" | sed "s#Command Line Input = [^ ]*/gemma #Command Line Input = gemma #" |
+    fold -w 140 >> "$OUT/$1.txt"
 }
 rm -f "$OUT"/*.txt
 
@@ -60,7 +61,7 @@ headn lmm4 output/mouse_hs1940_CD8_lmm.assoc.txt 4
 show lmm4 '# screen (filter report and summary)'
 screen lmm4 '^## |^[a-z].*= |WARNING|ERROR|Done'
 show lmm4 '# output/mouse_hs1940_CD8_lmm.log.txt (null model)'
-logkeys lmm4 output/mouse_hs1940_CD8_lmm.log.txt 'null model|SNP threads|  threads|genotype block'
+logkeys lmm4 output/mouse_hs1940_CD8_lmm.log.txt 'null model|^##   (threads|SNP threads)|genotype block'
 
 # 3. PLINK input and -loco all
 ex loco 'gemma -bfile mouse_hs1940 -n 1 -loco all -lmm 4 -threads 4 -o mouse_hs1940_loco'
@@ -87,7 +88,7 @@ ex threads 'gemma -bfile mouse_hs1940 -n 1 -k output/mouse_hs1940.cXX.txt -lmm 4
 show threads '# screen'
 screen threads '^## (threads|genotype block)'
 show threads '# output/mouse_threads.log.txt'
-logkeys threads output/mouse_threads.log.txt 'threads|genotype block'
+logkeys threads output/mouse_threads.log.txt '^##   (threads|SNP threads)|genotype block'
 
 # 7. Binary relatedness matrix
 ex kbin 'gemma -bfile mouse_hs1940 -gk 1 -kbin -o mouse_hs1940_bin'
@@ -100,7 +101,7 @@ ex bslmm 'gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 2 -a mo
 show bslmm '# output/mouse_hs1940_CD8_bslmm.hyp.txt (first 3 lines)'
 headn bslmm output/mouse_hs1940_CD8_bslmm.hyp.txt 3
 show bslmm '# log (chain summary)'
-logkeys bslmm output/mouse_hs1940_CD8_bslmm.log.txt 'estimated mean|acceptance ratio|  threads'
+logkeys bslmm output/mouse_hs1940_CD8_bslmm.log.txt 'estimated mean|acceptance ratio|^##   threads'
 
 # 9. Filter report on BXD (FAQ "why were SNPs removed"); covariates need an intercept column
 awk 'BEGIN{OFS="\t"} {print 1, $1, $2}' BXD_covariates2.txt > BXD_cov.txt
