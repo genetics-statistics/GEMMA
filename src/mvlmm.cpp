@@ -45,6 +45,7 @@
 #include "fastblas.h"
 #include "gzstream.h"
 #include "gemma_io.h"
+#include "geno_reader.h"
 #include "lapack.h"
 #include "mathfunc.h"
 #include "lmm.h"
@@ -3463,25 +3464,19 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
               logl_H0);
   };
 
-  size_t csnp = 0, cb = 0; // tested SNPs read, SNPs in the current block
-  for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    safeGetline(infile, line).eof();
-    if (t % d_pace == 0 || t == (ns_total - 1)) {
-      ProgressBar("Reading SNPs", t, ns_total - 1);
-    }
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-    lines[cb].swap(line);
-    cb++;
-    csnp++;
-    if (cb == msize) {
-      batch_compute(cb);
-      cb = 0;
-    }
+  // block-streaming reader (v07): the tested lines, read up to the last tested one
+  infile.close();
+  GenoReader rd(file_geno, "", ni_total);
+  size_t t_end = 0;
+  for (size_t t = 0; t < indicator_snp.size(); ++t)
+    if (indicator_snp[t] != 0)
+      t_end = t + 1;
+  GenoBlock blk;
+  auto take = [&](size_t t, const std::string *) { return indicator_snp[t] != 0; };
+  while (t_end > 0 && rd.next(msize, indicator_snp.size(), t_end - 1, take, blk)) {
+    lines.swap(blk.lines);
+    batch_compute(blk.size());
   }
-  if (cb > 0)
-    batch_compute(cb);
   cout << endl;
 
   infile.close();
@@ -3800,26 +3795,14 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
               logl_H0);
   };
 
-  size_t cb = 0; // SNPs in the current block
-  for (vector<SNPINFO>::size_type t = 0; t < snpInfo.size(); ++t) {
-    if (t % d_pace == 0 || t == snpInfo.size() - 1) {
-      ProgressBar("Reading SNPs", t, snpInfo.size() - 1);
-    }
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-
-    // n_bit, and 3 is the number of magic numbers.
-    infile.seekg(t * n_bit + 3);
-    infile.read(reinterpret_cast<char *>(rows.data() + cb * n_bit), n_bit);
-    cb++;
-    if (cb == msize) {
-      batch_compute(cb);
-      cb = 0;
-    }
+  // block-streaming reader (v07)
+  GenoReader rd("", file_bfile, ni_total);
+  GenoBlock blk;
+  auto take = [&](size_t t, const std::string *) { return indicator_snp[t] != 0; };
+  while (!snpInfo.empty() && rd.next(msize, snpInfo.size(), snpInfo.size() - 1, take, blk)) {
+    rows.swap(blk.rows);
+    batch_compute(blk.size());
   }
-  if (cb > 0)
-    batch_compute(cb);
   cout << endl;
 
   infile.close();
