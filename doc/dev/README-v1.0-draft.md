@@ -170,15 +170,15 @@ It comes with **no warranty**, not even the implied warranty of merchantability 
 for a particular purpose.
 
 Bundled third-party code: the [gzstream](http://www.cs.unc.edu/Research/compgeom/gzstream/)
-zlib wrapper and the [shUnit2](https://github.com/genenetwork/shunit2) test framework
+zlib wrapper and the [shUnit2](https://github.com/kward/shunit2) test framework
 (GNU LGPL 2.1 or later), and the [Catch](https://github.com/catchorg/Catch2) unit-test
 framework (Boost Software License 1.0).
 <!-- TODO(1.0): add licences of any new vendored libraries (e.g. BGEN reader, pgenlib) -->
 
 ## Credits
 
-GEMMA is developed by [Xiang Zhou](http://www.xzlab.org) at Yale University.
-<!-- TODO: confirm department and lab URL -->
+GEMMA is developed by [Xiang Zhou](https://xiangzhou.github.io/), Department of Statistics
+and Data Science, Yale University.
 
 Pjotr Prins (University of Tennessee Health Science Center) co-maintained GEMMA and led the
 0.97 and 0.98 releases. Contributions from Peter Carbonetto, Tim Flutre,
