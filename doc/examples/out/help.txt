@@ -1,6 +1,6 @@
 $ gemma -h 8
- -threads  [num]           number of threads for the per-SNP tests (default: OMP_NUM_THREADS if set, else 1); result \
-  s do not depend on it
+ -threads  [num]           number of threads for the per-SNP tests (default: OMP_NUM_THREADS if set, else  \
+  1); results do not depend on it
  -blas-threads [num]       number of OpenBLAS threads for the work outside the per-SNP tests
                            (kinship, eigendecomposition, UtX, BSLMM; default: the environment's,
                            OPENBLAS_NUM_THREADS, else OpenBLAS's own). Inside the per-SNP tests

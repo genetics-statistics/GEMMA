@@ -1,8 +1,8 @@
-$ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_cov.txt -a BXD_snps.txt -k output/BXD.cXX.txt -lmm 4 -maf 0.05 -o \
-    BXD_lmm
+$ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_cov.txt -a BXD_snps.txt -k output/BXD.cXX.txt -lmm 4 \
+    -maf 0.05 -o BXD_lmm
 ## threads: per-SNP tests 1 (-threads), BLAS 1 (OPENBLAS_NUM_THREADS)
-**** WARNING: The maximum genotype value is not 2.0 - this is not the BIMBAM standard and will skew l_lme and effect \
-   sizes
+**** WARNING: The maximum genotype value is not 2.0 - this is not the BIMBAM standard and will skew l_lme  \
+  and effect sizes
 ## number of total individuals = 198
 ## number of analyzed individuals = 67
 ## number of covariates = 3
