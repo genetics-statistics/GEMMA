@@ -10,13 +10,14 @@
 # The manual's example sections \input these files, so the manual always shows what the
 # current build prints. Timings and dates in the outputs differ from run to run.
 set -u
-# lines longer than 118 characters are wrapped for the PDF (scriptsize verbatim); " \" marks a continued line
-# command lines: broken at a space into shell continuation lines of at most 118 characters
+# tabs expanded (as verbatim prints them) and lines longer than 108 characters wrapped for the
+# PDF (scriptsize verbatim); " \" marks a continued line
+# command lines: broken at a space into shell continuation lines of at most 108 characters
 wrapcmd() { awk '{ n = split($0, w, " "); line = w[1]
-  for (i = 2; i <= n; i++) { if (length(line) + 1 + length(w[i]) > 116) { print line " \\"; line = "    " w[i] }
+  for (i = 2; i <= n; i++) { if (length(line) + 1 + length(w[i]) > 106) { print line " \\"; line = "    " w[i] }
                              else line = line " " w[i] }
   print line }'; }
-wrap118() { awk '{ while (length($0) > 118) { print substr($0, 1, 116) " \\"; $0 = "  " substr($0, 117) } print }'; }
+wrap108() { expand | awk '{ while (length($0) > 108) { print substr($0, 1, 106) " \\"; $0 = "  " substr($0, 107) } print }'; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${1:-$ROOT/doc/examples/out}
 G=$ROOT/bin/gemma
@@ -43,14 +44,14 @@ show() {
 }
 # screen NAME PATTERN: lines of the screen output matching PATTERN (no progress bars)
 screen() {
-  tr '\r' '\n' < "$W/$1.screen" | grep -v '^ *[0-9]*%$\|=====' | grep -E "$2" | wrap118 >> "$OUT/$1.txt"
+  tr '\r' '\n' < "$W/$1.screen" | grep -v '^ *[0-9]*%$\|=====' | grep -E "$2" | wrap108 >> "$OUT/$1.txt"
 }
 headn() { # NAME FILE N : first N lines of a result file, long lines cut
-  head -n "$3" "$2" | wrap118 >> "$OUT/$1.txt"
+  head -n "$3" "$2" | wrap108 >> "$OUT/$1.txt"
 }
 logkeys() { # NAME LOG PATTERN
   grep -E "$3" "$2" | sed "s#Command Line Input = [^ ]*/gemma #Command Line Input = gemma #" |
-    wrap118 >> "$OUT/$1.txt"
+    wrap108 >> "$OUT/$1.txt"
 }
 rm -f "$OUT"/*.txt
 
@@ -123,7 +124,7 @@ screen collinear 'WARNING|ERROR|FAILED|rank'
 
 # 11. Help for the thread and memory options
 ex help 'gemma -h 8'
-grep -A4 -E '^ -(threads|blas-threads|mem-limit|n-each)' "$W/help.screen" | wrap118 >> "$OUT/help.txt"
+grep -A4 -E '^ -(threads|blas-threads|mem-limit|n-each)' "$W/help.screen" | wrap108 >> "$OUT/help.txt"
 
 # exit codes
 for f in "$W"/*.rc; do echo "$(basename $f .rc) $(cat $f)"; done > "$OUT/exit_codes.list"
