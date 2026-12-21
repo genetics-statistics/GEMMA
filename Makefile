@@ -244,10 +244,14 @@ $(OBJS): $(HDR)
 
 # Vendored Catch2 v2 single header (Boost licence); no system Catch2 needed
 CATCH_INCLUDE_PATH = ./contrib/catch2-2.13.10
-$(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.o: CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
+# One test file per topic (test/src/unittests-<topic>.cpp): add new tests as a new file
+# here instead of appending to a shared file (avoids silent merge errors at file ends).
+UNITTEST_OBJS = $(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.o \
+                $(TEST_SRC_DIR)/unittests-memory.o
+$(UNITTEST_OBJS): CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
 
-./bin/unittests-gemma: $(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.o $(OBJS)
-	$(CPP) $(CPPFLAGS) $(TEST_SRC_DIR)/unittests-main.o  $(TEST_SRC_DIR)/unittests-math.o $(filter-out src/main.o, $(OBJS)) $(LIBS) -o ./bin/unittests-gemma
+./bin/unittests-gemma: $(UNITTEST_OBJS) $(OBJS)
+	$(CPP) $(CPPFLAGS) $(UNITTEST_OBJS) $(filter-out src/main.o, $(OBJS)) $(LIBS) -o ./bin/unittests-gemma
 
 unittests: all ./bin/unittests-gemma
 	./bin/unittests-gemma
