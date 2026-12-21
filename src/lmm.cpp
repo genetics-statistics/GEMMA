@@ -48,6 +48,7 @@
 #include "gzstream.h"
 #include "gemma.h"
 #include "gemma_io.h"
+#include "geno_reader.h"
 #include "fastblas.h"
 #include "lapack.h"
 #include "lmm.h"
@@ -1647,10 +1648,8 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
                         const gsl_matrix *W, const gsl_vector *y,
                         const set<string> gwasnps) {
   debug_msg(file_geno);
-  auto infilen = file_geno.c_str();
-
-  igzstream infile(infilen, igzstream::in);
-  enforce_msg(infile, "error reading genotype file");
+  GenoReader rd(file_geno, "", ni_total); // block-streaming reader (v07)
+  const char *infilen = rd.file();
 
   write(W, "W");
   write(y, "y");
@@ -1675,13 +1674,7 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix_set_zero(Xlarge);
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
-  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
-  std::vector<std::string> lines(msize);    // raw genotype lines of the current batch
-
-  auto batch_compute = [&](size_t l) {
-    ConvertBimbamLines(lines, l, Xlarge, infilen);
-    TestColumns(U, Xlarge, UtXlarge, l, batch_rs, eval, UtW, Uty);
-  };
+  std::vector<std::string> batch_rs; // SNP names of the current batch
 
   const auto num_snps = indicator_snp.size();
   enforce_msg(num_snps > 0,"Zero SNPs to process - data corrupt?");
@@ -1689,7 +1682,6 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     cerr << num_snps << " SNPs" << endl;
     warning_msg("very few SNPs processed");
   }
-  const size_t progress_step = (num_snps/50>d_pace ? num_snps/50 : d_pace);
 
   // index of the last tested line: lines after it are not read (as in v0.98.5)
   size_t t_end = 0;
@@ -1697,41 +1689,31 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     if (indicator_snp[t] != 0)
       t_end = t + 1;
 
-  size_t c = 0; // SNPs in the current batch
-  std::string line, snp;
-  for (size_t t = 0; t < t_end; ++t) {
-    if (t % progress_step == 0 || t == (num_snps - 1)) {
-      ProgressBar("Reading SNPs", t, num_snps - 1);
-    }
-    safeGetline(infile, line); // also read SNPs that are skipped
+  // a tested line, unless -loco <chr> leaves it out; its SNP name goes to batch_rs
+  std::string snp;
+  auto take = [&](size_t t, const std::string *line) {
     if (indicator_snp[t] == 0)
-      continue;
-    if (!bimbam_line_snp(line, snp))
-      ConvertBimbamSerial(line, Xlarge, 0, infilen); // no field at all: reports the error
-
+      return false;
+    if (!bimbam_line_snp(*line, snp))
+      ConvertBimbamSerial(*line, Xlarge, 0, infilen); // no field at all: reports the error
     // check whether SNP is included in gwasnps (used by LOCO)
     if (process_gwasnps && gwasnps.count(snp) == 0)
-      continue;
-
-    lines[c].swap(line);
-    batch_rs[c] = snp;
-    c++;
-    if (c == msize) {
-      batch_compute(c);
-      c = 0;
-    }
+      return false;
+    batch_rs.push_back(snp);
+    return true;
+  };
+  GenoBlock blk;
+  while (t_end > 0 && rd.next(msize, num_snps, t_end - 1, take, blk)) {
+    ConvertBimbamLines(blk.lines, blk.size(), Xlarge, infilen);
+    TestColumns(U, Xlarge, UtXlarge, blk.size(), batch_rs, eval, UtW, Uty);
+    batch_rs.clear();
   }
-  if (c > 0)
-    batch_compute(c);
   ProgressBar("Reading SNPs", num_snps - 1, num_snps - 1);
   cout << endl;
 
   gsl_matrix_safe_free(Uab);
   gsl_matrix_safe_free(Xlarge);
   gsl_matrix_safe_free(UtXlarge);
-
-  infile.close();
-  infile.clear();
 }
 
 #include "eigenlib.h"
@@ -1743,14 +1725,8 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
                        const gsl_matrix *UtW, const gsl_vector *Uty,
                        const gsl_matrix *W, const gsl_vector *y,
                        const set<string> gwasnps) {
-  string file_bed = file_bfile + ".bed";
-  debug_msg(file_bed);
-
-  ifstream infile(file_bed.c_str(), ios::binary);
-  enforce_msg(infile,"error reading genotype (.bed) file");
-
-
-  int n_bit;
+  debug_msg(file_bfile + ".bed");
+  GenoReader rd("", file_bfile, ni_total); // block-streaming reader (v07)
 
   // Calculate basic quantities.
   size_t n_index = (n_cvt + 2 + 1) * (n_cvt + 2) / 2;
@@ -1762,58 +1738,33 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   gsl_matrix *Xlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix *UtXlarge = gsl_matrix_alloc(U->size1, msize);
   gsl_matrix_set_zero(Xlarge);
-  std::vector<std::string> batch_rs(msize); // SNP names of the current batch
+  std::vector<std::string> batch_rs; // SNP names of the current batch
 
   gsl_matrix_set_zero(Uab);
   CalcUab(UtW, Uty, Uab);
 
-  // Calculate n_bit and c, the number of bit for each SNP.
-  if (ni_total % 4 == 0) {
-    n_bit = ni_total / 4;
-  } else {
-    n_bit = ni_total / 4 + 1;
-  }
-  std::vector<unsigned char> rows((size_t)n_bit * msize); // .bed rows of the batch
-
-  auto batch_compute = [&](size_t l) {
-    ConvertPlinkRows(rows.data(), n_bit, l, Xlarge);
-    TestColumns(U, Xlarge, UtXlarge, l, batch_rs, eval, UtW, Uty);
-  };
-
-  size_t c = 0;
-  for (vector<SNPINFO>::size_type t = 0; t < snpInfo.size(); ++t) {
-    if (t % d_pace == 0 || t == snpInfo.size() - 1) {
-      ProgressBar("Reading SNPs  ", t, snpInfo.size() - 1);
-    }
-    if (indicator_snp[t] == 0) {
-      continue;
-    }
-    // -loco <chr> (v07): only the SNPs of chromosome chr, as AnalyzeBimbam does
+  // tested SNPs; -loco <chr> (v07): only the SNPs of chromosome chr, as AnalyzeBimbam does
+  auto take = [&](size_t t, const std::string *) {
+    if (indicator_snp[t] == 0)
+      return false;
     if (!gwasnps.empty() && gwasnps.count(snpInfo[t].rs_number) == 0)
-      continue;
-
-    // n_bit, and 3 is the number of magic numbers.
-    infile.seekg(t * n_bit + 3);
-    infile.read(reinterpret_cast<char *>(rows.data() + c * n_bit), n_bit);
-    batch_rs[c] = snpInfo[t].rs_number;
-    c++;
-
-    if (c == msize) {
-      batch_compute(c);
-      c = 0;
-    }
+      return false;
+    batch_rs.push_back(snpInfo[t].rs_number);
+    return true;
+  };
+  GenoBlock blk;
+  while (!snpInfo.empty() &&
+         rd.next(msize, snpInfo.size(), snpInfo.size() - 1, take, blk, "Reading SNPs  ")) {
+    ConvertPlinkRows(blk.rows.data(), rd.n_bit(), blk.size(), Xlarge);
+    TestColumns(U, Xlarge, UtXlarge, blk.size(), batch_rs, eval, UtW, Uty);
+    batch_rs.clear();
   }
-  if (c > 0)
-    batch_compute(c);
   cout << endl;
 
   gsl_matrix_free(Uab);
 
   gsl_matrix_free(Xlarge);
   gsl_matrix_free(UtXlarge);
-
-  infile.close();
-  infile.clear();
 }
 
 void MatrixCalcLR(const gsl_matrix *U, const gsl_matrix *UtX,
