@@ -726,6 +726,12 @@ void GEMMA::PrintHelp(size_t option) {
          << " models in <prefix>.loco.txt. Chromosomes: -a annotation (BIMBAM) or "
             ".bim"
          << endl;
+    cout << " -loco-gk  [num]          "
+         << " with -loco all: relatedness matrix type, 1 centred (as -gk 1, default) "
+            "or 2"
+         << endl;
+    cout << "                          "
+         << " standardised (as -gk 2)" << endl;
     cout << " -threads  [num]          "
          << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
             " if set, else 1); results do not depend on it" << endl;
@@ -1297,6 +1303,13 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       str.clear();
       str.assign(argv[i]);
       cPar.loco = str;
+    } else if (strcmp(argv[i], "-loco-gk") == 0) {
+      enforce_msg(i + 1 < argc, "-loco-gk needs a value (1 or 2)");
+      ++i;
+      str.assign(argv[i]);
+      enforce_msg(str == "1" || str == "2",
+                  "-loco-gk takes 1 (centred, as -gk 1) or 2 (standardised, as -gk 2)");
+      cPar.loco_k_mode = atoi(str.c_str());
     } else if (strcmp(argv[i], "-gk") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;

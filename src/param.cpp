@@ -986,6 +986,9 @@ void PARAM::CheckParam(void) {
   enforce_fexists(file_gwasnps, "open file");
   enforce_fexists(file_anno, "open file");
 
+  enforce_msg(loco_k_mode == 0 || loco == "all",
+              "-loco-gk chooses the relatedness matrix of -loco all; use it with -loco all "
+              "(for -loco <chr>, compute the matrix with -gk 1 or -gk 2 -loco <chr>)");
   if (loco == "all") {
     // built-in LOCO (v06): the relatedness matrices are computed per chromosome
     enforce_msg((a_mode >= 1 && a_mode <= 4) || a_mode == 9,

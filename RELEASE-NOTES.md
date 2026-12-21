@@ -75,6 +75,10 @@ bug fixes listed here; every change is recorded with its cases in
   with fewer rows than the phenotype file; strongly correlated phenotypes in mvLMM (#252,
   #249); near-identical individuals in the relatedness matrix and rare SNPs in the
   standardized relatedness matrix (#72).
+* `-loco all -loco-gk 2`: the per-chromosome relatedness matrices are standardised (as
+  `-gk 2`) instead of centred (`-loco-gk 1`, the default, as `-gk 1`). Each chromosome's
+  rows equal those of `-gk 2 -loco <chr>` followed by `-lmm -loco <chr> -k <prefix>.sXX.txt`
+  (decision of 2026-12-20).
 * `-nind` (a testing option that keeps the first N individuals) is applied to BIMBAM input
   only, as in 0.98.5; with `-bfile` it is ignored and a warning says so (also with
   `-loco all`). Results unchanged (decision of 2026-12-20).
