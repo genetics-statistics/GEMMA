@@ -135,7 +135,7 @@ PARAM::PARAM(void)
       rho_ngrid(10), s_min(0), s_max(300), w_step(100000), s_step(1000000),
       r_pace(10), w_pace(1000), n_accept(0), n_mh(10), geo_mean(2000.0),
       randseed(-1), window_cm(0), window_bp(0), window_ns(0), n_block(200), n_threads(0), n_blas_threads(0), mem_limit(0), kbin(false),
-      snp_block(0),
+      snp_block(0), n_each(false), n_option(false),
       error(false), ni_subsample(0), n_cvt(1), n_cat(0), n_vc(1),
       time_total(0.0), time_G(0.0), time_eigen(0.0), time_UtX(0.0),
       time_UtZ(0.0), time_opt(0.0), time_Omega(0.0) {
@@ -717,6 +717,21 @@ void PARAM::CheckParam(void) {
   }
 
   n_ph = p_column.size();
+
+  // -n-each (v08): univariate -lmm 1/2/3/4 for each listed phenotype
+  if (n_each) {
+    if (n_option)
+      gemma_fatal("-n-each and -n cannot be combined: -n-each lists the phenotypes");
+    if (a_mode != 1 && a_mode != 2 && a_mode != 3 && a_mode != 4)
+      gemma_fatal("-n-each runs -lmm 1, 2, 3 or 4 (got analysis mode " +
+                  to_string(a_mode) + ")");
+    if (!file_gxe.empty())
+      gemma_fatal("-n-each cannot be combined with -gxe");
+    if (loco == "all")
+      gemma_fatal("-n-each cannot be combined with -loco all");
+    if (!file_gene.empty())
+      gemma_fatal("-n-each cannot be combined with -ge (gene expression files)");
+  }
 
   // Only LMM option (and one prediction option) can deal with
   // multiple phenotypes and no gene expression files.
@@ -1514,7 +1529,8 @@ void PARAM::CheckData(void) {
   // Pre-flight checks (warnings only)
   if (!error && ni_test > 0 && !pheno.empty()) {
     check_phenotypes(*this);
-    check_trait_correlation(*this);
+    if (!n_each) // mvLMM only
+      check_trait_correlation(*this);
   }
 
   return;
@@ -2286,6 +2302,21 @@ void PARAM::ProcessCvtPhen() {
                   ": each row is matched to the individual on the same row, and "
                   "individuals after row " + to_string(rf.first->size()) +
                   " have no value");
+
+  // -n-each (v08): every listed phenotype must have the same missing individuals, so
+  // that the analysed individuals (and the SNP filters) are those of each separate run
+  if (n_each) {
+    for (size_t i = 0; i < indicator_pheno.size(); i++)
+      for (size_t j = 1; j < indicator_pheno[i].size(); j++)
+        if (indicator_pheno[i][j] != indicator_pheno[i][0])
+          gemma_fatal("-n-each: phenotype " + to_string(p_column[j]) + " is " +
+                      (indicator_pheno[i][j] ? "present" : "missing") + " on row " +
+                      to_string(i + 1) + " of the phenotype file, phenotype " +
+                      to_string(p_column[0]) + " " +
+                      (indicator_pheno[i][0] ? "present" : "missing") +
+                      ". All phenotypes of a -n-each run must have the same missing "
+                      "individuals; run the phenotypes with different patterns separately");
+  }
 
   // Convert indicator_pheno to indicator_idv.
   int k = 1;
