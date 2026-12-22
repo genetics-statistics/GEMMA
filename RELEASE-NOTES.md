@@ -69,6 +69,8 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### New checks and messages (warnings only; runs that succeed in 0.98.5 still succeed)
 
+* A covariate file whose columns are all constant (only the intercept) runs as without `-c`;
+  it stopped with "input domain error" in `LUDecomp` (v09; found by the oracle's n = 5 case).
 * Collinear covariates whose cross-product W'W is singular stop GEMMA with
   `ERROR: the covariates are collinear ...`, naming the redundant columns, instead of GSL's
   "invalid pointer" or "matrix is singular" (v09; error path only).
