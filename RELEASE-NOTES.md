@@ -69,6 +69,9 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### New checks and messages (warnings only; runs that succeed in 0.98.5 still succeed)
 
+* Help text (v09): `-ksnps` and `-ldr` are no longer listed (never parsed: "unrecognized
+  option"); the `-en` defaults are the code's (2 5 6 7, or 2 0 6 7 with `-ebv`; the help
+  said 2 4 5 6 / 2 0 5 6). Every option in `gemma -h 1` to `-h 14` is now parsed (test).
 * Collinear covariates whose cross-product W'W is singular stop GEMMA with
   `ERROR: the covariates are collinear ...`, naming the redundant columns, instead of GSL's
   "invalid pointer" or "matrix is singular" (v09; error path only).
