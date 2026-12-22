@@ -62,6 +62,7 @@ NA = 'NA'  # missing value written by GEMMA; must match NA exactly
 LOG_IGNORE_KEYS = frozenset([
     'GEMMA Version', 'Build profile', 'GCC version', 'GSL Version', 'OpenBlas', 'arch',
     'threads', 'SNP threads', 'parallel type', 'genotype block', 'Command Line Input',
+    'htslib',
     'Date',
     'Computation Time', 'total computation time', 'computation time break down',
     'time on calculating relatedness matrix', 'time on eigen-decomposition',

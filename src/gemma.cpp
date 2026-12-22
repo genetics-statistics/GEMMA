@@ -441,6 +441,32 @@ void GEMMA::PrintHelp(size_t option) {
     cout << "          effect allele (allele1): .bim column 5; genotypes count its "
             "copies"
          << endl;
+    cout << " -vcf      [filename]     "
+         << " VCF, bgzipped VCF or BCF genotypes (needs a GEMMA built with htslib,"
+         << endl;
+    cout << "                          "
+         << " make WITH_HTSLIB=1). allele1 = ALT; value FORMAT/DS if the header"
+         << endl;
+    cout << "                          "
+         << " defines it, else GT; multi-allelic, symbolic and monomorphic records"
+         << endl;
+    cout << "                          "
+         << " skipped; CHROM/POS from the records (no -a). Requires -ids and -p" << endl;
+    cout << " -ids      [filename|vcf] "
+         << " with -vcf: one VCF sample ID per phenotype row, in the row order of -p"
+         << endl;
+    cout << "                          "
+         << " and -c; vcf: the phenotype rows are the VCF samples in header order"
+         << endl;
+    cout << " -vcf-field [DS|GT]       "
+         << " with -vcf: read FORMAT/DS or FORMAT/GT (default: DS if defined, else GT)"
+         << endl;
+    cout << " -vcf-haploid [1|2]       "
+         << " with -vcf: haploid calls (e.g. male X) as 0/1 ALT copies (default) or 0/2"
+         << endl;
+    cout << " -vcf-pass                "
+         << " with -vcf: use only records with FILTER PASS or . (default: all records)"
+         << endl;
     cout << " -g        [filename]     "
          << " specify input BIMBAM mean genotype file name" << endl;
     cout << "          format: rs#1, allele1, allele0, genotype for individual "
