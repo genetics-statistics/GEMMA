@@ -71,6 +71,12 @@ jobs:
       if: hashFiles('test/golden/run.py') != ''
       run: make golden-check GOLDEN_THREADS=1
 
+    - name: make oracle-check (high-precision reference values)
+      if: hashFiles('test/oracle/test_oracle.py') != ''
+      env:
+        OPENBLAS_NUM_THREADS: 1
+      run: make oracle-check
+
     - name: Keep golden outputs on failure
       if: failure() && hashFiles('test/golden/run.py') != ''
       uses: actions/upload-artifact@v7
