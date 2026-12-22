@@ -4,7 +4,7 @@ see
 and
 [commits](https://github.com/genetics-statistics/GEMMA/commits/master).
 
-## ChangeLog v1.0 (unreleased)
+## ChangeLog v1.0.0
 
 Everything since 0.98.5 (ce5e778). Issue numbers refer to
 https://github.com/genetics-statistics/GEMMA/issues.
