@@ -41,3 +41,8 @@ seed, numpy's legacy `RandomState`. PLINK and BIMBAM files:
     python3 test/bench/simulate_human.py --n 5000 --p 100000 --out data/bench/human_n5000_p100000
 
 The golden case set `*_human*` uses `--n 1000 --p 5000` (PLINK only, `test/golden/data/`).
+
+Genotypes are written by chunks of 10,000 SNPs, so memory grows with n only (about
+0.5 GB per 1,000 individuals; n = 20,000 needs ~10 GB whatever p is). Use `--no-bimbam`
+for stress-test sizes. `test_simulate_human.py` checks that the output bytes do not change
+(the hashes of the v07 version, which held the n x p matrix in memory) and the memory bound.
