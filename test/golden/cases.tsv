@@ -63,4 +63,4 @@ kin_human_gk1	kinship	plink	pass	-bfile {data}/human1000 -gk 1
 lmm4_human	lmm	plink	pass	-bfile {data}/human1000 -c {data}/human1000.cov.txt -n 2 -k {out}/kin_human_gk1/kin_human_gk1.cXX.txt -lmm 4	
 mvlmm1_human_2tr	mvlmm	plink	pass	-bfile {data}/human1000 -c {data}/human1000.cov.txt -n 2 3 -k {out}/kin_human_gk1/kin_human_gk1.cXX.txt -lmm 1	
 lmm4_human_loco_all	lmm	plink	pass	-bfile {data}/human1000 -c {data}/human1000.cov.txt -n 2 -loco all -lmm 4	
-bslmm1_human	bslmm	plink	pass	-bfile {data}/human1000 -n 2 -bslmm 1 -w 200 -s 1000 -seed 2026	
+bslmm1_human	bslmm	plink	pass	-bfile {data}/human1000 -n 2 -bslmm 1 -w 200 -s 5000 -seed 2026	

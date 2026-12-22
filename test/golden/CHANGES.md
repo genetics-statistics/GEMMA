@@ -157,3 +157,16 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
   -loco c -k) on the BIMBAM copy of the same genotypes (4991 SNPs, 39928 values, 0 outside
   tolerance; max rel. 3.5e-7, lambda 1e-7).
 - No existing reference changes. Xiang's request (HANDOFF v07 task 6).
+
+## bslmm1_human: longer chain, bslmm-linear rule (v08, 2026-12-21)
+
+- Changed: `bslmm1_human` runs `-w 200 -s 5000` (was `-s 1000`) and its MCMC rule is
+  `bslmm-linear` (was `bslmm-structure`). With the longer chain the breeding values under the
+  CI kernels SkylakeX/Haswell/Sandybridge correlate 0.9977-0.9979 with the reference (0.990
+  with `-s 1000`, below MCMC_CORR_MIN 0.995); pve/pge posterior means within 1e-4; hyp chain
+  columns, param.txt and gamma.txt pass (job v08_bslmm_chain; `-w 1000 -s 5000` gives
+  0.9973-0.9975, no better). Exact on the reference toolchain as before.
+- References regenerated (`run.py --update --only bslmm1_human`, GEMMA_GOLDEN_REFERENCE=1, 1
+  thread); identical to the same run on the unchanged v07 tree in the job.
+- Cost: 3.2 s -> 3.6 s per run of the case (+0.4 s per golden run on CI).
+- Approval: Xiang's decision 4 of 2026-12-21 (HANDOFF v08).
