@@ -99,6 +99,12 @@ bug fixes listed here; every change is recorded with its cases in
   mvLMM: the n rank-1 updates of the EM step are no longer one BLAS call each, which
   serialised the threads on the OpenBLAS buffer lock (2x slower than one thread in the
   v05 benchmark); now 4.0x at 4 threads and 10% faster at 1 thread (n = 5,000).
+* `-blas-threads N` (decision 8): number of OpenBLAS threads for the work outside the per-SNP
+  tests (kinship, eigendecomposition, UtX, BSLMM); without it the environment's count is kept
+  (`OPENBLAS_NUM_THREADS`, else OpenBLAS's default). `-threads` and the BLAS threads stay
+  separate; inside the per-SNP tests BLAS runs in one thread when `-threads` > 1. GEMMA prints
+  both counts at the start of a run (`## threads: per-SNP tests N (-threads), BLAS M (source)`);
+  the log already has both (`threads`, `SNP threads`). BSLMM results depend on the BLAS count.
 * `--help [topic]` and `--version`.
 
 ### Code
