@@ -39,3 +39,8 @@ $ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_cov.txt -a BXD_snps.txt -k ou
 ##   chr 19 = 310 0 0 0 0 0 0 310
 ##   chr X = 193 0 0 0 0 0 0 193
 ## genotype block = 20000 SNPs
+## checks: relatedness matrix: ok (67 x 67)
+## checks: eigenvalues of the relatedness matrix: ok (67 values, largest 0.906703, smallest -1.16834e-16)
+## checks: null model lambda (REML): ok (0.00414468)
+## checks: null model lambda (ML): ok (0.0830273)
+## checks: 7,317 SNPs; ok 4,316; flagged 3,001 (lambda at bound: 3,001); failed 0
