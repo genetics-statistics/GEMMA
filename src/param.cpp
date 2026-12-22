@@ -2265,7 +2265,11 @@ void PARAM::CheckCvt() {
 
   // Add an intercept term if needed.
   if (n_cvt == set_remove.size()) {
-    indicator_cvt.clear();
+    // every column is constant: only the intercept, as without -c. The rows are rebuilt
+    // as in ProcessCvtPhen's no-file branch; clearing them left W empty, and GEMMA
+    // stopped in LUDecomp ("input domain error"; v09).
+    indicator_cvt.assign(indicator_idv.size(), 1);
+    cvt.assign(indicator_idv.size(), vector<double>(1, 1.0));
     n_cvt = 1;
   } else if (flag_ipt == 0) {
     info_msg("no intercept term is found in the cvt file: a column of 1s is added");
