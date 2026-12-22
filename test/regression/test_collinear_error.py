@@ -66,6 +66,25 @@ class CollinearError(GemmaTest):
                        'ok')
         self.assertNotIn('collinear', p.stdout)
 
+    def test_intercept_only_covariate_file(self):
+        # all columns constant (only the intercept): the covariates were dropped without
+        # restoring the intercept rows, so W was empty and GEMMA stopped in LUDecomp
+        # ("input domain error" in v08; CheckCvt is unchanged since 0.98.5). Now as without -c.
+        geno, pheno, anno, _ = bimbam_fixture(n=30, m=24)
+        self.write('g.txt', geno)
+        self.write('p.txt', pheno)
+        self.write('a.txt', anno)
+        self.write('c1.txt', '1\n' * 30)
+        self.write('c2.txt', '1\t2\n' * 30)
+        self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '1'], 'k')
+        base = ['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-k', 'output/k.cXX.txt',
+                '-lmm', '4']
+        self.gemma(base, 'none')
+        for c in ('c1', 'c2'):
+            p = self.gemma(base + ['-c', c + '.txt'], c, check=False)
+            self.assertEqual(p.returncode, 0, p.stdout[-2000:])
+            self.assertEqual(self.output(c, '.assoc.txt'), self.output('none', '.assoc.txt'))
+
 
 if __name__ == '__main__':
     unittest.main()
