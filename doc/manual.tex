@@ -333,7 +333,8 @@ build and test:
 make -j 4
 make check
 \end{verbatim}
-The binary is written to \texttt{bin/gemma}. The \texttt{Makefile} uses
+\texttt{make check} runs the unit tests and the ruby integration tests and
+fails if any of them fails. The binary is written to \texttt{bin/gemma}. The \texttt{Makefile} uses
 OpenMP for \texttt{-threads} when the compiler supports it;
 \texttt{make WITH\_OPENMP=0} builds without it (\texttt{-threads} then runs
 in one thread, with a warning). Other build options (static builds, other

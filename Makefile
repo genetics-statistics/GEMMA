@@ -197,7 +197,7 @@ endif
 
 profile: LIBS += -Wl,--no-as-needed -lprofiler -Wl,--as-needed
 
-.PHONY: all test golden-check regression-check bench
+.PHONY: all test golden-check regression-check bench ruby-check
 
 OUTPUT = $(BIN_DIR)/gemma
 
@@ -256,9 +256,16 @@ $(UNITTEST_OBJS): CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
 unittests: all ./bin/unittests-gemma
 	./bin/unittests-gemma
 
-fast-check: all unittests
+fast-check: all unittests ruby-check
+
+# Ruby integration tests (test/dev_tests.rb). The output goes to dev_test.log and the
+# screen, and a failing test fails the target (v09: it was piped into tee, which hid the
+# exit status). RUBY and DEV_TESTS can be overridden (test/regression/test_make_check.py).
+RUBY ?= ruby
+DEV_TESTS ?= ./test/dev_tests.rb
+ruby-check:
 	rm -vf output/*
-	ruby -Eutf-8 -Itest ./test/dev_tests.rb | tee ./dev_test.log
+	$(RUBY) -Eutf-8 -Itest $(DEV_TESTS) > ./dev_test.log 2>&1; rc=$$?; cat ./dev_test.log; exit $$rc
 
 # Note the following tests are not robust for different architectures
 old-check: all unittests
