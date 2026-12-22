@@ -69,6 +69,9 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### New checks and messages (warnings only; runs that succeed in 0.98.5 still succeed)
 
+* Collinear covariates whose cross-product W'W is singular stop GEMMA with
+  `ERROR: the covariates are collinear ...`, naming the redundant columns, instead of GSL's
+  "invalid pointer" or "matrix is singular" (v09; error path only).
 * Pre-flight checks: collinear covariates, naming the redundant columns (#306, #276, #175,
   #270); constant phenotypes, with the PLINK case/control hint for `.fam` files (#298);
   phenotype variance below 1e-6 (suggests rescaling); covariate, `-gxe` or weight files

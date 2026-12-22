@@ -118,8 +118,9 @@ The help text of the new thread, memory and \texttt{-n-each} options
   non-numeric or missing BIMBAM genotypes, short genotype lines, a
   \texttt{.fam} or phenotype file without the column requested by
   \texttt{-n}, no analysable individual, missing input files,
-  \texttt{-predict} without individuals to predict, and \texttt{-lmm 9} with
-  more than one phenotype. A null model that cannot be fitted stops the run
+  \texttt{-predict} without individuals to predict, collinear covariates
+  (naming the redundant columns), and \texttt{-lmm 9} with more than one
+  phenotype. A null model that cannot be fitted stops the run
   with a message, unless the requested test does not use it. GSL errors in
   single-SNP tests are counted and reported.
 

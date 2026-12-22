@@ -256,10 +256,10 @@ summaries (for example the PVE and PGE means), not digit by digit.
 \item \textbf{Collinear covariates.} GEMMA 1.0 checks the rank of the
   covariates of the analysed individuals and warns, naming each column that
   is a linear combination of others. Remove those columns. Collinear
-  covariates make the fit fail or unstable; typically the run stops after
-  the warning with a GSL error from the LU decomposition of the covariate
-  matrix (\texttt{LUDecomp}), for example ``matrix is singular'' or
-  \texttt{ERROR: invalid pointer}. See the example in
+  covariates make the fit fail or unstable; when the covariate matrix is
+  singular the run stops after the warning with
+  \texttt{ERROR: the covariates are collinear ...}, naming the same columns.
+  See the example in
   Section~\ref{sec:faq}.
 
 \item \textbf{Environment in \texttt{-gxe}.} With \texttt{-gxe}, GEMMA adds

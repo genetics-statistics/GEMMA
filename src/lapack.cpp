@@ -16,6 +16,7 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "gsl/gsl_errno.h"
 #include "gsl/gsl_linalg.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
@@ -326,6 +327,33 @@ void LUInvert(const gsl_matrix *LU, const gsl_permutation *p, gsl_matrix *ret_in
     LULndet(LU);
 
   enforce_gsl(gsl_linalg_LU_invert(LU, p, ret_inverse));
+}
+
+// LUDecomp + LUInvert of the covariates' cross-product W'W. A GSL error here means that
+// W'W is singular: the covariates are collinear among the analysed individuals. GEMMA
+// then stops with a message that says so and names the redundant column(s) found by the
+// pre-flight check, instead of GSL's "invalid pointer", "invalid argument supplied by
+// user" or "matrix is singular" (v09, decision 6 of v08). Valid input: same calls and
+// results as LUDecomp + LUInvert.
+void LUInvertCovariates(gsl_matrix *WtW, gsl_permutation *p, int *signum,
+                        gsl_matrix *WtWi) {
+  gsl_error_handler_t *handler = gsl_set_error_handler_off();
+  int status = gsl_linalg_LU_decomp(WtW, p, signum);
+  if (status == 0 && is_check_mode())
+    LULndet(WtW);
+  if (status == 0)
+    status = gsl_linalg_LU_invert(WtW, p, WtWi);
+  gsl_set_error_handler(handler);
+  if (status == 0)
+    return;
+  std::string m = "the covariates are collinear among the analysed individuals, so W'W "
+                  "(the intercept and the -c columns) is singular";
+  if (!covariate_rank_note().empty())
+    m += ": " + covariate_rank_note();
+  m += ". Remove the redundant column(s) from the covariate file; with an intercept "
+       "column of 1s a categorical covariate with c levels needs c-1 indicator columns "
+       "(#306). (GSL: " + std::string(gsl_strerror(status)) + ")";
+  fail_msg(m);
 }
 
 // LU lndet.

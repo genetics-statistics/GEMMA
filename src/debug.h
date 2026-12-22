@@ -58,6 +58,11 @@ bool is_quiet_mode();
 bool is_issue(uint issue);
 bool is_legacy_mode();
 
+// Collinear covariates found by the pre-flight check ("column 2 is a linear combination
+// of column(s) 4"; empty if none), for the error when W'W cannot be inverted (v09).
+void set_covariate_rank_note(const std::string &note);
+const std::string &covariate_rank_note();
+
 // Numerical failures in per-SNP tests (#275, #274). Inside a GslSnpScope a GSL
 // error is counted and the computation continues (GSL returns an error status
 // or nan, and the SNP's results become nan); anywhere else GEMMA stops.
