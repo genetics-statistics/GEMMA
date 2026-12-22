@@ -10,7 +10,9 @@ compare.py, with the case's own tolerance rules. The VCF files are written here 
 Python): PLINK A1 (.bim column 5) is ALT, so allele1 and the genotype counts are those of
 the .bed file; BIMBAM allele1 is ALT and the mean genotypes are DS (float32 in htslib, so
 these cases agree within the golden tolerance, not byte for byte). Sample order =
-phenotype row order (-ids vcf). SNPs without a position (-9 in .bim, NA in the BIMBAM
+phenotype row order (-ids vcf). -nind is dropped from the PLINK cases, as -bfile ignores
+it; for the DS cases the kinship summary values also pass within 1e-8 absolute (the
+float32 dosages move the sum of the centred matrix, about 0, by a few 1e-9). SNPs without a position (-9 in .bim, NA in the BIMBAM
 annotation; 1,926 in the mouse data) are written with POS 0, which GEMMA reads as an
 unknown position (ps -9). Exit status 1 if any case fails.
 """
@@ -136,6 +138,9 @@ def main():
             if source.endswith('_bed'):
                 i = t.index('-bfile')
                 t[i:i + 2] = ['-vcf', vcf, '-ids', 'vcf']
+                if '-nind' in t:  # -bfile ignores -nind (the references use every row)
+                    i = t.index('-nind')
+                    del t[i:i + 2]
                 if '-p' not in t:
                     t += ['-p', '%s/%s_p.txt' % (vdir, base)]
             else:
@@ -153,6 +158,10 @@ def main():
                 errors.append('exit %d: %s' % (p.returncode, p.stdout[-500:]))
             else:
                 _, _, rtol_rules, atol_rules = run.case_rules(c, a.threads, rules, set())
+                if source.endswith('_ds'):
+                    # DS is float32: the kinship summary's sum (about 0 for a centred
+                    # matrix: -5e-10 in the reference) changes by a few 1e-9
+                    atol_rules = list(atol_rules) + [('*.cXX.txt:value', 1e-8)]
                 ignore = tuple(k.strip() for k in (c.get('ignore') or '').split(';')
                                if k.strip())
                 compare.compare_dirs(os.path.join(HERE, 'expected', cid), case_out, errors,
