@@ -1,0 +1,1 @@
+SNP with 3 heterozygotes in 200 (-maf 0)

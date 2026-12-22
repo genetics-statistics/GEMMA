@@ -1,0 +1,1 @@
+phenotype scaled by 1e8

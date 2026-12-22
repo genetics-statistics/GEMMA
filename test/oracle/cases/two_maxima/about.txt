@@ -1,0 +1,1 @@
+null ML log-likelihood with two local maxima (seed 339, lambda 0.00151 and 54 on the grid)
