@@ -39,6 +39,12 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### Fixes
 
+* Phenotypes on a tiny scale (v09, `needs-xiang`): the univariate LMM clamped y'Py at 1e-8
+  (absolute) in the log-likelihoods, so a phenotype with y'Py below 1e-8 (e.g. values of
+  order 1e-4 or smaller) got a flat likelihood, lambda at l_min and wrong tests. The floor
+  is now min(1e-8, 1e-5 y'H^-1 y), so results do not depend on the phenotype's scale; for
+  phenotypes with y'H^-1 y >= 1e-3 (all golden cases) the floor and the results are
+  unchanged. Found by the high-precision reference (test/oracle, case pheno_tiny).
 * `-loco <chr>` for a chromosome without tested SNPs (absent from the annotation or `.bim`
   file, or all its SNPs filtered out) stops with an ERROR. In 0.98.5 the empty SNP set
   meant "every SNP", so the relatedness matrix and the tests silently used all SNPs

@@ -56,6 +56,15 @@
 #include "mathfunc.h"
 
 #define P_YY_MIN 0.00000001
+// The floor of y'Py in LogL_f/LogRL_f (round-off control) is min(P_YY_MIN,
+// P_YY_MIN_REL x y'H^-1 y) (v09): the old absolute floor whenever y'H^-1 y >= 1e-3, a
+// relative one for phenotypes of tiny scale, whose y'Py the absolute floor replaced
+// (flat likelihood, lambda at l_min; oracle case pheno_tiny).
+#define P_YY_MIN_REL 0.00001
+static inline double p_yy_floor(const gsl_matrix *Pab, size_t index_yy) {
+  const double yHy = gsl_matrix_get(Pab, 0, index_yy); // y'H^-1 y (no covariates out)
+  return yHy > 0.0 ? std::min(P_YY_MIN, P_YY_MIN_REL * yHy) : P_YY_MIN;
+}
 
 using namespace std;
 
@@ -596,7 +605,8 @@ double LogL_f(double l, void *params) {
   index_yy = GetabIndex(n_cvt + 2, n_cvt + 2, n_cvt);
   double P_yy = gsl_matrix_safe_get(Pab, nc_total, index_yy);
 
-  if (P_yy >= 0.0 && (P_yy < P_YY_MIN)) P_yy = P_YY_MIN; // control potential round-off
+  const double p_yy_min = p_yy_floor(Pab, index_yy);
+  if (P_yy >= 0.0 && (P_yy < p_yy_min)) P_yy = p_yy_min; // control potential round-off
 
   if (is_check_mode() || is_debug_mode()) {
     // cerr << "P_yy is" << P_yy << endl;
@@ -836,7 +846,8 @@ double LogRL_f(double l, void *params) {
   index_ww = GetabIndex(n_cvt + 2, n_cvt + 2, n_cvt);
   double P_yy = gsl_matrix_safe_get(Pab, nc_total, index_ww);
   // P_yy is positive and may get zeroed printf("P_yy=%f",P_yy);
-  if (P_yy >= 0.0 && (P_yy < P_YY_MIN)) P_yy = P_YY_MIN; // control potential round-off
+  const double p_yy_min = p_yy_floor(Pab, index_ww);
+  if (P_yy >= 0.0 && (P_yy < p_yy_min)) P_yy = p_yy_min; // control potential round-off
 
   double c = 0.5 * df * (safe_log(df) - safe_log(2 * M_PI) - 1.0);
   f = c - 0.5 * logdet_h - 0.5 * logdet_hiw - 0.5 * df * safe_log(P_yy);
