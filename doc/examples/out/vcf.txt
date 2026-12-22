@@ -1,0 +1,24 @@
+$ gemma -vcf mouse_hs1940.vcf.gz -ids mouse_hs1940.ids.txt -p mouse_hs1940.pheno.txt -gk 1 -o mouse_vcf
+$ gemma -vcf mouse_hs1940.vcf.gz -ids mouse_hs1940.ids.txt -p mouse_hs1940.pheno.txt -n 1 -k \
+    output/mouse_vcf.cXX.txt -lmm 4 -o mouse_vcf_lmm
+## VCF samples = 1940 in the file, 1940 matched to phenotype rows, 0 not used
+## VCF sample matching (first rows) = row 1 -> A048005080, row 2 -> A048006063, row 3 -> A048006555
+## VCF value = FORMAT/GT, haploid calls x 1
+## VCF records = 12,226 read, 12,226 used; skipped: multi-allelic 0, symbolic ALT 0, monomorphic (ALT .) 0 \
+  , FILTER not PASS 0 (used; -vcf-pass skips them)
+## number of analyzed individuals = 1410
+## number of analyzed SNPs         =    10768
+## checks: 10,768 SNPs; ok 10,768; flagged 0; failed 0
+
+# output/mouse_vcf_lmm.assoc.txt (first 3 rows)
+chr     rs      ps      n_miss  allele1 allele0 af      beta    se      logl_H1 l_remle l_mle   p_wald  p_ \
+  lrt   p_score
+1       rs3683945       3197400 0       A       G       0.443   -7.882975e-02   6.186788e-02    -1.583642e \
+  +03   4.332964e+00    4.327334e+00    2.028160e-01    2.025923e-01    2.032300e-01
+1       rs3707673       3407393 0       G       A       0.443   -6.566974e-02   6.211343e-02    -1.583895e \
+  +03   4.330318e+00    4.324470e+00    2.905765e-01    2.904964e-01    2.913359e-01
+1       rs6269442       3492195 0       A       G       0.365   -5.734921e-02   5.357343e-02    -1.583881e \
+  +03   4.338548e+00    4.338913e+00    2.845874e-01    2.843194e-01    2.847525e-01
+$ gemma -bfile mouse_hs1940 -n 1 -k output/mouse_vcf.cXX.txt -lmm 4 -o mouse_bfile_lmm
+
+# output/mouse_vcf_lmm.assoc.txt and output/mouse_bfile_lmm.assoc.txt: identical

@@ -224,6 +224,73 @@ expression files.
 
 {\scriptsize\verbatiminput{examples/out/neach.txt}}
 
+\subsection{VCF and BCF input (\texttt{-vcf})}
+\label{sec:guide-vcf}
+% VCF input: pending Xiang's approval (needs-xiang, v09 task 4).
+
+GEMMA reads genotypes from VCF, bgzipped VCF and BCF files with
+\texttt{-vcf FILE} when it was built with htslib (\texttt{make
+WITH\_HTSLIB=1}; \texttt{gemma --version} shows \texttt{htslib} and its
+version). A GEMMA built without htslib stops with an error that says so.
+
+\begin{itemize}
+\item \textbf{Samples.} Phenotype, covariate, \texttt{-gxe} and weight files
+  have no ID column: row $i$ is individual $i$. With \texttt{-vcf}, give
+  \texttt{-ids FILE}: one VCF sample ID per line, in the row order of the
+  phenotype file. GEMMA reads each row's genotypes from that sample's
+  column. It stops with an error if the numbers of IDs and phenotype rows
+  differ, if an ID occurs twice, or if an ID with a non-missing phenotype is
+  not in the VCF (a row whose phenotypes are missing may be absent). VCF
+  samples that are not listed are not used. \texttt{-ids vcf} says that the
+  phenotype rows are the VCF samples in header order (the numbers must be
+  equal). The log reports the counts and the first three matched rows.
+\item \textbf{Values.} The counted allele (\texttt{allele1}) is ALT, so
+  \texttt{beta} is the effect per ALT allele. GEMMA uses \texttt{FORMAT/DS}
+  (the expected ALT count) if the header defines it and the record has it,
+  else \texttt{FORMAT/GT} (the number of ALT alleles; phase is ignored).
+  \texttt{-vcf-field DS} or \texttt{GT} forces one (with \texttt{DS} forced,
+  records without DS are skipped). Missing and half-missing calls
+  (\texttt{./.}, \texttt{0/.}) are missing values, replaced by the SNP's mean
+  as in BIMBAM files.
+\item \textbf{Precision.} htslib stores \texttt{FORMAT/DS} as a 32-bit float
+  (about 7 significant digits). GT values and DS values that are whole
+  numbers give exactly the results of the same genotypes in PLINK or BIMBAM
+  files; dosages with more digits agree to about 7 digits.
+\item \textbf{Records.} Multi-allelic records are skipped and counted, with a
+  warning (split them first: \texttt{bcftools norm -m- in.vcf.gz -Oz -o
+  split.vcf.gz}); so are records with a symbolic ALT (\texttt{<DEL>},
+  \texttt{*}) and monomorphic records (ALT \texttt{.}). All records are used
+  whatever their FILTER value; \texttt{-vcf-pass} uses only those with FILTER
+  \texttt{PASS} or \texttt{.}. Filter on INFO fields such as an imputation
+  $R^2$ with \texttt{bcftools view} first.
+\item \textbf{Haploid calls} (for example male X): 0 or 1 ALT copies by
+  default; \texttt{-vcf-haploid 2} codes them 0/2. GEMMA has no sex
+  information, so the coding applies to every haploid call.
+\item \textbf{SNP IDs and positions} come from the records: the ID column, or
+  \texttt{CHROM:POS:REF:ALT} if it is \texttt{.}; \texttt{-a} cannot be given
+  with \texttt{-vcf}. POS 0 is an unknown position (\texttt{ps} $-9$).
+  \texttt{-loco} uses CHROM as written (\texttt{chr1} and \texttt{1} are
+  different names).
+\end{itemize}
+
+Every analysis that reads genotypes works with \texttt{-vcf}: GEMMA reads the
+VCF once with htslib, writes its genotypes as a temporary BIMBAM file in the
+output directory (\texttt{prefix.vcf\_geno.tmp.txt}, removed when GEMMA
+exits) and then runs as with \texttt{-g}. The temporary file needs about three
+bytes per genotype call (15 GB for 5,000 individuals and 1,000,000 SNPs; more
+for dosages with many digits). For large data sets PLINK files are faster;
+Table~\ref{tab:vcf-bench} compares the formats.
+
+\input{manual-1.0/vcf_timings}
+
+Example with the mouse data converted to a VCF (the script
+\texttt{doc/examples/make\_example\_vcf.py} writes the VCF and the
+\texttt{-ids} file from the PLINK files):
+\begin{verbatim}
+python3 make_example_vcf.py mouse_hs1940 mouse_hs1940.vcf.gz mouse_hs1940.ids.txt
+\end{verbatim}
+{\scriptsize\verbatiminput{examples/out/vcf.txt}}
+
 \subsection{Output checks (\texttt{-checks})}
 \label{sec:guide-checks}
 % output checks: design pending Xiang's approval (needs-xiang, v09 task 2).

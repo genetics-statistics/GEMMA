@@ -304,6 +304,23 @@ Key & Meaning & Written by \\
 \texttt{genotype block} & SNPs per genotype block (\texttt{-mem-limit}) & LMM, \texttt{-loco all} \\
 \texttt{Command Line Input} & The command line & all runs \\
 \texttt{Date} & Date and time & all runs \\
+\texttt{htslib} & htslib version & builds with htslib \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{VCF input (Section~\ref{sec:guide-vcf})}}\\
+\texttt{VCF samples} & Samples in the VCF, matched to phenotype rows, not
+  used; \texttt{-ids} rows absent from the VCF & \texttt{-vcf} \\
+\texttt{VCF sample matching (first rows)} & The first three phenotype rows and
+  their VCF samples & \texttt{-vcf} \\
+\texttt{VCF value} & FORMAT/DS or FORMAT/GT; haploid coding & \texttt{-vcf} \\
+\texttt{VCF records} & Records read, used and skipped (multi-allelic,
+  symbolic, monomorphic; FILTER) & \texttt{-vcf} \\
+\texttt{VCF haploid calls} & Haploid calls and their chromosomes & \texttt{-vcf}, if any \\
+\texttt{VCF duplicate SNP IDs} & Records whose ID occurred before & \texttt{-vcf}, if any \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Output checks (Section~\ref{sec:guide-checks}; lines without ``='')}}\\
+\texttt{checks:} \textit{item} & Status of the relatedness matrix, its
+  eigenvalues, the null model; SNP counts by status and reason & LMM,
+  mvLMM, \texttt{-gk}, \texttt{-eigen} \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Summary statistics (individual-level runs)}}\\
 \texttt{number of total individuals} & Individuals in the input files & all except MQS \\

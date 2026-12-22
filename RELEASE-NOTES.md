@@ -67,6 +67,21 @@ bug fixes listed here; every change is recorded with its cases in
 * macOS: the `feenableexcept` polyfill is restricted to x86_64, so GEMMA builds on Apple
   silicon (#307).
 
+### VCF/BCF input (v09; `needs-xiang`: new input format)
+
+* `-vcf FILE` reads VCF, bgzipped VCF and BCF genotypes with htslib (optional at build
+  time: `make WITH_HTSLIB=1`; `--version` and the log report the htslib version; without
+  it `-vcf` stops with an error). `-ids FILE` (one VCF sample ID per phenotype row, in row
+  order; required) or `-ids vcf` (phenotype rows = VCF samples in header order); errors
+  for count mismatches, duplicates and IDs with phenotypes that are not in the VCF.
+  allele1 = ALT; FORMAT/DS if the header defines it (records without DS use GT), else GT;
+  `-vcf-field DS|GT` forces one. Multi-allelic, symbolic-ALT and monomorphic records are
+  skipped and counted; FILTER is ignored unless `-vcf-pass`; haploid calls 0/1, or 0/2 with
+  `-vcf-haploid 2`; CHROM/POS from the records (`-a` is an error; POS 0 = unknown
+  position). The VCF is converted to a temporary BIMBAM file in the output directory, so
+  every analysis that reads genotypes works; GT and integer DS give byte-identical results
+  to the same genotypes in PLINK/BIMBAM files (DS is float32 in htslib).
+
 ### New checks and messages (warnings only; runs that succeed in 0.98.5 still succeed)
 
 * Output checks (v09; design `needs-xiang`): every LMM, LOCO, `-n-each` and mvLMM result
