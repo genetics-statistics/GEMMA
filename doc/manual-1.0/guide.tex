@@ -1,0 +1,292 @@
+% Practical guide (input from manual.tex, after "Running GEMMA").
+% Sources: src/lmm.cpp (CalcRLWald, CalcRLScore, TestSnp), src/param.cpp
+% (SetSnpBlock, CheckParam, ProcessCvtPhen), src/gemma.cpp (Assign,
+% apply_blas_threads), src/loco.cpp, src/lmm_each.cpp, RELEASE-NOTES.md.
+% The example outputs come from doc/examples/run_examples.sh.
+
+\section{Practical Guide}
+\label{sec:guide}
+
+The example commands in this section are run from the \texttt{example}
+folder of the GEMMA source; results go to \texttt{output/}. Each example
+shows the command line and the real output of the current build, produced by
+the script \texttt{doc/examples/run\_examples.sh}. Run times and dates differ
+from run to run. Tabs are shown as spaces, and lines longer than 108 characters are wrapped; a line that ends
+with \verb| \| continues on the next line.
+
+\subsection{Choosing the test: \texttt{-lmm 1}, \texttt{2}, \texttt{3} or \texttt{4}}
+\label{sec:guide-lmm}
+
+\begin{itemize}
+
+\item \texttt{-lmm 1} (Wald test) fits $\lambda$ by REML for every SNP and
+  reports \texttt{beta}, \texttt{se} and \texttt{p\_wald}. The $p$ value comes
+  from an $F(1, n-c-1)$ distribution, where $n$ is the number of analysed
+  individuals and $c$ the number of covariates (including the intercept), so
+  it accounts for the sample size.
+
+\item \texttt{-lmm 2} (likelihood ratio test) fits $\lambda$ by maximum
+  likelihood under the null and for every SNP, and compares the two
+  log-likelihoods with a $\chi^2_1$ distribution. This large-sample
+  approximation is less well calibrated in small samples.
+
+\item \texttt{-lmm 3} (score test) uses the null-model estimate of $\lambda$
+  for every SNP, so there is no per-SNP optimisation. It is the fastest of the
+  tests. Its $p$ value also uses an $F(1, n-c-1)$ distribution.
+
+\item \texttt{-lmm 4} runs all three tests and writes all their columns.
+
+\end{itemize}
+
+For small samples (for example, fewer than 100 individuals) prefer
+\texttt{-lmm 1} or \texttt{-lmm 3}. For a quick genome-wide scan use
+\texttt{-lmm 3}, and re-test the top SNPs with \texttt{-lmm 1} or \texttt{-lmm
+  4} if you need \texttt{beta} and \texttt{se} from the REML fit (with
+\texttt{-lmm 3}, \texttt{beta} and \texttt{se} are computed at the null
+$\lambda$). Table~\ref{tab:timings} gives measured run times.
+
+\input{manual-1.0/timings.tex}
+
+\subsection{Threads}
+\label{sec:guide-threads}
+
+GEMMA has two kinds of threads:
+
+\begin{itemize}
+
+\item \texttt{-threads N} sets the number of OpenMP threads that test SNPs in
+  parallel (\texttt{-lmm}, \texttt{-loco}, \texttt{-gxe}, multivariate
+  \texttt{-lmm}). The default is \texttt{OMP\_NUM\_THREADS} if it is set, else
+  1. Results do not depend on \texttt{N}. A GEMMA built without OpenMP
+  (\texttt{make WITH\_OPENMP=0}) warns and uses one thread.
+
+\item \texttt{-blas-threads M} sets the number of OpenBLAS threads for the
+  large matrix operations outside the per-SNP tests: the relatedness matrix,
+  the eigendecomposition, UtX and BSLMM. Without it GEMMA leaves OpenBLAS as
+  the environment sets it: \texttt{OPENBLAS\_NUM\_THREADS} if set, else
+  OpenBLAS's own default (\texttt{OMP\_NUM\_THREADS} or the number of CPUs).
+  With a BLAS library other than OpenBLAS, \texttt{-blas-threads} is ignored
+  with a warning; use that library's own variable.
+
+\end{itemize}
+
+Inside the per-SNP tests BLAS runs in one thread when \texttt{-threads} is
+above 1, so the two settings do not multiply. Any two runs with
+\texttt{-threads} above 1 give byte-identical output. A run with
+\texttt{-threads 1} uses the BLAS threads inside the per-SNP tests too, as
+0.98.5 does; with more than one BLAS thread, the last digits can then differ
+from a \texttt{-threads 8} run on some CPUs (in a test with $n = 20{,}000$
+on Intel Xeon 8562Y+ and 32 BLAS threads, 2 of 1,000 \texttt{p\_lrt}
+values differed by $10^{-7}$ relative). With one BLAS thread
+(\texttt{-blas-threads 1} or \texttt{OPENBLAS\_NUM\_THREADS=1}) every
+\texttt{-threads} setting gives the same output. A reasonable start on a machine
+or job with $P$ cores is \texttt{-threads P}; \texttt{-blas-threads} matters
+mainly for the eigendecomposition of a large relatedness matrix and for
+\texttt{-gk}. On a shared cluster, set both to no more than the cores you
+requested. GEMMA prints both counts at the start of the run, and the log file
+records them (keys \texttt{threads} and \texttt{SNP threads}):
+
+{\scriptsize\verbatiminput{examples/out/threads.txt}}
+
+\subsection{Memory}
+\label{sec:guide-memory}
+
+For \texttt{-lmm} and the multivariate \texttt{-lmm}, memory is dominated by
+two $n\times n$ matrices (the relatedness matrix and its eigenvectors) and by
+two genotype blocks of $n \times$ \textit{block} values, where $n$ is the
+number of analysed individuals:
+\[
+  \mbox{memory} \approx 2 n^2 \times 8 \mbox{ bytes}
+  \;+\; 2 n \times \mbox{block} \times 8 \mbox{ bytes}.
+\]
+By default the block is at most 20,000 SNPs and the two genotype blocks get a
+budget of 2 GB, so the block stays 20,000 SNPs up to $n = 6{,}710$.
+\texttt{-mem-limit SIZE} sets the total budget instead (for example
+\texttt{-mem-limit 8G} or \texttt{512M}; a plain number is GB). The block is
+then
+\[
+  \mbox{block} = \frac{\mbox{SIZE} - 2n^2 \times 8}{2n \times 8}
+\]
+SNPs, at most 20,000. If \texttt{SIZE} is below $2n^2\times 8 + 2n\times 8$
+bytes, GEMMA stops with an error that gives the minimum. The block size does
+not change any result. The log records it (key \texttt{genotype block}).
+For example, with $n = 10{,}000$ the two $n\times n$ matrices take 1.6 GB.
+In the 1.0 benchmark ($n = 5{,}000$, $p = 100{,}000$, default block), the
+peak memory of \texttt{-lmm 4} was 1.8 GiB with one thread (0.98.5: 2.0 GiB),
+and that of \texttt{-loco all} 2.0--2.2 GiB.
+
+\texttt{-loco all} also uses \texttt{-mem-limit} for its genotype blocks. It
+keeps a few more $n\times n$ matrices (the relatedness sums over all
+chromosomes and over the current chromosome) and the genotypes of one
+chromosome. The BSLMM holds the whole genotype matrix in memory.
+
+\subsection{Binary relatedness matrices (\texttt{-kbin})}
+\label{sec:guide-kbin}
+
+With \texttt{-kbin}, \texttt{-gk} writes the relatedness matrix as
+\texttt{prefix.cXX.bin} (or \texttt{prefix.sXX.bin} with \texttt{-gk 2})
+instead of the text file. The binary file stores the lower triangle in
+exact double precision (Section~\ref{sec:ref-kinship}); it is smaller than
+the text file and needs no parsing. \texttt{-k} recognises binary files
+automatically. Results with a binary matrix can differ in the last digits
+from those with the text matrix, because the text file has 10 significant
+digits. In the example below ($n = 1{,}940$) the binary file has 15,062,184
+bytes and the text file 55,613,378 bytes.
+
+{\scriptsize\verbatiminput{examples/out/kbin.txt}}
+
+\subsection{PLINK and BIMBAM input: which allele is counted}
+\label{sec:guide-alleles}
+
+GEMMA tests the additive effect of one allele, called \texttt{allele1} in the
+output. \texttt{beta} is the effect per copy of \texttt{allele1}, and
+\texttt{af} is the frequency of \texttt{allele1} in the analysed individuals.
+
+\begin{itemize}
+
+\item \textbf{PLINK} (\texttt{-bfile}): \texttt{allele1} is column 5 of the
+  \texttt{.bim} file (PLINK's A1), and the genotype is the number of copies
+  of that allele. PLINK 1.x usually puts the minor allele in column 5, but not
+  always (for example with \texttt{--keep-allele-order} or
+  \texttt{--a1-allele}).
+
+\item \textbf{BIMBAM} (\texttt{-g}): \texttt{allele1} is column 2 of the mean
+  genotype file, and each value is the expected number of copies of that
+  allele (between 0 and 2). GEMMA does not check the allele names; it uses
+  the numbers as given. Mean genotypes (dosages) of imputed SNPs can be used
+  directly; PLINK \texttt{.bed} files hold hard calls only. For hard-called
+  genotypes both formats give the same results.
+
+\end{itemize}
+
+GEMMA never recodes \texttt{allele1}, even when it is the major allele. The
+log reports how many analysed SNPs have \texttt{allele1} frequency above 0.5
+(key \texttt{analyzed SNPs with allele1 frequency above 0.5}). To compare
+GEMMA's \texttt{beta} with results for the other allele, change its sign.
+
+\subsection{Leave-one-chromosome-out (LOCO)}
+\label{sec:guide-loco}
+
+If a causal variant is on a chromosome that also contributes to the
+relatedness matrix, the LMM partly attributes its effect to the random effect
+and loses power (``proximal contamination''). LOCO avoids this: the SNPs of
+each chromosome are tested with a relatedness matrix computed from the other
+chromosomes.
+
+\textbf{GEMMA 1.0: one run.} \texttt{-loco all} does this for every
+chromosome in one run. It needs no \texttt{-k}: it computes each chromosome's
+matrix itself (centred as \texttt{-gk 1}, or standardised as \texttt{-gk 2}
+with \texttt{-loco-gk 2}). The chromosomes come from the \texttt{.bim} file
+(PLINK) or from the annotation file \texttt{-a} (BIMBAM; SNPs without an
+annotation are not tested). \texttt{-loco all} works with \texttt{-lmm 1, 2,
+  3, 4} and \texttt{9} and one phenotype; it does not support \texttt{-gxe}
+or \texttt{-widv}. Chromosomes without
+tested SNPs are reported and skipped. The run writes one
+\texttt{prefix.assoc.txt} (columns as for \texttt{-lmm}) and the
+per-chromosome null models in \texttt{prefix.loco.txt}
+(Section~\ref{sec:ref-loco}). Because the null model differs per
+chromosome, the null-model lines of the log file are \texttt{nan}; use
+\texttt{prefix.loco.txt} instead. Each chromosome's rows equal those of the
+two-step workflow below.
+
+{\scriptsize\verbatiminput{examples/out/loco.txt}}
+
+\textbf{The two-step workflow} (available in 0.98.5) still works: for each
+chromosome \texttt{c}, compute the matrix without it, then test its SNPs:
+\begin{verbatim}
+gemma -bfile [prefix] -gk 1 -loco [c] -o [prefix]_loco[c]
+gemma -bfile [prefix] -k output/[prefix]_loco[c].cXX.txt -lmm 4 -loco [c] \
+    -o [prefix]_lmm[c]
+\end{verbatim}
+In 1.0, \texttt{-loco <chr>} with PLINK input leaves the chromosome out as it
+does with BIMBAM input (this did not work in 0.98.5), and \texttt{-loco <chr>}
+for a chromosome without tested SNPs stops with an error.
+
+\subsection{Many phenotypes (\texttt{-n-each})}
+\label{sec:guide-neach}
+% -n-each: pending Xiang's approval (needs-xiang, v08 task 2).
+
+\texttt{-n-each} runs the univariate LMM (\texttt{-lmm 1, 2, 3} or
+\texttt{4}) for each listed phenotype column in one run. The genotypes are
+read and filtered once, the relatedness matrix is eigen-decomposed once, and
+the rotated genotypes UtX are computed once per block and shared by all
+phenotypes. Each phenotype has its own null model and tests and writes
+\texttt{prefix.p<col>.assoc.txt}, byte-identical to a separate run with
+\texttt{-n <col>}. The null models are in \texttt{prefix.pheno\_null.txt}
+(Section~\ref{sec:ref-neach}). A phenotype whose null model cannot be fitted
+is skipped with a warning; the others go on.
+
+All listed phenotypes must have the same missing individuals (GEMMA stops
+with an error naming the first row that differs). Run phenotypes with
+different missing patterns in separate runs. \texttt{-n-each} cannot be
+combined with \texttt{-n}, \texttt{-gxe}, \texttt{-loco all} or gene
+expression files.
+
+{\scriptsize\verbatiminput{examples/out/neach.txt}}
+
+\subsection{BSLMM: reproducible chains}
+\label{sec:guide-bslmm}
+
+MCMC results depend on the random seed and, through the accept/reject steps,
+on floating-point rounding. To repeat a BSLMM run exactly, use
+\begin{itemize}
+\item the same \texttt{-seed} (without it a random seed is drawn; the log
+  records it under \texttt{random seed});
+\item the same number of BLAS threads, for example \texttt{-blas-threads 1};
+\item the same OpenBLAS build on the same CPU type (OpenBLAS chooses its
+  kernels by CPU model).
+\end{itemize}
+\texttt{-threads} does not affect BSLMM. Different BLAS settings give a
+different but equally valid chain; compare such runs through their posterior
+summaries (for example the PVE and PGE means), not digit by digit.
+
+\subsection{Coding covariates}
+\label{sec:guide-covariates}
+
+\begin{itemize}
+
+\item \textbf{Intercept.} Without \texttt{-c}, GEMMA fits an intercept. With
+  \texttt{-c}, it uses exactly the columns of the file and does not add an
+  intercept, so the file should contain a column of 1s (usually the first).
+
+\item \textbf{Categorical covariates.} GEMMA treats every column as a number.
+  Code a covariate with $k$ levels as $k-1$ indicator (0/1) columns next to
+  the intercept column. All $k$ indicators plus the intercept are collinear.
+
+\item \textbf{Collinear covariates.} GEMMA 1.0 checks the rank of the
+  covariates of the analysed individuals and warns, naming each column that
+  is a linear combination of others. Remove those columns. Collinear
+  covariates make the fit fail or unstable; typically the run stops after
+  the warning with a GSL error from the LU decomposition of the covariate
+  matrix (\texttt{LUDecomp}), for example ``matrix is singular'' or
+  \texttt{ERROR: invalid pointer}. See the example in
+  Section~\ref{sec:faq}.
+
+\item \textbf{Environment in \texttt{-gxe}.} With \texttt{-gxe}, GEMMA adds
+  the environmental variable and the SNP as covariates itself; do not put the
+  environmental variable in the \texttt{-c} file as well.
+
+\item Individuals with a missing value (\texttt{NA}) in any covariate are not
+  analysed.
+
+\end{itemize}
+
+\subsection{Binary traits}
+\label{sec:guide-binary}
+
+The LMM, the linear model and the linear BSLMM treat a 0/1 phenotype as a
+quantitative trait (a linear probability model). \texttt{beta} is then on
+the 0/1 scale, and PVE estimates are on the observed scale; they can be
+transformed to the liability scale with the usual scaling factor
+\cite{Zhou:2013}. Coding the trait as 1/2 instead of 0/1 changes only the
+intercept, not \texttt{beta}, \texttt{se} or the $p$ values.
+
+With PLINK \texttt{.fam} files, note that PLINK codes case/control status as
+1 = control, 2 = case and 0 = missing, and \texttt{plink --make-bed} writes 0
+as $-9$ (missing in GEMMA). A 0/1 trait in a \texttt{.fam} file therefore
+loses its controls; GEMMA 1.0 warns when the phenotype is then constant.
+Code the trait as 1/2 or give it in a separate \texttt{-p} file.
+
+The probit BSLMM (\texttt{-bslmm 3}) models the liability directly and
+requires 0/1 phenotypes. Use \texttt{-predict 2} with its output to obtain
+predicted probabilities.

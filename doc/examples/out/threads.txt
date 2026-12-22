@@ -1,0 +1,11 @@
+$ gemma -bfile mouse_hs1940 -n 1 -k output/mouse_hs1940.cXX.txt -lmm 4 -threads 8 -blas-threads 2 \
+    -mem-limit 1G -o mouse_threads
+
+# screen
+## threads: per-SNP tests 8 (-threads), BLAS 2 (-blas-threads)
+## genotype block = 20000 SNPs
+
+# output/mouse_threads.log.txt
+##   threads        = 2
+##   SNP threads    = 8
+## genotype block   = 20000

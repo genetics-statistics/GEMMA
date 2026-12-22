@@ -1,0 +1,24 @@
+% Generated from the v08 benchmark (job v08_bench, bench_v08.csv); see the caption.
+\begin{table}[ht]
+\centering
+\caption{Wall-clock time in seconds of \texttt{-lmm 1}--\texttt{4} with a precomputed
+  relatedness matrix (\texttt{-k}), $n=5{,}000$ individuals, $p=100{,}000$ SNPs, one
+  phenotype without covariates, GEMMA 1.0 development build, one node with Intel Xeon
+  Platinum 8562Y+ CPUs. \texttt{-threads $T$} with \texttt{OPENBLAS\_NUM\_THREADS=$T$}.
+  The times include reading the genotypes, the eigendecomposition and UtX. Computing the
+  relatedness matrix (\texttt{-gk 1}, 32 threads) took 36\,s (BIMBAM) and 14\,s
+  (PLINK). Times on other machines differ, but the ratios are similar.}
+\label{tab:timings}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{BIMBAM (\texttt{-g})} & \multicolumn{3}{c}{PLINK (\texttt{-bfile})} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+test & 1 thread & 8 threads & 32 threads & 1 thread & 8 threads & 32 threads \\
+\midrule
+\texttt{-lmm 1} (Wald) & 188 & 36 & 21 & 181 & 29 & 14 \\
+\texttt{-lmm 2} (LRT) & 226 & 41 & 22 & 215 & 33 & 15 \\
+\texttt{-lmm 3} (score) & 88 & 24 & 18 & 76 & 16 & 10 \\
+\texttt{-lmm 4} (all three) & 333 & 54 & 25 & 328 & 47 & 18 \\
+\bottomrule
+\end{tabular}
+\end{table}

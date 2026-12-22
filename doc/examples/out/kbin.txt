@@ -1,0 +1,6 @@
+$ gemma -bfile mouse_hs1940 -gk 1 -kbin -o mouse_hs1940_bin
+$ gemma -bfile mouse_hs1940 -n 1 -k output/mouse_hs1940_bin.cXX.bin -lmm 1 -o mouse_hs1940_kbin
+
+# output files
+15062184 output/mouse_hs1940_bin.cXX.bin
+55613378 output/mouse_hs1940.cXX.txt

@@ -1,0 +1,7 @@
+$ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_collinear.txt -a BXD_snps.txt -k output/BXD.cXX.txt \
+    -lmm 1 -o BXD_collinear
+**** WARNING: the covariates (-c BXD_collinear.txt) are collinear among the 67 analysed individuals (rank  \
+  2 for 3 columns): column 2 is a linear combination of column(s) 3. Remove the redundant column(s); with  \
+  an intercept column of 1s a categorical covariate with c levels needs c-1 indicator columns. Collinear c \
+  ovariates make the fit fail ("matrix is singular") or unstable (#306).
+ERROR: invalid pointer

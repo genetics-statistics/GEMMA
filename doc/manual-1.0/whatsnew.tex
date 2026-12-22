@@ -1,0 +1,167 @@
+% What is new in GEMMA 1.0 (input from manual.tex, after the Introduction).
+% Source: RELEASE-NOTES.md, "ChangeLog v1.0 (unreleased)"; option text from
+% PrintHelp in src/gemma.cpp.
+
+\section{What is New in GEMMA 1.0}
+\label{sec:whatsnew}
+
+GEMMA 1.0 is the first release since 0.98.5. Existing command lines, input
+files, output file names and output columns keep working. New behaviour is
+switched on by new options. The full list of changes is in the file
+\texttt{RELEASE-NOTES.md}; this section summarises what users see.
+
+\subsection{New options}
+
+\begin{itemize}
+
+\item \texttt{-threads N}: run the per-SNP tests of \texttt{-lmm},
+  \texttt{-loco}, \texttt{-gxe} and the multivariate \texttt{-lmm} in
+  \texttt{N} OpenMP threads. The default is the value of
+  \texttt{OMP\_NUM\_THREADS} if it is set, else 1. The output does not
+  depend on \texttt{N} (for \texttt{N} = 1 with one BLAS thread; see
+  Section~\ref{sec:guide-threads}). With \texttt{-threads}, the genotype lines (BIMBAM)
+  or \texttt{.bed} rows (PLINK) of each block of SNPs are also converted to
+  numbers in parallel; gzip decompression stays serial.
+
+\item \texttt{-blas-threads N}: the number of OpenBLAS threads for the work
+  outside the per-SNP tests (relatedness matrix, eigendecomposition, UtX,
+  BSLMM). Without it GEMMA keeps the environment's setting
+  (\texttt{OPENBLAS\_NUM\_THREADS}, else OpenBLAS's own default). Inside the
+  per-SNP tests BLAS runs in one thread when \texttt{-threads} is above 1.
+  GEMMA prints both counts at the start of a run, for example
+  \texttt{\#\# threads: per-SNP tests 8 (-threads), BLAS 2 (-blas-threads)}.
+  Section~\ref{sec:guide-threads} explains how to choose them.
+
+\item \texttt{-loco all}: leave-one-chromosome-out (LOCO) association for
+  every chromosome in one run, with BIMBAM (with \texttt{-a}) or PLINK input.
+  GEMMA computes each chromosome's relatedness matrix from the SNPs on the
+  other chromosomes, fits one null model per chromosome and writes one
+  \texttt{.assoc.txt} file and the per-chromosome null models in
+  \texttt{prefix.loco.txt}. \texttt{-loco-gk 2} uses standardised instead of
+  centred relatedness matrices (as \texttt{-gk 2}; \texttt{-loco-gk 1}, as
+  \texttt{-gk 1}, is the default). See Section~\ref{sec:guide-loco}.
+
+\item \texttt{-n-each COLS}: univariate \texttt{-lmm 1/2/3/4} for many
+  phenotypes in one run, for example \texttt{-n-each 1-100} (lists and
+  ranges). The genotypes are read, the relatedness matrix is
+  eigen-decomposed and UtX is computed once. Each phenotype gets its own null
+  model, its own tests and its own \texttt{prefix.p<col>.assoc.txt}, which is
+  byte-identical to a run with \texttt{-n <col>}. The null models are in
+  \texttt{prefix.pheno\_null.txt}. The phenotypes must have the same missing
+  individuals. \texttt{-n 1 2} remains the multivariate LMM.
+  See Section~\ref{sec:guide-neach}.
+  % -n-each: pending Xiang's approval (needs-xiang, v08 task 2). Remove this
+  % item and Section sec:guide-neach if it does not ship in 1.0.
+
+\item \texttt{-mem-limit SIZE}: memory budget for the genotype blocks of
+  \texttt{-lmm}, multivariate \texttt{-lmm} and \texttt{-loco all}, for
+  example \texttt{8G} or \texttt{512M} (a plain number is GB). Results do not
+  depend on it. See Section~\ref{sec:guide-memory}.
+
+\item \texttt{-kbin}: with \texttt{-gk}, write the relatedness matrix as a
+  binary file (\texttt{prefix.cXX.bin} or \texttt{prefix.sXX.bin}) with exact
+  doubles. \texttt{-k} reads text and binary files. Text stays the default.
+  See Section~\ref{sec:guide-kbin}.
+
+\item \texttt{--help [topic]} and \texttt{--version}. \texttt{--help} is the
+  same as \texttt{-h}: without a number it lists the help topics, with a
+  number (for example \texttt{gemma -h 8}) it prints the options of that
+  topic. \texttt{--version} (or \texttt{-version}) prints the GEMMA version
+  and the compiler, GSL and OpenBLAS versions it was built with.
+
+\end{itemize}
+
+The help text of the new thread, memory and \texttt{-n-each} options
+(\texttt{gemma -h 8}):
+
+{\scriptsize\verbatiminput{examples/out/help.txt}}
+
+\subsection{Clearer reports, warnings and errors}
+
+\begin{itemize}
+
+\item \textbf{SNP filter report.} After ``number of analyzed SNPs'', the
+  screen output and the log file report how many SNPs each filter removed
+  (\texttt{-snps}, \texttt{-miss}, \texttt{-maf}, monomorphic, \texttt{-hwe},
+  \texttt{-r2}), and the same counts per chromosome. A SNP is counted once,
+  at the first filter it fails. On screen the per-chromosome lines are shown
+  for up to 30 chromosomes; the log always has them.
+
+\item \textbf{allele1 is the counted (effect) allele.} \texttt{beta} and
+  \texttt{af} in the output refer to \texttt{allele1}: column 2 of a BIMBAM
+  mean genotype file, column 5 of a PLINK \texttt{.bim} file (PLINK's A1).
+  GEMMA never recodes it, even when it is the major allele. The log reports
+  the number of analysed SNPs whose allele1 has frequency above 0.5, and a
+  note on screen says so when there are any (issue \#240). See
+  Section~\ref{sec:guide-alleles}.
+
+\item \textbf{Warnings.} New pre-flight checks warn about collinear
+  covariates (naming the redundant columns), constant phenotypes (with a hint
+  about PLINK case/control coding for \texttt{.fam} files), phenotype
+  variance below $10^{-6}$, covariate, \texttt{-gxe} or weight files with
+  fewer rows than the phenotype file, strongly correlated phenotypes in the
+  multivariate LMM, near-identical individuals in the relatedness matrix, and
+  rare SNPs in the standardised relatedness matrix. The multivariate LMM
+  also warns when the null estimate of $\bV_g$ or $\bV_e$ is nearly singular
+  and when there are not more analysed individuals than null-model
+  parameters. Warnings do not stop a run: a run that succeeded with 0.98.5
+  still succeeds.
+
+\item \textbf{Warning summary.} Every warning is repeated, with the number of
+  times it occurred, at the end of the run and in the log file
+  (\texttt{\#\# WARNING (N times): ...}).
+
+\item \textbf{Errors.} Inputs that used to crash GEMMA or give silent garbage
+  now stop it with a message that starts with \texttt{ERROR:}, names the file,
+  line and field where possible, and exits with status 1. This covers NaN,
+  non-numeric or missing BIMBAM genotypes, short genotype lines, a
+  \texttt{.fam} or phenotype file without the column requested by
+  \texttt{-n}, no analysable individual, missing input files,
+  \texttt{-predict} without individuals to predict, and \texttt{-lmm 9} with
+  more than one phenotype. A null model that cannot be fitted stops the run
+  with a message, unless the requested test does not use it. GSL errors in
+  single-SNP tests are counted and reported.
+
+\item \textbf{Input files.} Windows (CRLF) line endings and a last line
+  without a newline are read correctly in every text input. Annotation files
+  (\texttt{-a}) may be gzipped and may contain blank lines.
+
+\end{itemize}
+
+\subsection{Speed and memory}
+
+The per-SNP tests of the univariate and multivariate LMM run in parallel
+with \texttt{-threads}. Genotype text and \texttt{.bed} rows are converted in
+parallel. The relatedness matrix (\texttt{-gk}) with BIMBAM input no longer
+leaks memory (about 30 bytes per genotype in 0.98.5); its memory is now the
+$n\times n$ matrix plus one block of 20,000 SNPs, and PLINK \texttt{.bed} rows
+are decoded with a lookup table. In the multivariate LMM the expectation
+maximisation step no longer serialises the threads: in the 1.0 benchmark it
+ran 4.0 times faster at 4 threads and 10\% faster at 1 thread
+($n=5{,}000$). \texttt{-lmm} and the multivariate \texttt{-lmm} free the
+relatedness matrix after its eigendecomposition. Measured run times are in
+Table~\ref{tab:timings} (Section~\ref{sec:guide-lmm}).
+
+\subsection{Results compared with 0.98.5}
+
+On the default paths the result files are the same as those of 0.98.5. The
+golden tests compare every result file of each test case with the 0.98.5
+output, to a relative tolerance of $10^{-6}$ or one unit in the last printed
+digit. The only differences are deliberate bug fixes, listed in
+Section~\ref{sec:migration}. The new options do not change results:
+\texttt{-threads}, \texttt{-mem-limit} and \texttt{-n-each} give the same
+output as a single-threaded run, a run with the default block and separate
+\texttt{-n} runs. The number of BLAS threads can change the last printed
+digits, because it changes the order of floating-point operations (with
+\texttt{-threads 1} this includes the per-SNP tests).
+
+\subsection{Reproducibility of MCMC results}
+
+The BSLMM (\texttt{-bslmm 1} and \texttt{-bslmm 3}) uses MCMC, and its
+accept/reject steps depend on floating-point results. BSLMM output is
+therefore reproducible with the same \texttt{-seed}, the same number of BLAS
+threads and the same OpenBLAS build on the same CPU type. With a different
+BLAS thread count, OpenBLAS version or CPU model, the chain can take a
+different path, and the samples and posterior summaries then differ by Monte
+Carlo error. Use \texttt{-blas-threads 1} when exact repeats matter
+(Section~\ref{sec:guide-bslmm}).
