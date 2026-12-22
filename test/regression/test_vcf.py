@@ -282,6 +282,21 @@ class VcfInput(VcfTest):
             self.assertIn('VCF haploid calls = 400 on chromosome(s) X (coded 0/%d)' % mult,
                           p.stdout)
 
+    def test_pos_zero_is_unknown_position(self):
+        # POS 0: unknown position, ps -9 as for NA in a BIMBAM annotation (-9 in a .bim)
+        G, y, ids = self.setup_data()
+        self.write_vcf('g.vcf', G, ids)
+        txt = open(self.path('g.vcf')).read().replace('\t3000\trs3\t', '\t0\trs3\t')
+        self.write('g.vcf', txt)
+        a = open(self.path('a.txt')).read().replace('rs3, 3000,', 'rs3, NA,')
+        self.write('a.txt', a)
+        self.gemma(['-g', 'g.txt', '-a', 'a.txt', '-p', 'p.txt', '-gk', '1'], 'k')
+        k = ['-k', 'output/k.cXX.txt', '-lmm', '1']
+        self.gemma(['-g', 'g.txt', '-a', 'a.txt', '-p', 'p.txt'] + k, 'b')
+        self.gemma(['-vcf', 'g.vcf', '-ids', 'ids.txt', '-p', 'p.txt'] + k, 'v')
+        self.same('b', 'v')
+        self.assertIn('\trs3\t-9\t', self.output('v', '.assoc.txt'))
+
     def test_gzip_vcf(self):
         G, y, ids = self.setup_data()
         self.write_vcf('g.vcf', G, ids)

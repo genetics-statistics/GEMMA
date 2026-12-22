@@ -38,7 +38,8 @@
 //             skipped and counted; -vcf-pass skips FILTER other than PASS or '.'.
 //   haploid   calls give 0/1 ALT copies; -vcf-haploid 2 doubles them (0/2).
 //   ids/pos   SNP id = ID, or CHROM:POS:REF:ALT when ID is '.'; CHROM and POS from the
-//             record (-a with -vcf is an error).
+//             record (-a with -vcf is an error); POS 0 is an unknown position (ps -9,
+//             as NA in a BIMBAM annotation and -9 in a .bim file).
 
 #ifndef __VCF_H__
 #define __VCF_H__

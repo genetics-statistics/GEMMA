@@ -372,7 +372,10 @@ void vcf_to_bimbam(PARAM &cPar) {
     if (!snp_ids.insert(rs).second)
       n_dup++;
     og << line << "\n";
-    oa << rs << ", " << pos << ", " << chr << "\n";
+    if (pos > 0)
+      oa << rs << ", " << pos << ", " << chr << "\n";
+    else // POS 0: unknown position, as NA in a BIMBAM annotation (ps -9 in the output)
+      oa << rs << ", NA, " << chr << "\n";
     n_used++;
   }
   if (r < -1)

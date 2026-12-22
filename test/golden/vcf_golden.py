@@ -10,7 +10,9 @@ compare.py, with the case's own tolerance rules. The VCF files are written here 
 Python): PLINK A1 (.bim column 5) is ALT, so allele1 and the genotype counts are those of
 the .bed file; BIMBAM allele1 is ALT and the mean genotypes are DS (float32 in htslib, so
 these cases agree within the golden tolerance, not byte for byte). Sample order =
-phenotype row order (-ids vcf). Exit status 1 if any case fails.
+phenotype row order (-ids vcf). SNPs without a position (-9 in .bim, NA in the BIMBAM
+annotation; 1,926 in the mouse data) are written with POS 0, which GEMMA reads as an
+unknown position (ps -9). Exit status 1 if any case fails.
 """
 import argparse
 import gzip
@@ -66,7 +68,8 @@ def bed_to_vcf(prefix, out_vcf, out_pheno):
         for r in bim:
             row = bf.read(per)
             gts = [code[(row[i // 4] >> (2 * (i % 4))) & 3] for i in range(n)]
-            out.write('\t'.join([r[0], r[3], r[1], r[5], r[4], '.', 'PASS', '.', 'GT'] + gts)
+            pos = r[3] if int(r[3]) >= 0 else '0'  # unknown position (-9): POS 0
+            out.write('\t'.join([r[0], pos, r[1], r[5], r[4], '.', 'PASS', '.', 'GT'] + gts)
                       + '\n')
 
 
@@ -87,6 +90,7 @@ def bimbam_to_vcf(geno_gz, anno, pheno, out_vcf):
             t = [x.strip() for x in ln.split(',')]
             rs, a1, a0, vals = t[0], t[1], t[2], t[3:]
             c, p = pos[rs]
+            p = p if p not in ('NA', '-9') else '0'  # unknown position: POS 0
             out.write('\t'.join([c, p, rs, a0, a1, '.', 'PASS', '.', 'DS'] +
                                 ['.' if v == 'NA' else v for v in vals]) + '\n')
 
