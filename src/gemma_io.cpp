@@ -1538,10 +1538,62 @@ void Plink_ReadOneSNP(const int pos, const vector<int> &indicator_idv,
   return;
 }
 
+// Binary relatedness matrix written with -kbin (v08; format in PARAM::WriteMatrixBinary).
+// Returns false if the file does not start with the magic bytes (then it is read as
+// text). Rows and columns are those of all ni_total individuals, as in a text file;
+// the analysed ones (indicator_idv) go to G.
+bool ReadFile_kin_binary(const string &file_kin, const vector<int> &indicator_idv,
+                         gsl_matrix *G) {
+  ifstream in(file_kin.c_str(), ifstream::in | ifstream::binary);
+  char magic[8] = {0};
+  if (!in || !in.read(magic, 8) || memcmp(magic, "GEMMAKIN", 8) != 0)
+    return false;
+  uint32_t version = 0, flags = 0;
+  uint64_t n = 0;
+  in.read((char *)&version, sizeof(version));
+  in.read((char *)&flags, sizeof(flags));
+  in.read((char *)&n, sizeof(n));
+  if (!in || version != 1 || flags != 1)
+    fail_msg((file_kin + ": not a GEMMA binary relatedness file of version 1 (or written "
+              "with another byte order)").c_str());
+  const size_t ni_total = indicator_idv.size();
+  if (n != ni_total)
+    fail_msg((file_kin + ": binary relatedness matrix for " + to_string(n) +
+              " individuals, but there are " + to_string(ni_total)).c_str());
+  in.seekg(0, ios::end);
+  const uint64_t expected = 24 + 8 * (n * (n + 1) / 2);
+  if ((uint64_t)in.tellg() != expected)
+    fail_msg((file_kin + ": binary relatedness file has " + to_string((uint64_t)in.tellg()) +
+              " bytes, expected " + to_string(expected)).c_str());
+  in.seekg(24);
+  vector<size_t> idx(ni_total, SIZE_MAX); // analysed index of each individual
+  size_t c = 0;
+  for (size_t i = 0; i < ni_total; ++i)
+    if (indicator_idv[i])
+      idx[i] = c++;
+  enforce(c == G->size1);
+  vector<double> row(ni_total);
+  for (size_t i = 0; i < ni_total; ++i) {
+    in.read((char *)row.data(), (i + 1) * sizeof(double));
+    enforce_msg(in, (file_kin + ": read error").c_str());
+    if (idx[i] == SIZE_MAX)
+      continue;
+    for (size_t j = 0; j <= i; ++j) {
+      if (idx[j] == SIZE_MAX)
+        continue;
+      gsl_matrix_set(G, idx[i], idx[j], row[j]);
+      gsl_matrix_set(G, idx[j], idx[i], row[j]);
+    }
+  }
+  return true;
+}
+
 void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
                   map<string, int> &mapID2num, const size_t k_mode, bool &error,
                   gsl_matrix *G) {
   debug_msg("entered");
+  if (ReadFile_kin_binary(file_kin, indicator_idv, G)) // -kbin file (v08)
+    return;
   igzstream infile(file_kin.c_str(), igzstream::in);
   if (!infile) {
     cout << "error! fail to open kinship file: " << file_kin << endl;

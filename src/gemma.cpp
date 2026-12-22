@@ -639,6 +639,17 @@ void GEMMA::PrintHelp(size_t option) {
     cout << "          options: 1: centered XX^T/p" << endl;
     cout << "                   2: standardized XX^T/p" << endl;
     cout << "          note: non-polymorphic SNPs are excluded " << endl;
+    cout << " -kbin                    "
+         << " write K as a binary file (prefix.cXX.bin / .sXX.bin: exact doubles,"
+         << endl;
+    cout << "                          "
+         << " lower triangle: 4 n^2 bytes, about 1/4 of the text file); -k reads both"
+         << endl;
+    cout << "                          "
+         << " formats. Results can differ from the text K in the last digits (the"
+         << endl;
+    cout << "                          "
+         << " text file has 10 significant digits)" << endl;
     cout << endl;
   }
 
@@ -748,6 +759,17 @@ void GEMMA::PrintHelp(size_t option) {
     cout << "                          "
          << " BLAS runs in one thread when -threads > 1. BSLMM results depend on it"
          << endl;
+    cout << " -mem-limit [size]        "
+         << " memory budget for the genotype blocks of -lmm, multivariate -lmm and"
+         << endl;
+    cout << "                          "
+         << " -loco all, e.g. 8G or 512M (plain number: GB). Block = (size - 2 n^2 x 8"
+         << endl;
+    cout << "                          "
+         << " bytes) / (2 n x 8) SNPs, at most 20,000 (n: analysed individuals). The"
+         << endl;
+    cout << "                          "
+         << " default budget is 2 GB for the blocks. Results do not depend on it" << endl;
     cout << endl;
   }
 
@@ -1825,6 +1847,25 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
         gemma_fatal("-blas-threads needs a number of threads of at least 1, got '" + str + "'");
       ++i;
       cPar.n_blas_threads = (int)v;
+    } else if (strcmp(argv[i], "-mem-limit") == 0) {
+      // v08: memory budget for the genotype blocks of LMM/mvLMM/-loco all
+      str = (argv[i + 1] == NULL) ? "" : argv[i + 1];
+      char *end = NULL;
+      double v = str.empty() ? 0 : strtod(str.c_str(), &end);
+      double unit = 0;
+      if (!str.empty() && end != str.c_str()) {
+        string u(end);
+        if (u.empty() || u == "G" || u == "g") unit = 1024.0 * 1024 * 1024;
+        else if (u == "M" || u == "m") unit = 1024.0 * 1024;
+        else if (u == "K" || u == "k") unit = 1024.0;
+        else if (u == "B" || u == "b") unit = 1.0;
+      }
+      if (unit == 0 || !(v > 0) || v * unit < 1)
+        gemma_fatal("-mem-limit needs a size such as 8G, 512M or 2 (GB), got '" + str + "'");
+      ++i;
+      cPar.mem_limit = (size_t)(v * unit);
+    } else if (strcmp(argv[i], "-kbin") == 0) {
+      cPar.kbin = true; // v08: -gk writes prefix.cXX.bin / .sXX.bin
     } else if (strcmp(argv[i], "-debug") == 0) {
       // cPar.mode_debug = true;
       debug_set_debug_mode(true);
@@ -2217,11 +2258,11 @@ void GEMMA::BatchRun(PARAM &cPar) {
     // Now we have the Kinship matrix test it
     validate_K(G);
 
-    if (cPar.a_mode == M_KIN) {
-      cPar.WriteMatrix(G, "cXX");
-    } else { // M_KIN2
-      cPar.WriteMatrix(G, "sXX");
-    }
+    const char *ksuffix = cPar.a_mode == M_KIN ? "cXX" : "sXX"; // else M_KIN2
+    if (cPar.kbin)
+      cPar.WriteMatrixBinary(G, ksuffix); // -kbin (v08): exact doubles, lower triangle
+    else
+      cPar.WriteMatrix(G, ksuffix);
 
     gsl_matrix_safe_free(G);
   }
@@ -2863,6 +2904,8 @@ void GEMMA::BatchRun(PARAM &cPar) {
     gsl_matrix *Y = gsl_matrix_safe_alloc(cPar.ni_test, cPar.n_ph);
     gsl_matrix *W = gsl_matrix_safe_alloc(Y->size1, cPar.n_cvt);
     cPar.CopyCvtPhen(W, Y, 0);
+    cPar.SetSnpBlock();
+    cout << "## genotype block = " << cPar.snp_block << " SNPs" << endl;
     LocoAll(cPar, Y, W);
     gsl_matrix_safe_free(Y);
     gsl_matrix_safe_free(W);
@@ -2870,6 +2913,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
       cPar.a_mode == M_LMM4 || cPar.a_mode == M_LMM5 || cPar.a_mode == M_LMM9 ||
       cPar.a_mode == M_EIGEN) { // Fit LMM or mvLMM or eigen
     write(cPar.a_mode, "Mode");
+    if (cPar.a_mode != M_EIGEN) {
+      cPar.SetSnpBlock();
+      cout << "## genotype block = " << cPar.snp_block << " SNPs" << endl;
+    }
     gsl_matrix *Y = gsl_matrix_safe_alloc(cPar.ni_test, cPar.n_ph);
     enforce_msg(Y, "allocate Y"); // just to be sure
     gsl_matrix *W = gsl_matrix_safe_alloc(Y->size1, cPar.n_cvt);
@@ -2980,6 +3027,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
       }
       cPar.trace_G /= (double)eval->size;
     }
+    // K is not needed after the eigendecomposition (v08): free it before the genotype
+    // blocks are allocated (n^2 doubles; 200 MB at n = 5,000)
+    gsl_matrix_safe_free(G);
+    G = NULL;
     // write(eval,"eval2");
 
     if (cPar.a_mode == M_EIGEN) {
@@ -3184,7 +3235,8 @@ void GEMMA::BatchRun(PARAM &cPar) {
     gsl_matrix_safe_free(W);
     gsl_matrix_warn_free(B); // sometimes unused
     gsl_matrix_warn_free(se_B);
-    gsl_matrix_warn_free(G);
+    if (G)
+      gsl_matrix_warn_free(G);
     gsl_matrix_safe_free(U);
     gsl_matrix_safe_free(UtW);
     gsl_matrix_safe_free(UtY);
@@ -3500,6 +3552,8 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
   outfile << "##   parallel type  = " << pStr[openblas_get_parallel()] << endl;
 #endif
 
+  if (cPar.snp_block > 0) // LMM, mvLMM, -loco all (v08; -mem-limit)
+    outfile << "## genotype block   = " << cPar.snp_block << endl;
   outfile << "##" << endl;
   outfile << "## Command Line Input = ";
   for (int i = 0; i < argc; i++) {

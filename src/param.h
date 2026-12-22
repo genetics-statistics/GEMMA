@@ -229,6 +229,9 @@ public:
   int n_threads; // -threads (v05); 0 until Assign sets the default
   int n_blas_threads; // -blas-threads (v08): OpenBLAS threads outside the per-SNP
                       // regions; 0 = keep the environment's
+  size_t mem_limit;   // -mem-limit (v08): bytes; 0 = none (default block budget)
+  bool kbin;          // -kbin (v08): write the relatedness matrix as a binary file
+  size_t snp_block;   // genotype block (SNPs) of LMM/mvLMM/LOCO; 0 = not set (v08)
 
   // Summary statistics.
   bool error;
@@ -337,6 +340,7 @@ public:
   // Functions.
   void ReadFiles();
   void CheckParam();
+  void SetSnpBlock(); // snp_block from ni_test and -mem-limit (v08)
   void CheckData();
   void PrintSummary();
   void ReadGenotypes(gsl_matrix *UtX, gsl_matrix *K, const bool calc_K);
@@ -359,6 +363,7 @@ public:
                    const size_t n_total, const string suffix);
   void WriteVar(const string suffix);
   void WriteMatrix(const gsl_matrix *matrix_U, const string suffix);
+  void WriteMatrixBinary(const gsl_matrix *K, const string suffix); // -kbin (v08)
   void WriteVector(const gsl_vector *vector_D, const string suffix);
   void CopyRead(gsl_vector *log_N);
   void ObtainWeight(const set<string> &setSnps_beta,

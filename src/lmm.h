@@ -69,6 +69,9 @@ public:
   size_t ng_total, ng_test; // Number of genes.
   size_t n_cvt;
   int n_threads;   // -threads: worker threads for the per-SNP tests (v05)
+  size_t snp_block; // genotype block in SNPs (v08: -mem-limit; default LMM_BATCH_SIZE)
+  // columns of the genotype blocks for `tested` SNPs: min(snp_block, tested), >= 1 (v08)
+  size_t BlockColumns(size_t tested) const;
   double time_UtX; // Time spent on optimization iterations.
   double time_opt; // Time spent on optimization iterations.
 
