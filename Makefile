@@ -131,6 +131,23 @@ endif
 CPPFLAGS += $(OPENMP_FLAG)
 LIBS += $(OPENMP_FLAG)
 
+# VCF/BCF input (-vcf, v09): optional, make WITH_HTSLIB=1 (htslib >= 1.10, MIT/Expat
+# licence). Found through pkg-config if available, else HTSLIB_INCLUDE_PATH and
+# HTSLIB_LIB_PATH (or the compiler's default paths). Without it -vcf stops with an error.
+WITH_HTSLIB ?=
+ifeq ($(WITH_HTSLIB),1)
+  HTSLIB_CFLAGS := $(shell pkg-config --cflags htslib 2>/dev/null)
+  HTSLIB_LIBS := $(shell pkg-config --libs htslib 2>/dev/null || echo -lhts)
+  ifdef HTSLIB_INCLUDE_PATH
+    HTSLIB_CFLAGS := -I$(HTSLIB_INCLUDE_PATH)
+  endif
+  ifdef HTSLIB_LIB_PATH
+    HTSLIB_LIBS := -L$(HTSLIB_LIB_PATH) -lhts
+  endif
+  CPPFLAGS += -DWITH_HTSLIB $(HTSLIB_CFLAGS)
+  LIBS += $(HTSLIB_LIBS)
+endif
+
 ifdef WITH_OPENBLAS
   OPENBLAS=1
   # WITH_LAPACK =  # OPENBLAS usually includes LAPACK
