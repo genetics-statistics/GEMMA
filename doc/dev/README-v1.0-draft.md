@@ -31,6 +31,12 @@ actively developed and maintained in this repository.
   `-loco <chr>` now works with PLINK input.
 - **Many phenotypes:** `-n-each 1-100` runs the univariate LMM for each phenotype in one
   pass over the genotypes. <!-- TODO(1.0): pending Xiang's approval (needs-xiang) -->
+- **VCF and BCF input:** `-vcf file.vcf.gz -ids ids.txt` (GEMMA built with
+  `make WITH_HTSLIB=1`): samples matched by ID, DS or GT, multi-allelic records skipped and
+  counted, haploid calls 0/1 (or 0/2). <!-- TODO(1.0): pending Xiang's approval (needs-xiang) -->
+- **Output checks:** every association result is checked and counted as ok, flagged
+  (e.g. lambda at a bound, p = 0) or failed (nan), at the end of the run and in the log;
+  `-checks` writes the status of each SNP. <!-- TODO(1.0): design pending Xiang's approval (needs-xiang) -->
 - **Binary relatedness matrices:** `-kbin` writes exact, smaller kinship files; `-k`
   reads text or binary.
 - **Clearer messages:** a report of the SNPs removed by each filter (total and per
@@ -45,9 +51,13 @@ actively developed and maintained in this repository.
 - **Backward compatible:** existing commands, input files and output columns work
   unchanged; results match 0.98.5 except for the documented fixes.
 
-<!-- TODO(1.0): VCF/BCF, BGEN and PLINK 2 (.pgen) input, and the R and Python wrappers,
-     are in the 1.0 scope (CLAUDE.md decision 5) but not implemented yet. Add them here
-     only when they ship. -->
+- **Tested:** golden tests against 0.98.5, thread identity, sanitizers, and a
+  50-digit reference implementation of the univariate LMM on 21 hard cases (manual,
+  "Correctness Testing").
+
+<!-- TODO(1.0): BGEN and PLINK 2 (.pgen) input, and the R and Python wrappers, are in the
+     1.0 scope (CLAUDE.md decision 5) but not implemented yet. Add them here only when
+     they ship. -->
 
 ## Key features
 
@@ -94,6 +104,9 @@ cd GEMMA
 make -j          # binary is written to bin/gemma
 make check       # run the test suite
 ```
+
+For VCF/BCF input add htslib (`libhts-dev` on Ubuntu/Debian, `htslib` with Homebrew or
+conda) and build with `make -j WITH_HTSLIB=1`.
 
 See [INSTALL.md](INSTALL.md) for build options (static builds, alternative BLAS libraries)
 and known issues (OpenBLAS 0.3.34 on AMD Zen 4/5).
