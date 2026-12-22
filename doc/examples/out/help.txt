@@ -1,6 +1,8 @@
 $ gemma -h 8
- -threads  [num]           number of threads for the per-SNP tests (default: OMP_NUM_THREADS if set, else  \
-  1); results do not depend on it
+ -threads  [num]           number of threads for the per-SNP tests (default: OMP_NUM_THREADS
+                           if set, else 1). Any -threads above 1 give the same results; -threads 1
+                           uses the BLAS threads in the per-SNP tests too (as 0.98.5). With one BLAS
+                           thread every -threads setting gives the same results
  -blas-threads [num]       number of OpenBLAS threads for the work outside the per-SNP tests
                            (kinship, eigendecomposition, UtX, BSLMM; default: the environment's,
                            OPENBLAS_NUM_THREADS, else OpenBLAS's own). Inside the per-SNP tests
@@ -14,4 +16,3 @@ $ gemma -h 8
                            -loco all, e.g. 8G or 512M (plain number: GB). Block = (size - 2 n^2 x 8
                            bytes) / (2 n x 8) SNPs, at most 20,000 (n: analysed individuals). The
                            default budget is 2 GB for the blocks. Results do not depend on it
-

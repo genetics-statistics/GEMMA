@@ -17,9 +17,10 @@ switched on by new options. The full list of changes is in the file
 \item \texttt{-threads N}: run the per-SNP tests of \texttt{-lmm},
   \texttt{-loco}, \texttt{-gxe} and the multivariate \texttt{-lmm} in
   \texttt{N} OpenMP threads. The default is the value of
-  \texttt{OMP\_NUM\_THREADS} if it is set, else 1. The output does not
-  depend on \texttt{N} (for \texttt{N} = 1 with one BLAS thread; see
-  Section~\ref{sec:guide-threads}). With \texttt{-threads}, the genotype lines (BIMBAM)
+  \texttt{OMP\_NUM\_THREADS} if it is set, else 1. Any \texttt{N} above 1
+  gives the same output; \texttt{-threads 1} uses the BLAS threads inside the
+  per-SNP tests too (as 0.98.5), so with one BLAS thread every \texttt{N}
+  gives the same output (Section~\ref{sec:guide-threads}). With \texttt{-threads}, the genotype lines (BIMBAM)
   or \texttt{.bed} rows (PLINK) of each block of SNPs are also converted to
   numbers in parallel; gzip decompression stays serial.
 
