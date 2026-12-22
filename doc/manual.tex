@@ -1538,6 +1538,11 @@ category and the number of individuals in the study.
 \clearpage
 \newpage
 
+\input{manual-1.0/testing}
+
+\clearpage
+\newpage
+
 \section{Questions and Answers}
 
 \subsection{How do I use a unique output directory?}
@@ -1622,6 +1627,10 @@ compiler, GSL and OpenBLAS that GEMMA was built with.
 \item  \textcolor{red}{ -o        [prefix]}     \quad        specify output file prefix (default ``result")
 \item  \textcolor{red}{ -outdir        [path]}     \quad        specify output directory path (default ``./output/")
 \item  \textcolor{red}{ -silence}     \quad        silent terminal display (also --quiet)
+\item  \textcolor{red}{-mk      [filename]}     \quad          specify input file which contains a list of kinship/relatedness matrices (one file name per line; -vc, -lmm)
+\item  \textcolor{red}{-cor     [filename]}     \quad          specify input correlation file name (optional), which contains rs window\_size correlations from snps (summary statistics for -vc; written by -calccor)
+\item  \textcolor{red}{-gene    [filename]}     \quad          specify input gene expression file name (header; then gene, count for individual 1, count for individual 2, ...; missing values not allowed)
+\item  \textcolor{red}{-r       [filename]}     \quad          specify input total read count file name (one value per individual; missing value: NA)
 \end{itemize}
 %
 \textcolor{blue}{SNP Quality Control Options}
@@ -1664,6 +1673,12 @@ compiler, GSL and OpenBLAS that GEMMA was built with.
 \item  \textcolor{red}{-loco     [chr]}     \quad           test only the SNPs of chromosome [chr], with a relatedness matrix computed without it (-gk -loco [chr])
 \item  \textcolor{red}{-loco all}     \quad           leave-one-chromosome-out for every chromosome in one run (-lmm 1-4 or 9, one phenotype, no -k); writes one prefix.assoc.txt and the per-chromosome null models in prefix.loco.txt (new in 1.0)
 \item  \textcolor{red}{-loco-gk  [num]}     \quad           with -loco all: relatedness matrix type, 1: centred, as -gk 1 (default); 2: standardised, as -gk 2 (new in 1.0)
+\item  \textcolor{red}{-pnr     [num]}     \quad          multivariate LMM: the p value threshold to use the Newton-Raphson method (default 0.001)
+\item  \textcolor{red}{-emi     [num]}     \quad          multivariate LMM: the maximum number of iterations of the PX-EM method in the null (default 10000)
+\item  \textcolor{red}{-nri     [num]}     \quad          multivariate LMM: the maximum number of iterations of the Newton-Raphson method in the null (default 100)
+\item  \textcolor{red}{-emp     [num]}     \quad          multivariate LMM: the precision of the PX-EM method in the null (default 0.0001)
+\item  \textcolor{red}{-nrp     [num]}     \quad          multivariate LMM: the precision of the Newton-Raphson method in the null (default 0.0001)
+\item  \textcolor{red}{-crt}     \quad          multivariate LMM: output corrected p values for the p values below the -pnr threshold; with -vc and summary statistics: use the window options below
 \end{itemize}
 %
 \textcolor{blue}{VCF and BCF Input Options (new in 1.0; GEMMA built with make WITH\_HTSLIB=1)}
@@ -1720,6 +1735,24 @@ compiler, GSL and OpenBLAS that GEMMA was built with.
 \begin{itemize}
 \item  \textcolor{red}{-vc       [num]}     \quad          specify fitting algorithm. For individual level data (default 1; valid value 1-2; 1: HE regression; 2: REML AI algorithm.). For summary statistics (default 1; valid value 1-2; 1: MQS-HEW; 2: MQS-LDW.)
 \item  \textcolor{red}{-ci       [num]}     \quad          specify fitting algorithm to compute the standard errors. (default 1; valid value 1-2; 1: MQS-HEW; 2: MQS-LDW.)
+\item  \textcolor{red}{-calccor}     \quad          compute the correlations of each SNP with the SNPs in its window (prefix.cor.txt, input of -cor for -vc with summary statistics)
+\item  \textcolor{red}{-windowbp [num]}     \quad          window size in base pairs for -calccor and -vc -crt (default 1000000; 1 Mb)
+\item  \textcolor{red}{-windowcm [num]}     \quad          window size in cM (default 0; not used)
+\item  \textcolor{red}{-windowns [num]}     \quad          window size in number of SNPs (default 0; not used)
+\end{itemize}
+%
+\textcolor{blue}{Other Options}
+%
+\begin{itemize}
+\item  \textcolor{red}{-license}     \quad          show license information
+\item  \textcolor{red}{-nind     [num]}     \quad          read up to num individuals (BIMBAM input; ignored with -bfile, with a warning)
+\item  \textcolor{red}{-check}     \quad          enable checks (slower)
+\item  \textcolor{red}{-no-fpe-check}     \quad          disable hardware floating point checking
+\item  \textcolor{red}{-strict}     \quad          strict mode: stop when there is a problem
+\item  \textcolor{red}{-debug}     \quad          debug output
+\item  \textcolor{red}{-debug-data}     \quad          debug data output
+\item  \textcolor{red}{-issue    [num]}     \quad          enable tests relevant to issue tracker
+\item  \textcolor{red}{-legacy}     \quad          run gemma in legacy mode
 \end{itemize}
 %
 

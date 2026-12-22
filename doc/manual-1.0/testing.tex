@@ -1,0 +1,79 @@
+% Correctness testing (v09 task 6): how GEMMA 1.0 is tested; input from manual.tex.
+
+\section{Correctness Testing}
+\label{sec:testing}
+
+GEMMA 1.0 is tested at four levels. All tests run in the continuous
+integration (CI) on every pull request (Ubuntu with GCC and Clang, macOS
+arm64), and the slower ones also on the Yale Bouchet cluster before a
+change is merged.
+
+\subsection{Comparison with 0.98.5 (golden tests)}
+
+\texttt{make golden-check} runs 65 command lines covering every analysis
+mode (relatedness matrices, eigendecomposition, the univariate and
+multivariate LMM, GxE, LOCO, BSLMM, prediction, variance components, the
+linear model, LD) on the example data and compares every result file and
+the numeric lines of the log with the output of GEMMA 0.98.5. Rows and row
+order must agree exactly, text and integer columns exactly, and numbers to
+$|\mathrm{new}-\mathrm{ref}| \le 10^{-10} + 10^{-6}|\mathrm{ref}|$ or one
+unit in the last printed digit. Relatedness and eigenvector matrices are
+compared through summaries (trace, norms, a grid of entries, eigenvectors
+after fixing their signs). The only differences allowed are the deliberate
+bug fixes listed in Section~\ref{sec:migration}. With more than one BLAS
+thread, the $\lambda$ columns and multivariate LMM columns have slightly
+wider tolerances, because they come from iterative optimisation; BSLMM
+chains are compared exactly only on the reference build (they depend on the
+CPU type through OpenBLAS) and elsewhere through their posterior summaries.
+The VCF golden cases run the same comparisons with the genotypes given as
+VCF, bgzipped VCF and BCF (Section~\ref{sec:guide-vcf}).
+
+\subsection{Threads give the same results}
+
+The golden tests run at 1 and 4 threads. A separate test runs every
+golden case with \texttt{-threads 1} and with \texttt{-threads 8} (one BLAS
+thread) and requires byte-identical association files (Section~\ref{sec:guide-threads} gives the
+exact condition for \texttt{-threads 1}). The same holds for the genotype
+block size (\texttt{-mem-limit}) and for \texttt{-n-each} compared with
+separate runs.
+
+\subsection{Unit, regression and sanitizer tests}
+
+\texttt{make check} runs the C++ unit tests (Catch2) and the ruby
+integration tests; \texttt{make regression-check} runs one test for every
+fixed issue on small synthetic inputs. Before a release the code is also
+built and tested with AddressSanitizer and UndefinedBehaviorSanitizer (no
+reports), with ThreadSanitizer (no data race inside the parallel regions),
+and with uninitialised memory filled with a fixed pattern (no change in any
+result).
+
+\subsection{High-precision reference for the univariate LMM}
+
+\texttt{test/oracle/oracle.py} recomputes everything that \texttt{-lmm 4}
+reports with 50-digit arithmetic (Python \texttt{mpmath}): the
+eigendecomposition of the centred relatedness matrix, the null-model and
+per-SNP $\lambda$ for REML and ML as the \emph{global} maximum of the
+likelihood over [\texttt{-lmin}, \texttt{-lmax}] (a dense grid in
+$\log\lambda$ and refinement of every local maximum), $\beta$, its standard
+error, the log-likelihood and the Wald, likelihood-ratio and score $p$
+values, with the definitions of Zhou and Stephens (2012) and GEMMA's degrees
+of freedom. It runs on 21 small simulated data sets chosen to be hard:
+$h^2$ near 0 and near 1 ($\lambda$ at a bound), duplicated individuals and a
+relatedness matrix of rank 3, nearly collinear covariates, a SNP equal to a
+covariate, SNPs with one heterozygote, phenotypes scaled by $10^{-8}$ and
+$10^8$ or shifted by $10^6$, an outlier, many missing values, $n = 5$ and
+10, effects with $p$ values near $10^{-300}$, dosages with 15 digits and a
+likelihood with two local maxima. Each value GEMMA prints is
+\begin{itemize}
+\item \emph{accurate}: $\beta$, standard error and $p$ values within
+  $10^{-4}$ (relative) of the reference, log-likelihoods within $10^{-6}$,
+  and $\lambda$ where the log-likelihood is within $10^{-6}$ of its maximum
+  (each plus one unit in GEMMA's last printed digit);
+\item \emph{flagged}: not accurate, but the output checks
+  (Section~\ref{sec:guide-checks}) flagged that SNP; or
+\item \emph{failed}: not accurate and not flagged.
+\end{itemize}
+ORACLE_RESULTS
+The reference values of all cases are stored in the source tree, and
+\texttt{make oracle-check} (run by the CI) compares GEMMA with them without
+\texttt{mpmath}.

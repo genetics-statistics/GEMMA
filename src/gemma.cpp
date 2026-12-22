@@ -713,6 +713,11 @@ void GEMMA::PrintHelp(size_t option) {
     cout << "                                         -crt -windowns [num]"
          << " specify the window size based on number of snps (default 0)"
          << endl;
+    cout << " -ci       [num]          "
+         << " with summary statistics: algorithm for the standard errors (default 1;"
+         << endl;
+    cout << "                          "
+         << " 1: MQS-HEW, 2: MQS-LDW)" << endl;
     cout << endl;
   }
 
