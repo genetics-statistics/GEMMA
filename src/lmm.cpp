@@ -51,6 +51,7 @@
 #include "geno_reader.h"
 #include "fastblas.h"
 #include "lapack.h"
+#include "checks.h"
 #include "lmm.h"
 #include "mathfunc.h"
 
@@ -60,6 +61,7 @@ using namespace std;
 
 void LMM::CopyFromParam(PARAM &cPar) {
   a_mode = cPar.a_mode;
+  checks_file = cPar.checks_file;
   d_pace = cPar.d_pace;
 
   file_bfile = cPar.file_bfile;
@@ -220,6 +222,9 @@ void LMM::WriteFiles() {
 
     common_header();
 
+    // output checks (v09): read the results only; -checks writes prefix.checks.txt
+    CheckFile checks(path_out + "/" + file_out + ".checks.txt", checks_file);
+    vector<string> reasons;
     size_t t = 0;
     for (size_t i = 0; i < snpInfo.size(); ++i) {
       if (indicator_snp[i] == 0)
@@ -227,6 +232,9 @@ void LMM::WriteFiles() {
       auto snp = snpInfo[i].rs_number;
       if (process_gwasnps && setGWASnps.count(snp) == 0)
         continue;
+      reasons.clear();
+      CheckStatus cs = check_lmm_snp(sumStat[t], a_mode, l_min, l_max, reasons);
+      checks.add(snpInfo[i].chr, snpInfo[i].rs_number, snpInfo[i].base_position, cs, reasons);
       // cout << t << endl;
       outfile << snpInfo[i].chr << "\t" << snpInfo[i].rs_number << "\t"
               << snpInfo[i].base_position << "\t" << snpInfo[i].n_miss << "\t"

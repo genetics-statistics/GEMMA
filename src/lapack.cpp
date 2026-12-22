@@ -25,6 +25,7 @@
 #include <iostream>
 #include <vector>
 
+#include "checks.h"
 #include "debug.h"
 #include "lapack.h"
 #include "mathfunc.h"
@@ -260,7 +261,9 @@ double EigenDecomp(gsl_matrix *G, gsl_matrix *U, gsl_vector *eval,
 // eigenvalues remain a warning is issued.
 double EigenDecomp_Zeroed(gsl_matrix *G, gsl_matrix *U, gsl_vector *eval,
                           const size_t flag_largematrix) {
+  check_kinship(G, "relatedness matrix"); // output checks (v09); G is overwritten below
   EigenDecomp(G,U,eval,flag_largematrix);
+  check_eigenvalues(eval, "eigenvalues of the relatedness matrix"); // before zeroing
   auto d = 0.0;
   int count_zero_eigenvalues = 0;
   int count_negative_eigenvalues = 0;

@@ -17,6 +17,7 @@
 */
 
 #include "gemma.h"
+#include "checks.h"
 #include "debug.h"
 #include <cstdlib>
 #include <cstring>
@@ -110,6 +111,8 @@ int main(int argc, char *argv[]) {
 
   // every distinct warning of the run, with its count (also in the log)
   write_warning_summary(cerr, false);
+  // output checks (v09; also in the log)
+  write_checks_summary(cerr);
 
   return EXIT_SUCCESS;
 }

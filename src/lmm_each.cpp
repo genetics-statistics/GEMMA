@@ -37,6 +37,7 @@
 #include <string>
 #include <vector>
 
+#include "checks.h"
 #include "debug.h"
 #include "gemma.h" // M_LMM1 ... (analysis modes)
 #include "lmm.h"
@@ -95,6 +96,9 @@ void LmmEach(PARAM &cPar, const gsl_matrix *U, const gsl_vector *eval, const gsl
       null_out << c << "\tskipped: null model failed" << endl;
       continue;
     }
+    checks_set_context("phenotype " + to_string(c)); // output checks (v09)
+    check_lmm_null(cPar.a_mode, cPar.l_remle_null, cPar.l_mle_null, cPar.l_min, cPar.l_max);
+    checks_set_context("");
     CalcPve(eval, UtW, &Uty.vector, cPar.l_remle_null, cPar.trace_G, cPar.pve_null,
             cPar.pve_se_null);
     if (remle_failed) {

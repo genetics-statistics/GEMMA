@@ -71,6 +71,9 @@ CheckStatus check_eigenvalues(const gsl_vector *eval, const std::string &what);
 CheckStatus check_lambda_null(double lambda, double l_min, double l_max,
                               const std::string &what);
 CheckStatus check_psd(const std::vector<double> &upper, size_t d, const std::string &what);
+// The null-model lambdas that the requested tests use (REML: Wald, -lmm 1/4/5; ML: LRT and
+// score, -lmm 2/3/4/9), as categories "null model lambda (REML)" / "(ML)".
+void check_lmm_null(int a_mode, double l_remle, double l_mle, double l_min, double l_max);
 
 // Accumulate the per-SNP results of one result file; -checks writes them to `path`
 // (rows: chr, rs, ps, status, reasons).

@@ -59,6 +59,7 @@ public:
   size_t ns_total, ns_test; // Number of SNPs.
   size_t n_cvt;
   size_t n_ph;
+  bool checks_file; // -checks (v09): prefix.checks.txt
   double time_UtX; // Time spent on optimization iterations.
   double time_opt; // Time spent on optimization iterations.
   int n_threads;   // -threads: workers for the per-SNP tests (v05)

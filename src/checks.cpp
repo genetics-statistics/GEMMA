@@ -229,7 +229,7 @@ CheckStatus check_kinship(const gsl_matrix *K, const string &what) {
 
 CheckStatus check_eigenvalues(const gsl_vector *eval, const string &what) {
   size_t bad = 0, neg = 0;
-  double mx = 0.0, mn = 0.0;
+  double mx = -INFINITY, mn = INFINITY;
   for (size_t i = 0; i < eval->size; i++) {
     double v = gsl_vector_get(eval, i);
     if (!std::isfinite(v)) {
@@ -241,7 +241,7 @@ CheckStatus check_eigenvalues(const gsl_vector *eval, const string &what) {
   }
   for (size_t i = 0; i < eval->size; i++) {
     double v = gsl_vector_get(eval, i);
-    if (std::isfinite(v) && v < -EIG_NEG_RTOL * mx)
+    if (std::isfinite(v) && v < -EIG_NEG_RTOL * max(mx, 0.0))
       neg++;
   }
   CheckStatus s = bad ? CHECK_FAILED : neg ? CHECK_FLAGGED : CHECK_OK;
@@ -306,6 +306,13 @@ CheckStatus check_psd(const vector<double> &upper, size_t d, const string &what)
   gsl_matrix_free(A);
   record_run(what, s, m.str());
   return s;
+}
+
+void check_lmm_null(int a_mode, double l_remle, double l_mle, double l_min, double l_max) {
+  if (a_mode != 2 && a_mode != 3 && a_mode != 9)
+    check_lambda_null(l_remle, l_min, l_max, "null model lambda (REML)");
+  if (a_mode != 1 && a_mode != 5)
+    check_lambda_null(l_mle, l_min, l_max, "null model lambda (ML)");
 }
 
 CheckFile::CheckFile(const string &path, bool write) : out(nullptr) {
