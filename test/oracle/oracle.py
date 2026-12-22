@@ -112,6 +112,13 @@ class Model:
     def logdet_h(self, lam):
         return mp.fsum(mp.log(abs(1 + lam * ei)) for ei in self.e)
 
+    def collinear(self, xt, tol=mp.mpf('1e-30')):
+        """True if x is (numerically) a linear combination of the covariates: the residual
+        of x after projecting out W (unweighted) is below tol relative to |x|."""
+        M = self.cross(self.Wt + [xt], 0, ones=True)
+        pxx, _ = self.proj(M, len(self.Wt))
+        return pxx <= tol * M[len(self.Wt), len(self.Wt)]
+
     def logdet_xtx(self, xt):
         """log|X'X| of X = W or (W, x); does not depend on lambda."""
         X = self.Wt + ([xt] if xt is not None else [])
@@ -308,6 +315,20 @@ def main():
         mean = mp.fsum(obs) / len(obs)
         x = [mp.mpf(v) if v != 'NA' else mean for v in xs]
         xt = model.rot(x)
+        if model.collinear(xt):
+            # x is a linear combination of the covariates: (W, x) is not of full rank, so
+            # beta, se, the REML fit and the Wald and score tests are undefined (nan); the
+            # ML fit with x is the null fit (x adds nothing), so p_lrt = 1
+            nan = 'nan'
+            for q in ('beta', 'se'):
+                put(rs, q, nan)
+            put(rs, 'logl_H1', fm0)
+            put(rs, 'l_remle', nan, nan, nan, '')
+            put(rs, 'l_mle', lm0, lom0, him0, nm0)
+            put(rs, 'p_wald', nan)
+            put(rs, 'p_lrt', mp.mpf(1))
+            put(rs, 'p_score', nan)
+            continue
         lr, fr, nr, lor, hir = model.maximise(xt, True, lmin, lmax)
         lm, fm, nm, lom, him = model.maximise(xt, False, lmin, lmax)
         Pyy, Pxx, Pxy, Pxyy = pab(model, xt, lr)

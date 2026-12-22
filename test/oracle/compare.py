@@ -69,8 +69,10 @@ def accurate(q, gtok, orow):
         g = float(gtok)
     except ValueError:
         return False
-    if g != g:  # nan
-        return False
+    if g != g:  # nan: accurate only if the oracle's value is undefined too
+        return orow['value'] == 'nan'
+    if orow['value'] == 'nan':  # undefined (e.g. a SNP collinear with the covariates)
+        return g != g
     o = float(orow['value'])
     u = unit(gtok)
     if q in ('l_remle', 'l_mle'):
