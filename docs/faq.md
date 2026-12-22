@@ -67,6 +67,15 @@ individuals (GEMMA 1.0 warns about these). The tests remain valid given the
 estimated variance components, but treat the PVE value itself as
 uninformative in this case. [#271]
 
+## What do "flagged" and "failed" in the `## checks` lines mean?
+
+GEMMA 1.0 checks each result and counts the SNPs whose results are ok, flagged
+(valid, but at the edge of what the method can say: λ at a bound, or a p value
+of exactly 0) and failed (nan in `beta`, `se` or a p value). The results
+themselves do not change. Add `-checks` to get the status of each SNP in
+`prefix.checks.txt`. The manual's section "Output checks" lists the rules and
+what to do.
+
 ## GEMMA stops: "the null model (without SNPs) could not be fitted"
 
 Every SNP test depends on the null model, so GEMMA 1.0 stops when it cannot be

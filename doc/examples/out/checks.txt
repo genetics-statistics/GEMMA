@@ -1,0 +1,13 @@
+$ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_cov.txt -a BXD_snps.txt -k output/BXD.cXX.txt -lmm 4 \
+    -maf 0.05 -checks -o BXD_checks
+## checks: relatedness matrix: ok (67 x 67)
+## checks: eigenvalues of the relatedness matrix: ok (67 values, largest 0.906703, smallest -1.16834e-16)
+## checks: null model lambda (REML): ok (0.00414468)
+## checks: null model lambda (ML): ok (0.0830273)
+## checks: 7,317 SNPs; ok 4,316; flagged 3,001 (lambda at bound: 3,001); failed 0
+
+# output/BXD_checks.checks.txt: header and the first 3 rows that are not ok
+chr     rs      ps      status  reasons
+1       rs31443144      3010274 flagged lambda at bound
+1       rs6269442       3492195 flagged lambda at bound
+1       rs32285189      3511204 flagged lambda at bound

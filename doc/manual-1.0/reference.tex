@@ -165,6 +165,20 @@ no \texttt{.assoc.txt} file), \texttt{l\_remle}, \texttt{l\_mle},
 \texttt{se\_pve}, with the meanings of Section~\ref{sec:ref-loco} (the
 \texttt{\_mle} variance components are the ML estimates).
 
+\subsection{Output checks (\texttt{prefix.checks.txt})}
+\label{sec:ref-checks}
+
+Written with \texttt{-checks} next to each \texttt{.assoc.txt} file (for
+\texttt{-n-each} one per phenotype, \texttt{prefix.p<col>.checks.txt}), one
+row per association row and in the same order. Columns: \texttt{chr},
+\texttt{rs}, \texttt{ps} (as in the association file), \texttt{status}
+(\texttt{ok}, \texttt{flagged} or \texttt{failed}) and \texttt{reasons}
+(\texttt{-} if none, else the rules not met, separated by \texttt{;}:
+\texttt{lambda at bound}, \texttt{p = 0}, \texttt{nan result},
+\texttt{lambda outside [l\_min, l\_max]}, \texttt{lambda not finite},
+\texttt{se negative or infinite}, \texttt{p outside [0, 1]},
+\texttt{beta not finite}). The rules are in Section~\ref{sec:guide-checks}.
+
 \subsection{BSLMM files}
 \label{sec:ref-bslmm}
 
