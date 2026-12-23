@@ -7,8 +7,7 @@ with 50-digit arithmetic (Python `mpmath`). The definitions are in its docstring
 - `make_cases.py` writes the 21 hard cases in `cases/` (simulated with fixed seeds;
   `about.txt` says what each case tests).
 - `oracle.py CASE_DIR KINSHIP ASSOC OUT.tsv` writes the reference values (needs `mpmath`
-  and `numpy`; minutes per case, up to about an hour for the cases with a noisy
-  double-precision grid).
+  and `numpy`; seconds to 20 minutes per case on one core).
 - `compare.py CASE OUTDIR ORACLE.tsv` classifies every value GEMMA printed as accurate
   (beta, se, p within 1e-4 relative, log-likelihoods within 1e-6, lambda in the interval
   where the log-likelihood is within 1e-6 of its maximum; each plus one unit in the last
