@@ -31,6 +31,11 @@
 //   consistency         beta, se or a p-value nan (or beta infinite): failed
 //   mvLMM               Vg, Ve (null) finite and positive semi-definite, else flagged;
 //                       per SNP the same rules with Vbeta_ii in place of se^2
+//   conditioning        the projections of the LMM (Pab) lose more than half of the 16
+//                       digits: covariates nearly collinear (condition number of W'W with
+//                       unit-length columns above COND_MAX) or the phenotype nearly in their
+//                       span (y'y / y'P_W y above COND_MAX, e.g. a large mean and a small
+//                       spread): every result of the fit (null lambda, SNPs) flagged
 //
 // The end of the run prints a summary on stderr and in the log, e.g.
 //   ## checks: 99,912 SNPs; ok 99,800; flagged 110 (lambda at bound 108, p = 0: 2); failed 2
@@ -54,6 +59,7 @@ enum CheckStatus { CHECK_OK = 0, CHECK_FLAGGED = 1, CHECK_FAILED = 2 };
 
 const double EIG_NEG_RTOL = 1e-6; // eigenvalue below -1e-6 x largest: flagged
 const double LAMBDA_RTOL = 1e-5;  // the lambda optimiser's relative tolerance
+const double COND_MAX = 1e8;      // digits lost in the projections: 8 of 16
 
 const char *check_status_name(CheckStatus s);
 
@@ -74,6 +80,17 @@ CheckStatus check_psd(const std::vector<double> &upper, size_t d, const std::str
 // The null-model lambdas that the requested tests use (REML: Wald, -lmm 1/4/5; ML: LRT and
 // score, -lmm 2/3/4/9), as categories "null model lambda (REML)" / "(ML)".
 void check_lmm_null(int a_mode, double l_remle, double l_mle, double l_min, double l_max);
+// Numerical conditioning of the fit that follows: W (individuals x covariates, with the
+// intercept) and the phenotype columns of Y (all columns: mvLMM). Category "numerical
+// conditioning"; until the next call (or checks_reset), every SNP result and null-model
+// lambda gets its reasons ("covariates nearly collinear", "phenotype residual tiny") and
+// is at least flagged.
+CheckStatus check_conditioning(const gsl_matrix *W, const gsl_matrix *Y);
+CheckStatus check_conditioning(const gsl_matrix *W, const gsl_vector *y);
+// The current conditioning reasons, to restore them before writing the results of an
+// earlier fit (-n-each fits every phenotype first and writes the files at the end).
+std::vector<std::string> checks_conditioning();
+void checks_set_conditioning(const std::vector<std::string> &reasons);
 
 // Accumulate the per-SNP results of one result file; -checks writes them to `path`
 // (rows: chr, rs, ps, status, reasons).

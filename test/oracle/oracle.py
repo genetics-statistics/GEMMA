@@ -29,6 +29,9 @@ Nat Genet 44:821, supplementary sections 1-3) and src/lmm.cpp:
 lambda: the likelihood is evaluated in double precision on a 4001-point grid in
 log(lambda); every local maximum of the grid (endpoints included) is refined in mpmath
 by golden-section search in log(lambda) to 1e-30, and the largest is the global maximum.
+If the double-precision grid has more than NOISY_GRID local maxima, rounding errors
+dominate it (y shifted by 1e6, nearly collinear covariates), and the grid is evaluated
+again in mpmath.
 The output also gives the number of local maxima and the "flat interval": the lambdas
 whose log-likelihood is within 1e-6 of the maximum (where any lambda is as good).
 
@@ -171,14 +174,13 @@ class Model:
     def maximise(self, xt, reml, lmin, lmax):
         """Global maximum: (lambda, loglik, number of local maxima, flat lo, flat hi)."""
         t = np.linspace(math.log(lmin), math.log(lmax), 4001)
-        f = self.loglik64(np.exp(t), xt, reml)
-        cand = [i for i in range(len(t))
-                if (i == 0 or f[i] >= f[i - 1]) and (i == len(t) - 1 or f[i] >= f[i + 1])
-                and np.isfinite(f[i])]
-        # plateaus give runs of candidates: keep the first of each run
-        cand = [i for k, i in enumerate(cand) if k == 0 or cand[k - 1] != i - 1]
         ldi = self.logdet_xtx(xt) if reml else None
         g = lambda s: self.loglik(mp.exp(s), xt, reml, ldi)
+        f = self.loglik64(np.exp(t), xt, reml)
+        cand = grid_maxima(f)
+        if len(cand) > NOISY_GRID:
+            f = [g(mp.mpf(ti)) for ti in t]
+            cand = grid_maxima(f)
         best = []
         for i in cand:
             a = mp.mpf(t[max(i - 1, 0)])
@@ -192,6 +194,20 @@ class Model:
         hi = edge(g, fmax - tol, smax, mp.mpf(t[-1]))
         n_local = len({mp.nstr(s, 8) for fs, s in best})  # distinct local maxima
         return mp.exp(smax), fmax, n_local, mp.exp(lo), mp.exp(hi)
+
+
+NOISY_GRID = 20
+
+
+def grid_maxima(f):
+    """Indices of the local maxima of the grid values f (endpoints included); plateaus
+    give runs of candidates, of which the first is kept."""
+    m = len(f)
+    finite = lambda v: v != -np.inf and v == v
+    cand = [i for i in range(m)
+            if (i == 0 or f[i] >= f[i - 1]) and (i == m - 1 or f[i] >= f[i + 1])
+            and finite(f[i])]
+    return [i for k, i in enumerate(cand) if k == 0 or cand[k - 1] != i - 1]
 
 
 def golden(g, a, b, tol=mp.mpf('1e-30')):
