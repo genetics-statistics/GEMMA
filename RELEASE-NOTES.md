@@ -94,7 +94,10 @@ bug fixes listed here; every change is recorded with its cases in
   is classified as ok, flagged (lambda at a bound, p = 0) or failed (nan in beta/se/p,
   lambda or se out of range); the relatedness matrix, its eigenvalues (below -1e-6 x the
   largest: flagged), the null-model lambda and mvLMM Vg/Ve (positive semi-definite) are
-  checked too. Counts at the end of the run on stderr and in the log
+  checked too, and so is the numerical conditioning of each fit (covariates nearly
+  collinear, or a phenotype with a large mean and a small spread: GEMMA's double-precision
+  projections lose more than 8 digits, and every result of that fit is flagged; found by
+  the high-precision tests). Counts at the end of the run on stderr and in the log
   (`## checks: 10,768 SNPs; ok 10,768; flagged 0; failed 0`); `-checks` also writes
   `prefix.checks.txt` (chr, rs, ps, status, reasons). Result files are unchanged.
 * Help text (v09): `-ksnps` and `-ldr` are no longer listed (never parsed: "unrecognized
