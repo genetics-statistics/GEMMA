@@ -214,6 +214,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
   double time_UtX = 0.0, time_opt = 0.0;
   const size_t p = all.size();
 
+  check_conditioning(W, Y); // output checks (v09); the same W and y for every chromosome
   for (auto &C : chrs) {
     const size_t pc = C.snps.size();
     cout << "LOCO: chromosome " << C.chr << " (" << pc << " SNPs)" << endl;

@@ -201,11 +201,11 @@ TEST_CASE("checks: summary line counts SNPs by status and reason", "[checks]") {
 static void fill(gsl_matrix *W, gsl_vector *y, double shift, double collinear) {
   const size_t n = W->size1;
   for (size_t i = 0; i < n; i++) {
-    double x = sin(1.0 + i * 0.7), e = cos(2.0 + i * 1.3);
+    double x = sin(1.0 + i * 0.7), e = cos(2.0 + i * 1.3), d = cos(0.3 + i * 2.1);
     gsl_matrix_set(W, i, 0, 1.0);
     gsl_matrix_set(W, i, 1, x);
     if (W->size2 > 2)
-      gsl_matrix_set(W, i, 2, x + collinear * e);
+      gsl_matrix_set(W, i, 2, x + collinear * d);
     gsl_vector_set(y, i, shift + 0.5 * x + e);
   }
 }
