@@ -53,6 +53,7 @@ chr     rs      ps      n_miss  allele1 allele0 af      beta    se      logl_H1 
 **** INFO: Done.
 ## checks: relatedness matrix: ok (1410 x 1410)
 ## checks: eigenvalues of the relatedness matrix: ok (1410 values, largest 27.7189, smallest -3.91938e-18)
+## checks: numerical conditioning: ok (condition number of W'W 1, y'y / y'P_W y 1)
 ## checks: null model lambda (REML): ok (4.32887)
 ## checks: null model lambda (ML): ok (4.34046)
 ## checks: 10,768 SNPs; ok 10,768; flagged 0; failed 0
