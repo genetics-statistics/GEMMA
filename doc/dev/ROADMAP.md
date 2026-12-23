@@ -210,6 +210,10 @@ Goal: substantially faster on realistic data, with identical results.
       checks, "numerical conditioning"). A fix that changes no model: centre y when W has
       the intercept, and orthogonalise W (QR) before the rotation; it changes the last digits
       of every default output, so it needs Xiang's approval (and new golden references).
+- [ ] Log time lines are processor time (`clock()`, summed over threads), not elapsed time
+      (S2, 64 threads: "time on eigen-decomposition = 1375 min" for a 45-minute run;
+      documented in the manual in v09). Report elapsed time (`omp_get_wtime` or
+      `std::chrono::steady_clock`), perhaps with CPU time next to it; changes log values only.
 
 ## Decisions waiting for Xiang (summary)
 

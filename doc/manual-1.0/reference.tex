@@ -429,3 +429,10 @@ and per-phenotype values are in \texttt{prefix.loco.txt} and
 \texttt{prefix.pheno\_null.txt}. With \texttt{-n-each} the
 \texttt{pve}/\texttt{vg}/\texttt{ve}/\texttt{beta} lines are replaced by the
 pointer line.
+
+The time lines are processor time (C \texttt{clock()}), summed over all
+threads of the process, not elapsed time. With several threads they are
+larger than the elapsed time, by up to the number of threads: in the S2 test
+(64 threads) the log reported 1,375~minutes of eigen-decomposition for an \texttt{-eigen} run that
+took 45~minutes in all. Use \texttt{/usr/bin/time} or the scheduler's accounting for
+elapsed time.
