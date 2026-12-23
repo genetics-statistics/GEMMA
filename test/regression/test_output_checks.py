@@ -67,6 +67,31 @@ class OutputChecks(GemmaTest):
         self.assertEqual(flagged, at_bound)
         self.assertTrue(at_bound, 'fixture should put some lambdas at a bound')
 
+    def test_conditioning_flags_every_result(self):
+        # a phenotype mean of 1e6 (spread ~1) and a covariate that nearly repeats another:
+        # GEMMA's double-precision projections lose about 12 of 16 digits, so every result
+        # of the fit is flagged (the oracle cases pheno_shift and near_collinear_cov)
+        base = self.data(n=40, m=30, seed=2)
+        self.gemma(base + ['-lmm', '4', '-checks'], 'plain')
+        rows = [ln.split('\t') for ln in self.output('plain', '.checks.txt').splitlines()[1:]]
+        self.assertFalse([r for r in rows if 'residual' in r[4] or 'collinear' in r[4]])
+        pheno = [float(v) for v in open(self.path('p.txt')).read().split()]
+        self.write('p.txt', ''.join('%.6f\n' % (1e6 + v) for v in pheno))
+        p = self.gemma(base + ['-lmm', '4', '-checks'], 'shift')
+        rows = [ln.split('\t') for ln in self.output('shift', '.checks.txt').splitlines()[1:]]
+        self.assertEqual(len(rows), 30)
+        self.assertTrue(all(r[3] != 'ok' and 'phenotype residual tiny' in r[4] for r in rows))
+        self.assertRegex(p.stdout, r'## checks: numerical conditioning: flagged \(.*phenotype')
+        self.assertRegex(p.stdout, r'## checks: null model lambda \(REML\): flagged')
+        self.write('p.txt', ''.join('%.6f\n' % v for v in pheno))
+        cvt = [ln.split('\t') for ln in open(self.path('c.txt')).read().splitlines()]
+        self.write('c.txt', ''.join('1\t%s\t%.12f\n' % (c[1], float(c[1]) + 1e-6 * (i % 3))
+                                    for i, c in enumerate(cvt)))
+        p = self.gemma(base + ['-lmm', '4', '-checks'], 'coll')
+        rows = [ln.split('\t') for ln in self.output('coll', '.checks.txt').splitlines()[1:]]
+        self.assertTrue(all(r[3] != 'ok' and 'covariates nearly collinear' in r[4]
+                            for r in rows))
+
     def test_gk_and_eigen(self):
         base = self.data()
         p = self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '1'], 'k2')
