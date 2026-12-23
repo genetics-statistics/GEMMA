@@ -258,6 +258,14 @@ consistency & \texttt{beta}, \texttt{se} or a $p$ value \texttt{nan} (or
 mvLMM & null $\bV_g$ and $\bV_e$ finite and positive semi-definite, else
   flagged; per SNP the rules above, with the variances of
   \texttt{Vbeta} for \texttt{se} \\
+numerical conditioning (once per fit) & GEMMA's projections lose more than
+  8 of the 16 digits of double precision: the covariates are nearly
+  collinear (condition number of $\bW^T\bW$ with columns scaled to length 1
+  above $10^8$; ``covariates nearly collinear'') or the phenotype is nearly
+  explained by them ($\by^T\by / \by^T\bP_W\by$ above $10^8$, for example a
+  mean of $10^6$ with a spread of 1; ``phenotype residual tiny''). Then the
+  null-model $\lambda$ and every SNP result of that fit are flagged with
+  this reason \\
 \bottomrule
 \end{longtable}
 
@@ -276,6 +284,13 @@ What to do:
   numerical error, \#275; the warning summary at the end of the run gives
   the counts). Typical causes are SNPs that are almost monomorphic among
   the analysed individuals or collinear with a covariate.
+\item \emph{phenotype residual tiny} or \emph{covariates nearly collinear}:
+  the results can be inaccurate in their leading digits (the
+  high-precision tests of Section~\ref{sec:testing} found errors of
+  $10^{-2}$ in $\lambda$ and $p$). Subtract the mean from the phenotype (or
+  give it in other units), drop or rescale a covariate that nearly repeats
+  another (for example year of birth next to age), and run again; the
+  model is the same.
 \item flagged \emph{eigenvalues}: the relatedness matrix is not positive
   semi-definite; check how it was made (for example a matrix read with
   \texttt{-k} that was computed for other individuals).

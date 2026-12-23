@@ -196,3 +196,58 @@ TEST_CASE("checks: summary line counts SNPs by status and reason", "[checks]") {
                                   "1, p = 0: 1); failed 1 (nan result: 1)");
   checks_reset();
 }
+
+// W: intercept + one covariate; y = a + b x + noise
+static void fill(gsl_matrix *W, gsl_vector *y, double shift, double collinear) {
+  const size_t n = W->size1;
+  for (size_t i = 0; i < n; i++) {
+    double x = sin(1.0 + i * 0.7), e = cos(2.0 + i * 1.3), d = cos(0.3 + i * 2.1);
+    gsl_matrix_set(W, i, 0, 1.0);
+    gsl_matrix_set(W, i, 1, x);
+    if (W->size2 > 2)
+      gsl_matrix_set(W, i, 2, x + collinear * d);
+    gsl_vector_set(y, i, shift + 0.5 * x + e);
+  }
+}
+
+TEST_CASE("checks: numerical conditioning of the covariates and the phenotype", "[checks]") {
+  const size_t n = 50;
+  gsl_matrix *W2 = gsl_matrix_alloc(n, 2), *W3 = gsl_matrix_alloc(n, 3);
+  gsl_vector *y = gsl_vector_alloc(n);
+  vector<string> r;
+  checks_reset();
+
+  fill(W2, y, 3.0, 0.0); // well conditioned
+  REQUIRE(check_conditioning(W2, y) == CHECK_OK);
+  REQUIRE(lmm(good(), 4, r) == CHECK_OK);
+
+  fill(W2, y, 1e6, 0.0); // y'y / y'P_W y ~ 1e12: half the digits lost
+  REQUIRE(check_conditioning(W2, y) == CHECK_FLAGGED);
+  REQUIRE(lmm(good(), 4, r) == CHECK_FLAGGED);
+  REQUIRE(has(r, "phenotype residual tiny"));
+  REQUIRE(check_lambda_null(0.5, L_MIN, L_MAX, "null model lambda (REML)") == CHECK_FLAGGED);
+
+  fill(W3, y, 3.0, 1e-7); // condition number of W'W ~ 1e14
+  REQUIRE(check_conditioning(W3, y) == CHECK_FLAGGED);
+  REQUIRE(lmm(good(), 1, r) == CHECK_FLAGGED);
+  REQUIRE(has(r, "covariates nearly collinear"));
+  REQUIRE(!has(r, "phenotype residual tiny")); // each check replaces the previous one
+
+  fill(W3, y, 3.0, 1e-2); // correlated, but far from the limit
+  REQUIRE(check_conditioning(W3, y) == CHECK_OK);
+  REQUIRE(lmm(good(), 1, r) == CHECK_OK);
+
+  fill(W3, y, 1e6, 1e-7); // both; a failed SNP stays failed
+  REQUIRE(check_conditioning(W3, y) == CHECK_FLAGGED);
+  SUMSTAT s = good();
+  s.p_wald = NaN;
+  REQUIRE(lmm(s, 1, r) == CHECK_FAILED);
+  REQUIRE(has(r, "covariates nearly collinear"));
+  REQUIRE(has(r, "phenotype residual tiny"));
+
+  checks_reset(); // clears the conditioning state
+  REQUIRE(lmm(good(), 4, r) == CHECK_OK);
+  gsl_matrix_free(W2);
+  gsl_matrix_free(W3);
+  gsl_vector_free(y);
+}
