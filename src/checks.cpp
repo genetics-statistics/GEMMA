@@ -26,6 +26,7 @@
 #include <utility>
 
 #include "gsl/gsl_eigen.h"
+#include "gsl/gsl_linalg.h"
 
 #include "checks.h"
 #include "debug.h"
@@ -55,6 +56,7 @@ struct Tally {
   vector<pair<string, size_t>> reasons[3];
   vector<RunItem> run;
   string context; // e.g. "chromosome 3" while -loco all fits chromosome 3
+  vector<string> conditioning; // reasons of the last check_conditioning (flagged)
   void reason(CheckStatus s, const string &r) {
     for (auto &x : reasons[s])
       if (x.first == r) {
@@ -120,6 +122,17 @@ void record_run(const string &category, CheckStatus s, const string &detail) {
   it->details.push_back(make_pair(s, t.context.empty() ? detail : t.context + ": " + detail));
 }
 
+// reasons of the last conditioning check: at least flagged
+void add_conditioning(CheckStatus &worst, vector<string> &reasons) {
+  for (auto &r : tally().conditioning)
+    note(worst, CHECK_FLAGGED, reasons, r);
+}
+
+bool is_flag_reason(const string &r) {
+  return r == "lambda at bound" || r == "p = 0" || r == "covariates nearly collinear" ||
+         r == "phenotype residual tiny";
+}
+
 } // namespace
 
 CheckStatus check_lmm_snp(const SUMSTAT &st, int a_mode, double l_min, double l_max,
@@ -155,6 +168,7 @@ CheckStatus check_lmm_snp(const SUMSTAT &st, int a_mode, double l_min, double l_
   }
   if (any_nan)
     note(worst, CHECK_FAILED, reasons, "nan result");
+  add_conditioning(worst, reasons);
   // the same reason twice (e.g. both lambdas at a bound) counts once
   vector<string> u;
   for (auto &r : reasons) {
@@ -207,6 +221,7 @@ CheckStatus check_mvlmm_snp(const MPHSUMSTAT &st, int a_mode, size_t n_ph,
   }
   if (any_nan)
     note(worst, CHECK_FAILED, reasons, "nan result");
+  add_conditioning(worst, reasons);
   return worst;
 }
 
@@ -263,6 +278,7 @@ CheckStatus check_lambda_null(double lambda, double l_min, double l_max,
     note(s, CHECK_FAILED, r, "not fitted");
   else
     check_lambda(lambda, l_min, l_max, "lambda", s, r);
+  add_conditioning(s, r);
   ostringstream m;
   m << lambda;
   for (auto &x : r)
@@ -315,6 +331,87 @@ void check_lmm_null(int a_mode, double l_remle, double l_mle, double l_min, doub
     check_lambda_null(l_mle, l_min, l_max, "null model lambda (ML)");
 }
 
+CheckStatus check_conditioning(const gsl_matrix *W, const gsl_matrix *Y) {
+  const size_t n = W->size1, c = W->size2;
+  Tally &t = tally();
+  t.conditioning.clear();
+  // W'W with unit-length columns: condition number from its eigenvalues
+  double cond = 0.0;
+  if (c > 0 && n >= c) {
+    gsl_matrix *A = gsl_matrix_alloc(c, c);
+    vector<double> norm(c, 0.0);
+    for (size_t j = 0; j < c; j++)
+      for (size_t i = 0; i < n; i++)
+        norm[j] += gsl_matrix_get(W, i, j) * gsl_matrix_get(W, i, j);
+    for (size_t a = 0; a < c; a++)
+      for (size_t b = a; b < c; b++) {
+        double v = 0.0;
+        for (size_t i = 0; i < n; i++)
+          v += gsl_matrix_get(W, i, a) * gsl_matrix_get(W, i, b);
+        v = norm[a] > 0 && norm[b] > 0 ? v / sqrt(norm[a] * norm[b]) : 0.0;
+        gsl_matrix_set(A, a, b, v);
+        gsl_matrix_set(A, b, a, v);
+      }
+    gsl_vector *ev = gsl_vector_alloc(c);
+    gsl_eigen_symm_workspace *w = gsl_eigen_symm_alloc(c);
+    gsl_eigen_symm(A, ev, w);
+    gsl_eigen_symm_free(w);
+    double mx = gsl_vector_max(ev), mn = gsl_vector_min(ev);
+    cond = mn > 0 ? mx / mn : INFINITY;
+    gsl_vector_free(ev);
+    gsl_matrix_free(A);
+  }
+  // y'y / y'P_W y for each phenotype column (the largest): the residual of y after W, by
+  // Householder QR (Q'y below the first c entries), which keeps its own digits
+  double ratio = 0.0;
+  if (n > c) {
+    gsl_matrix *QR = gsl_matrix_alloc(n, c);
+    gsl_vector *tau = gsl_vector_alloc(c > 0 ? c : 1), *r = gsl_vector_alloc(n);
+    if (c > 0) {
+      gsl_matrix_memcpy(QR, W);
+      gsl_linalg_QR_decomp(QR, tau);
+    }
+    for (size_t k = 0; k < Y->size2; k++) {
+      gsl_matrix_get_col(r, Y, k);
+      double yy = 0.0, res = 0.0;
+      for (size_t i = 0; i < n; i++)
+        yy += gsl_vector_get(r, i) * gsl_vector_get(r, i);
+      if (c > 0)
+        gsl_linalg_QR_QTvec(QR, tau, r);
+      for (size_t i = c; i < n; i++)
+        res += gsl_vector_get(r, i) * gsl_vector_get(r, i);
+      if (yy > 0)
+        ratio = max(ratio, res > 0 ? yy / res : INFINITY);
+    }
+    gsl_vector_free(r);
+    gsl_vector_free(tau);
+    gsl_matrix_free(QR);
+  }
+  CheckStatus s = CHECK_OK;
+  vector<string> reasons;
+  if (cond > COND_MAX)
+    note(s, CHECK_FLAGGED, reasons, "covariates nearly collinear");
+  if (ratio > COND_MAX)
+    note(s, CHECK_FLAGGED, reasons, "phenotype residual tiny");
+  ostringstream m;
+  m << "condition number of W'W " << cond << ", y'y / y'P_W y " << ratio;
+  for (auto &x : reasons)
+    m << ", " << x;
+  if (s != CHECK_OK)
+    m << ": every result of this fit flagged (digits lost; see the manual)";
+  record_run("numerical conditioning", s, m.str());
+  t.conditioning = reasons;
+  return s;
+}
+
+CheckStatus check_conditioning(const gsl_matrix *W, const gsl_vector *y) {
+  gsl_matrix *Y = gsl_matrix_alloc(y->size, 1); // y may be a column view (stride > 1)
+  gsl_matrix_set_col(Y, 0, y);
+  CheckStatus s = check_conditioning(W, Y);
+  gsl_matrix_free(Y);
+  return s;
+}
+
 CheckFile::CheckFile(const string &path, bool write) : out(nullptr) {
   tally().files++;
   if (!write)
@@ -336,8 +433,7 @@ void CheckFile::add(const string &chr, const string &rs, long ps, CheckStatus s,
     // the summary counts each reason under its own status ("lambda at bound" and "p = 0"
     // are the flagged ones), so a failed SNP adds its failed reasons only
     for (auto &r : reasons) {
-      bool flag_reason = r == "lambda at bound" || r == "p = 0";
-      if ((s == CHECK_FLAGGED) == flag_reason)
+      if ((s == CHECK_FLAGGED) == is_flag_reason(r))
         t.reason(s, r);
     }
   }
@@ -354,6 +450,12 @@ void CheckFile::add(const string &chr, const string &rs, long ps, CheckStatus s,
 void checks_reset() { tally() = Tally(); }
 
 void checks_set_context(const string &context) { tally().context = context; }
+
+vector<string> checks_conditioning() { return tally().conditioning; }
+
+void checks_set_conditioning(const vector<string> &reasons) {
+  tally().conditioning = reasons;
+}
 
 string checks_snp_summary() {
   const Tally &t = tally();
