@@ -70,11 +70,24 @@ uninformative in this case. [#271]
 ## What do "flagged" and "failed" in the `## checks` lines mean?
 
 GEMMA 1.0 checks each result and counts the SNPs whose results are ok, flagged
-(valid, but at the edge of what the method can say: λ at a bound, or a p value
-of exactly 0) and failed (nan in `beta`, `se` or a p value). The results
+(valid, but at the edge of what the method can say: λ at a bound, a p value
+of exactly 0, or a phenotype or covariates that cost GEMMA's double-precision
+arithmetic more than half its digits, for example a phenotype with mean 10^6 and
+spread 1: subtract the mean and run again) and failed (nan in `beta`, `se` or a p value). The results
 themselves do not change. Add `-checks` to get the status of each SNP in
 `prefix.checks.txt`. The manual's section "Output checks" lists the rules and
 what to do.
+
+## How do I analyse a VCF or BCF file?
+
+Build GEMMA with htslib (`make WITH_HTSLIB=1`; `gemma --version` then shows
+`htslib`) and give the file with `-vcf`, the phenotypes with `-p` and, with
+`-ids`, the VCF sample ID of each phenotype row (one per line, in row order;
+`-ids vcf` if the phenotype rows are the VCF samples in header order). The
+counted allele is ALT; GEMMA reads FORMAT/DS if the header defines it, else
+GT. Split multi-allelic records first (`bcftools norm -m-`). For large data
+sets PLINK files are faster. The manual's section "VCF and BCF input" has the
+details.
 
 ## GEMMA stops: "the null model (without SNPs) could not be fitted"
 

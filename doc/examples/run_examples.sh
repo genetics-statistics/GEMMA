@@ -140,6 +140,9 @@ if "$G" --version | grep -q '^htslib [0-9]'; then
   ex vcf 'gemma -bfile mouse_hs1940 -n 1 -k output/mouse_vcf.cXX.txt -lmm 4 -o mouse_bfile_lmm'
   if cmp -s output/mouse_vcf_lmm.assoc.txt output/mouse_bfile_lmm.assoc.txt; then r=identical; else r=different; fi
   show vcf "# output/mouse_vcf_lmm.assoc.txt and output/mouse_bfile_lmm.assoc.txt: $r"
+  # the quick start's VCF command (docs/index.md), with the BIMBAM relatedness matrix
+  ex qs_vcf 'gemma -vcf mouse_hs1940.vcf.gz -ids mouse_hs1940.ids.txt -p mouse_hs1940.pheno.txt -n 1 -k output/mouse_hs1940.cXX.txt -lmm 4 -o mouse_vcf_lmm'
+  screen qs_vcf '^## checks: [0-9]|ERROR'
 fi
 
 # 11. Help for the thread and memory options

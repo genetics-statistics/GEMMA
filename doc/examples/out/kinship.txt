@@ -23,3 +23,4 @@ $ gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -gk 1 -o mouse_hs1
 ## SNPs per chromosome (total, then removed by -snps, -miss, -maf, monomorphic, -hwe, -r2, then analyzed):
 ##   chr -9 = 12226 0 0 1458 0 0 0 10768
 **** INFO: Done.
+## checks: relatedness matrix: ok (1940 x 1940)

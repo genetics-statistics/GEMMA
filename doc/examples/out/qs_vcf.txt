@@ -1,0 +1,3 @@
+$ gemma -vcf mouse_hs1940.vcf.gz -ids mouse_hs1940.ids.txt -p mouse_hs1940.pheno.txt -n 1 -k \
+    output/mouse_hs1940.cXX.txt -lmm 4 -o mouse_vcf_lmm
+## checks: 10,768 SNPs; ok 10,768; flagged 0; failed 0

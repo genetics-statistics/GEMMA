@@ -24,6 +24,8 @@ Xiang Zhou and maintained at
   make check
   ```
 
+  For VCF/BCF input (`-vcf`), build with htslib: `make -j 4 WITH_HTSLIB=1`.
+
 Packaged versions can be older than the latest release; check with
 `gemma --version`. See
 [INSTALL.md](https://github.com/genetics-statistics/GEMMA/blob/master/INSTALL.md)
@@ -59,18 +61,31 @@ commands from that folder; results go to `output/`.
    gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -n 1 6 -a mouse_hs1940.anno.txt -k output/mouse_hs1940.cXX.txt -lmm 1 -threads 4 -o mouse_hs1940_CD8MCH_mvlmm
    ```
 
+5. VCF input (a GEMMA built with htslib): `-ids` gives the VCF sample ID of
+   each phenotype row, in row order. `doc/examples/make_example_vcf.py` writes
+   the mouse data as a VCF and its ID file:
+
+   ```sh
+   python3 ../doc/examples/make_example_vcf.py mouse_hs1940 mouse_hs1940.vcf.gz mouse_hs1940.ids.txt
+   gemma -vcf mouse_hs1940.vcf.gz -ids mouse_hs1940.ids.txt -p mouse_hs1940.pheno.txt -n 1 -k output/mouse_hs1940.cXX.txt -lmm 4 -o mouse_vcf_lmm
+   ```
+
 Each run writes `output/<prefix>.log.txt` (settings, SNP filter counts,
 null-model estimates, warnings) and its result files, for example
 `output/<prefix>.assoc.txt` with one row per SNP. In the association files,
 `beta` is the effect per copy of `allele1` (BIMBAM column 2, PLINK `.bim`
-column 5).
+column 5, the ALT allele of a VCF). At the end of a run GEMMA prints
+`## checks:` lines: how many SNP results are ok, flagged (for example
+lambda at a bound) or failed (nan); add `-checks` for the status of each SNP
+(`output/<prefix>.checks.txt`).
 
 ## Documentation and help
 
 - [User manual (PDF)](https://github.com/genetics-statistics/GEMMA/blob/master/doc/manual.pdf):
   models, input formats, every option, output columns and log keys, a
-  practical guide (choice of test, threads and memory, LOCO, covariates) and
-  migration notes from 0.98.
+  practical guide (choice of test, threads and memory, LOCO, VCF input,
+  output checks, covariates), how GEMMA is tested, and migration notes from
+  0.98.
 - [FAQ and troubleshooting](faq.md).
 - `gemma -h` lists the help topics; `gemma -h 8` shows the LMM options,
   including `-threads`, `-blas-threads`, `-loco all` and `-mem-limit`.
