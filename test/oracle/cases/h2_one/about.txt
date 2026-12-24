@@ -1,0 +1,1 @@
+almost no residual variance: lambda at l_max

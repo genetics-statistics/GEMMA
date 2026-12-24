@@ -1,0 +1,1 @@
+no genetic variance: lambda at l_min

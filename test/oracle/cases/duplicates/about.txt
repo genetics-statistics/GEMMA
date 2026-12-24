@@ -1,0 +1,1 @@
+10 duplicated individuals: singular K, tiny negative eigenvalues

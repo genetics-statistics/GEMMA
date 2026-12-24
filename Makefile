@@ -197,7 +197,7 @@ endif
 
 profile: LIBS += -Wl,--no-as-needed -lprofiler -Wl,--as-needed
 
-.PHONY: all test golden-check regression-check bench ruby-check
+.PHONY: all test golden-check regression-check bench ruby-check oracle-check
 
 OUTPUT = $(BIN_DIR)/gemma
 
@@ -292,6 +292,10 @@ GOLDEN_THREADS ?= 1
 golden-check: all
 	python3 -B -m unittest discover -s test/golden -p 'test_*.py'
 	python3 test/golden/run.py --gemma $(OUTPUT) --out test/golden/output --threads $(GOLDEN_THREADS)
+
+# GEMMA against the stored high-precision reference values (test/oracle/, v09)
+oracle-check: all
+	GEMMA=$(OUTPUT) python3 -B -m unittest discover -s test/oracle -p 'test_oracle.py' -v
 
 # Regression tests for fixed issues (test/regression/); GEMMA selects the binary
 regression-check: all

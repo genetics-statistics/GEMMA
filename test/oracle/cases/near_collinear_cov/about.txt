@@ -1,0 +1,1 @@
+covariate 3 = covariate 2 + 1e-7 noise
