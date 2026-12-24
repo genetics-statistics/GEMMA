@@ -69,6 +69,9 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### New checks and messages (warnings only; runs that succeed in 0.98.5 still succeed)
 
+* Help text (v09): `-ksnps` and `-ldr` are no longer listed (never parsed: "unrecognized
+  option"); the `-en` defaults are the code's (2 5 6 7, or 2 0 6 7 with `-ebv`; the help
+  said 2 4 5 6 / 2 0 5 6). Every option in `gemma -h 1` to `-h 14` is now parsed (test).
 * A covariate file whose columns are all constant (only the intercept) runs as without `-c`;
   it stopped with "input domain error" in `LUDecomp` (v09; found by the oracle's n = 5 case).
 * Collinear covariates whose cross-product W'W is singular stop GEMMA with

@@ -532,7 +532,7 @@ void GEMMA::PrintHelp(size_t option) {
          << endl;
     cout << "                   n4: estimated gamma column number (0 to ignore)"
          << endl;
-    cout << "          default: 2 4 5 6 if -ebv is not specified; 2 0 5 6 if "
+    cout << "          default: 2 5 6 7 if -ebv is not specified; 2 0 6 7 if "
             "-ebv is specified"
          << endl;
     cout << " -ebv      [filename]     "
@@ -624,8 +624,6 @@ void GEMMA::PrintHelp(size_t option) {
 
   if (option == 4) {
     cout << " RELATEDNESS MATRIX (K) CALCULATION OPTIONS" << endl;
-    cout << " -ksnps    [filename]     "
-         << " specify input snps file name to compute K" << endl;
     cout << " -loco     [chr]          "
          << " leave one chromosome out (LOCO) by name (BIMBAM: requires -a; "
             "PLINK: .bim chromosomes)"
@@ -840,10 +838,6 @@ void GEMMA::PrintHelp(size_t option) {
         << "                   4: BSLMM with DAP for Hyper Parameter Estimation"
         << endl;
     cout << "                   5: BSLMM with DAP for Fine Mapping" << endl;
-
-    cout << " -ldr	  [num]			 "
-         << " specify analysis options (default 1)." << endl;
-    cout << "          options: 1: LDR" << endl;
 
     cout << "   MCMC OPTIONS" << endl;
     cout << "   Prior" << endl;

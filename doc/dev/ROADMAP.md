@@ -193,6 +193,18 @@ Goal: substantially faster on realistic data, with identical results.
       then (crash with forced non-AVX-512 kernels on AMD Zen 4/5; INSTALL.md, Known issues).
 - [ ] Zenodo DOI through the GitHub integration.
 
+## After 1.0 (post-1.0)
+
+- [ ] `-ksnps FILE` (relatedness matrix from a subset of SNPs): listed in the 0.98.5 help but
+      never parsed ("unrecognized option"); removed from the help in v09 (v08 decision 7).
+      `-snps` with `-gk` already restricts the SNPs used for K. Implement only on request.
+- [ ] `-ldr` (LDR in `ldr.cpp`): listed in the 0.98.5 help but never parsed and not reachable
+      from the command line; removed from the help in v09.
+- [ ] mvLMM null fit fragile in `-Og` builds (v08 decision 4): with `make debug` the
+      multivariate fit (ASan build, -Og) fails in `LUDecomp` ("output range error") on 8 of 12 small
+      simulated fixtures (n = 60; release build: 1 of 12), in v07 and v08 alike. Investigate
+      the optimiser's sensitivity to floating-point contraction/ordering after 1.0.
+
 ## Decisions waiting for Xiang (summary)
 
 | When | Decision |
