@@ -6,7 +6,8 @@
 GEMMA 1.0 is tested at four levels. All tests run in the continuous
 integration (CI) on every pull request (Ubuntu with GCC and Clang, macOS
 arm64), and the slower ones also on the Yale Bouchet cluster before a
-change is merged.
+change is merged. A new push to a pull request cancels the CI runs still
+in progress for its older head; runs on \texttt{master} are never cancelled.
 
 \subsection{Comparison with 0.98.5 (golden tests)}
 
