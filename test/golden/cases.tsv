@@ -64,3 +64,5 @@ lmm4_human	lmm	plink	pass	-bfile {data}/human1000 -c {data}/human1000.cov.txt -n
 mvlmm1_human_2tr	mvlmm	plink	pass	-bfile {data}/human1000 -c {data}/human1000.cov.txt -n 2 3 -k {out}/kin_human_gk1/kin_human_gk1.cXX.txt -lmm 1	
 lmm4_human_loco_all	lmm	plink	pass	-bfile {data}/human1000 -c {data}/human1000.cov.txt -n 2 -loco all -lmm 4	
 bslmm1_human	bslmm	plink	pass	-bfile {data}/human1000 -n 2 -bslmm 1 -w 200 -s 5000 -seed 2026	
+lmm4_bxd_widv	lmm	bimbam	pass	-g {ex}/BXD_geno.txt.gz -p {ex}/BXD_pheno.txt -a {ex}/BXD_snps.txt -c {ex}/BXD_covariates2.txt -k {out}/kin_bxd_c_gk1/kin_bxd_c_gk1.cXX.txt -lmm 4 -maf 0.1 -widv {data}/bxd_widv.txt	
+mvlmm4_mouse_2tr_widv	mvlmm	bimbam	pass	-g {ex}/mouse_hs1940.geno.txt.gz -p {ex}/mouse_hs1940.pheno.txt -a {ex}/mouse_hs1940.anno.txt -nind 400 -snps {ex}/mouse_hs1940_snps.txt -n 1 6 -k {out}/kin_mouse_gk1/kin_mouse_gk1.cXX.txt -lmm 4 -widv {data}/mouse_widv.txt	

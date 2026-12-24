@@ -1142,7 +1142,7 @@ void LMM::TestBatch(const gsl_matrix *UtXlarge, size_t l,
   std::vector<std::string> first_err(l);
   const int nt = n_threads > 1 ? n_threads : 1;
   test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   {
     SingleThreadedBlas blas1(nt > 1);
 #pragma omp parallel num_threads(nt) if (nt > 1)
@@ -1163,7 +1163,7 @@ void LMM::TestBatch(const gsl_matrix *UtXlarge, size_t l,
       gsl_matrix_safe_free(Uab);
     }
   }
-  time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   for (size_t i = 0; i < l; i++) {
     gsl_snp_merge(n_err[i], first_err[i]);
     if (snp_test_failed(a_mode, res[i].p_wald, res[i].p_lrt, res[i].p_score))
@@ -1249,7 +1249,7 @@ void LMM::TestGxeBatch(const gsl_matrix *U, const gsl_vector *eval,
   std::vector<std::string> first_err(l);
   const int nt = n_threads > 1 ? n_threads : 1;
   test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   {
     SingleThreadedBlas blas1(nt > 1);
 #pragma omp parallel num_threads(nt) if (nt > 1)
@@ -1273,7 +1273,7 @@ void LMM::TestGxeBatch(const gsl_matrix *U, const gsl_vector *eval,
       gsl_matrix_safe_free(UtWe);
     }
   }
-  time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   for (size_t i = 0; i < l; i++) {
     gsl_snp_merge(n_err[i], first_err[i]);
     if (snp_test_failed(a_mode, res[i].p_wald, res[i].p_lrt, res[i].p_score))
@@ -1440,7 +1440,7 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
 
   string line;
   char *ch_ptr;
@@ -1483,12 +1483,12 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
       c_phen++;
     }
 
-    time_start = clock();
+    time_start = gemma_clock();
     gsl_blas_dgemv(CblasTrans, 1.0, U, y, 0.0, Uty);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_UtX += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Calculate null.
-    time_start = clock();
+    time_start = gemma_clock();
 
     gsl_matrix_set_zero(Uab);
 
@@ -1530,7 +1530,7 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
       }
     }
 
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
     if (snp_test_failed(a_mode, p_wald, p_lrt, p_score))
@@ -1625,9 +1625,9 @@ void LMM::TestColumns(const gsl_matrix *U, gsl_matrix *Xlarge, gsl_matrix *UtXla
   gsl_matrix_view UtXlarge_sub =
       gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0, &UtXlarge_sub.matrix);
-  time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_UtX += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   gsl_matrix_set_zero(Xlarge);
   TestBatch(&UtXlarge_sub.matrix, l, rs, eval, UtW, Uty);
@@ -2230,7 +2230,7 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
 
   string line;
   char *ch_ptr;
@@ -2351,7 +2351,7 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
 
   char ch[1];
   bitset<8> b;

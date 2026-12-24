@@ -19,6 +19,7 @@
 #ifndef __VC_H__
 #define __VC_H__
 
+#include "timing.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
 #include "gemma_io.h"
@@ -74,8 +75,8 @@ public:
   size_t crt;
   double window_cm, window_bp, window_ns;
 
-  double time_UtX;
-  double time_opt;
+  Minutes time_UtX;
+  Minutes time_opt;
 
   // Main functions.
   void CopyFromParam(PARAM &cPar);

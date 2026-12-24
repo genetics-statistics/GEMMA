@@ -60,9 +60,11 @@ PVE near 0) or almost no residual variance ($10^5$, PVE near 1). This is
 common in small samples, where the likelihood is flat; check
 \texttt{se(pve)} in the log. Other causes are a phenotype that mainly
 reflects population or family structure, and duplicated or near-identical
-individuals (GEMMA 1.0 warns about these). The tests remain valid given the
-estimated variance components, but treat the PVE value itself as
-uninformative in this case. [\#271]
+individuals (GEMMA 1.0 warns about these). Treat the PVE value itself as
+uninformative in this case. For the ML estimate (\texttt{l\_mle}) at $10^5$
+see Section~\ref{sec:guide-ml-lmax}: in small samples it is the rule, the
+likelihood ratio test is then somewhat liberal and the score test
+conservative, and \texttt{-lmm 1} (Wald, REML) is the test to use. [\#271]
 
 \subsubsection{What do ``flagged'' and ``failed'' in the \texttt{\#\# checks} lines mean?}
 

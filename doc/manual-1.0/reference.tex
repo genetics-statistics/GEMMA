@@ -106,7 +106,15 @@ Meaning of the test columns:
 \item[\texttt{l\_remle}, \texttt{l\_mle}] REML and ML estimates of $\lambda$
   (ratio of genetic to residual variance) in the model with the SNP. They are
   searched between \texttt{-lmin} and \texttt{-lmax} (defaults $10^{-5}$ and
-  $10^5$).
+  $10^5$). \texttt{l\_mle} is often exactly \texttt{-lmax} in small samples:
+  with a centred relatedness matrix and an intercept the ML likelihood can
+  keep rising as $\lambda$ grows, so its maximum over the range is the upper
+  bound, and \texttt{p\_lrt} (and the \texttt{-lmm 3}/\texttt{9} \texttt{beta},
+  \texttt{se} and \texttt{p\_score}, computed at the null-model ML
+  $\lambda$) are then those at \texttt{-lmax}. The REML likelihood is
+  bounded, although \texttt{l\_remle} can also be \texttt{-lmax} in small
+  samples; the Wald test kept its nominal level in the simulations of
+  Section~\ref{sec:guide-ml-lmax}.
 \item[\texttt{p\_wald}, \texttt{p\_score}] Wald and score test $p$ values;
   univariate LMM: $F(1, n-c-1)$ distribution; multivariate LMM: $\chi^2_d$.
 \item[\texttt{p\_lrt}] Likelihood ratio test $p$ value, $\chi^2$ with 1
@@ -174,7 +182,7 @@ row per association row and in the same order. Columns: \texttt{chr},
 \texttt{rs}, \texttt{ps} (as in the association file), \texttt{status}
 (\texttt{ok}, \texttt{flagged} or \texttt{failed}) and \texttt{reasons}
 (\texttt{-} if none, else the rules not met, separated by \texttt{;}:
-\texttt{lambda at bound}, \texttt{p = 0}, \texttt{nan result},
+\texttt{lambda at l\_min}, \texttt{lambda at l\_max}, \texttt{p = 0}, \texttt{nan result},
 \texttt{lambda outside [l\_min, l\_max]}, \texttt{lambda not finite},
 \texttt{se negative or infinite}, \texttt{p outside [0, 1]},
 \texttt{beta not finite}, \texttt{covariates nearly collinear},
@@ -404,7 +412,10 @@ Key & Meaning & Written by \\
 \multicolumn{3}{@{}l}{\textit{Warnings and time}}\\
 \texttt{WARNING (N times): \ldots} & Each distinct warning of the run (no
   ``='') & runs with warnings \\
-\texttt{total computation time} & Minutes & all runs \\
+\texttt{total computation time} & Minutes of processor time & all runs \\
+\texttt{total wall-clock time} & Elapsed minutes (1.0) & all runs \\
+\texttt{wall-clock time, \ldots} & Elapsed minutes of the step on the line
+  before (1.0), e.g.\ \texttt{wall-clock time, optimization} & as that line \\
 \texttt{time on calculating relatedness matrix} & Minutes & \texttt{-gk}, \texttt{-bslmm 1, 3} \\
 \texttt{time on eigen-decomposition} & Minutes & \texttt{-eigen},
   \texttt{-lmm 1-5}, BSLMM, \texttt{-predict} \\
@@ -430,9 +441,18 @@ and per-phenotype values are in \texttt{prefix.loco.txt} and
 \texttt{pve}/\texttt{vg}/\texttt{ve}/\texttt{beta} lines are replaced by the
 pointer line.
 
-The time lines are processor time (C \texttt{clock()}), summed over all
-threads of the process, not elapsed time. With several threads they are
-larger than the elapsed time, by up to the number of threads: in the S2 test
-(64 threads) the log reported 1,375~minutes of eigen-decomposition for an \texttt{-eigen} run that
-took 45~minutes in all. Use \texttt{/usr/bin/time} or the scheduler's accounting for
-elapsed time.
+The \texttt{time on \ldots} lines and \texttt{total computation time} are
+processor time (C \texttt{clock()}), summed over all threads of the process,
+as in earlier versions (log parsers read them, so they are unchanged). With
+several threads they are larger than the elapsed time, by up to the number of
+threads: in the S2 test (64 threads) a 45-minute \texttt{-eigen} run logged
+1,375~minutes of eigen-decomposition. Since 1.0 each of these lines is followed
+by the elapsed (wall-clock) time of the same step, and the total by the total
+elapsed time:
+\begin{verbatim}
+## total computation time = 0.0213 min
+## total wall-clock time = 0.00412 min
+## computation time break down:
+##      time on eigen-decomposition = 0.00105 min
+##      wall-clock time, eigen-decomposition = 0.00031 min
+\end{verbatim}

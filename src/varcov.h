@@ -19,6 +19,7 @@
 #ifndef __VARCOV_H__
 #define __VARCOV_H__
 
+#include "timing.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
 #include "gemma_io.h"
@@ -41,7 +42,7 @@ public:
 
   vector<SNPINFO> snpInfo;
 
-  double time_opt;
+  Minutes time_opt;
 
   // Class-specific parameters.
   double window_cm;

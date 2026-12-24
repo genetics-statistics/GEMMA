@@ -38,6 +38,8 @@ def run_case(case, out):
             return p
         k = out + '/k.cXX.txt'
     extra = open(d + '/args.txt').read().split()
+    if os.path.exists(d + '/widv.txt'):  # residual weights (v10a A5)
+        extra += ['-widv', d + '/widv.txt']
     return gemma(['-g', d + '/geno.txt', '-p', d + '/pheno.txt', '-c', d + '/cov.txt',
                   '-a', d + '/anno.txt', '-k', k, '-lmm', '4', '-checks'] + extra, 'lmm')
 

@@ -38,7 +38,7 @@
 //                       spread): every result of the fit (null lambda, SNPs) flagged
 //
 // The end of the run prints a summary on stderr and in the log, e.g.
-//   ## checks: 99,912 SNPs; ok 99,800; flagged 110 (lambda at bound 108, p = 0: 2); failed 2
+//   ## checks: 99,912 SNPs; ok 99,800; flagged 110 (lambda at l_max: 108, p = 0: 2); failed 2
 // -checks also writes prefix.checks.txt (chr, rs, ps, status, reasons) next to each
 // *.assoc.txt.
 
@@ -63,8 +63,8 @@ const double COND_MAX = 1e8;      // digits lost in the projections: 8 of 16
 
 const char *check_status_name(CheckStatus s);
 
-// Per-SNP rules. `reasons` gets the short reasons ("lambda at bound", "p = 0", ...),
-// one per rule that is not met; the status is the worst of them.
+// Per-SNP rules. `reasons` gets the short reasons ("lambda at l_min", "lambda at l_max",
+// "p = 0", ...), one per rule that is not met; the status is the worst of them.
 CheckStatus check_lmm_snp(const SUMSTAT &st, int a_mode, double l_min, double l_max,
                           std::vector<std::string> &reasons);
 CheckStatus check_mvlmm_snp(const MPHSUMSTAT &st, int a_mode, size_t n_ph,
@@ -112,5 +112,7 @@ void checks_set_context(const std::string &context);
 // Summary lines ("## checks: ..."); none if nothing was checked.
 void write_checks_summary(std::ostream &out);
 std::string checks_snp_summary(); // the SNP line without "## " (unit tests)
+// The note on ML lambda at l_max without "## "; "" if none (unit tests)
+std::string checks_ml_bound_note();
 
 #endif

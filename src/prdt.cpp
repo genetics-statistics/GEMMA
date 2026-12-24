@@ -171,7 +171,7 @@ void PRDT::AddBV(gsl_matrix *G, const gsl_vector *u_hat, gsl_vector *y_prdt) {
 
   // matrix operations to get u_prdt
   cout << "Start Eigen-Decomposition..." << endl;
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   EigenDecomp(Goo, U, eval, 0);
   for (size_t i = 0; i < eval->size; i++) {
     if (gsl_vector_get(eval, i) < 1e-10) {
@@ -179,7 +179,7 @@ void PRDT::AddBV(gsl_matrix *G, const gsl_vector *u_hat, gsl_vector *y_prdt) {
     }
   }
 
-  time_eigen = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_eigen = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   gsl_blas_dgemv(CblasTrans, 1.0, U, u_hat, 0.0, Utu);
   for (size_t i = 0; i < eval->size; i++) {

@@ -68,6 +68,11 @@ LOG_IGNORE_KEYS = frozenset([
     'time on calculating relatedness matrix', 'time on eigen-decomposition',
     'time on calculating UtX', 'time on optimization', 'time on proposal',
     'time on mcmc', 'time on Omega', 'time on predicting phenotypes',
+    # v10a: elapsed time next to each processor-time line
+    'total wall-clock time', 'wall-clock time, calculating relatedness matrix',
+    'wall-clock time, eigen-decomposition', 'wall-clock time, calculating UtX',
+    'wall-clock time, optimization', 'wall-clock time, proposal', 'wall-clock time, mcmc',
+    'wall-clock time, Omega', 'wall-clock time, predicting phenotypes',
 ])
 LOG_RE = re.compile(r'\.log\.txt(\.gz)?$')
 NUM_TOKEN_RE = re.compile(r'^[+-]?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$')

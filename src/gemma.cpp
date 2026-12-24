@@ -62,6 +62,7 @@ extern "C" {
 #include "lmm.h"
 #include "loco.h"
 #include "lmm_each.h"
+#include "widv.h"
 #include "mathfunc.h"
 #include "mvlmm.h"
 #include "prdt.h"
@@ -399,11 +400,11 @@ void GEMMA::PrintHelp(size_t option) {
     cout << " to fit a univariate linear mixed model with different residual "
             "weights for different individuals: "
          << endl;
-    cout << "         ./gemma -bfile [prefix] -weight [filename] -k [filename] "
+    cout << "         ./gemma -bfile [prefix] -widv [filename] -k [filename] "
             "-lmm [num] -o [prefix]"
          << endl;
     cout << "         ./gemma -g [filename] -p [filename] -a [filename] "
-            "-weight [filename] -k [filename] -lmm [num] -o [prefix]"
+            "-widv [filename] -k [filename] -lmm [num] -o [prefix]"
          << endl;
     cout << " to fit a multivariate linear mixed model: " << endl;
     cout << "         ./gemma -bfile [prefix] -k [filename] -lmm [num] -n "
@@ -510,7 +511,9 @@ void GEMMA::PrintHelp(size_t option) {
          << "as weights for residuals---each weight corresponds to an "
          << "individual, in which a high weight corresponds to high "
          << "residual error variance for this individual (similar in "
-	 << "format to phenotype file)"
+         << "format to phenotype file): Var(e_i) proportional to w_i; NA leaves the "
+         << "individual out. Used by -lmm 1-5 and 9 with -k (univariate and "
+         << "multivariate LMM, -gxe, -n-each); other analyses stop with an error"
          << endl;
     cout << "          format: variable for individual 1" << endl;
     cout << "                  variable for individual 2" << endl;
@@ -2082,8 +2085,8 @@ void apply_blas_threads(const PARAM &cPar) {
 }
 
 void GEMMA::BatchRun(PARAM &cPar) {
-  clock_t time_begin, time_start;
-  time_begin = clock();
+  gemma_clock_t time_begin, time_start;
+  time_begin = gemma_clock();
 
   // if (is_check_mode()) enable_segfpe(); // fast NaN checking by default
 
@@ -2227,10 +2230,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
     // eigen-decomposition and calculate trace_G
     cout << "Start Eigen-Decomposition..." << endl;
-    time_start = clock();
+    time_start = gemma_clock();
     cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
     // write(eval,"eval zeroed");
-    cPar.time_eigen = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    cPar.time_eigen = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     write(W, "W before UtW");
     // calculate UtW and Uty
@@ -2327,9 +2330,9 @@ void GEMMA::BatchRun(PARAM &cPar) {
     cPRDT.CopyFromParam(cPar);
 
     cout << "Predicting Missing Phentypes ... " << endl;
-    time_start = clock();
+    time_start = gemma_clock();
     cPRDT.MvnormPrdt(Y_hat, H_full, Y_full);
-    cPar.time_opt = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    cPar.time_opt = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     cPRDT.WriteFiles(Y_full);
 
@@ -2356,11 +2359,11 @@ void GEMMA::BatchRun(PARAM &cPar) {
     gsl_matrix *G = gsl_matrix_safe_alloc(cPar.ni_total, cPar.ni_total);
     enforce_msg(G, "allocate G"); // just to be sure
 
-    time_start = clock();
+    time_start = gemma_clock();
 
     cPar.CalcKin(G);
 
-    cPar.time_G = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    cPar.time_G = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
     if (cPar.error == true) {
       cout << "error! fail to calculate relatedness matrix. " << endl;
       return;
@@ -2427,10 +2430,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
     cPar.ObtainWeight(setSnps_beta, mapRS2wK);
 
-    time_start = clock();
+    time_start = gemma_clock();
     cPar.CalcS(mapRS2wA, mapRS2wK, W, A, K, &S_mat.matrix, &Svar_mat.matrix,
                &ns_vec.vector);
-    cPar.time_G = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    cPar.time_G = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
     if (cPar.error == true) {
       cout << "error! fail to calculate the S matrix. " << endl;
       return;
@@ -2468,7 +2471,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
     map<string, double> mapRS2weight;
     mapRS2weight.clear();
 
-    time_start = clock();
+    time_start = gemma_clock();
     ReadFile_beta(cPar.file_beta, cPar.mapRS2cat, mapRS2weight, vec_cat, vec_ni,
                   vec_weight, vec_z2, cPar.ni_total, cPar.ns_total,
                   cPar.ns_test);
@@ -2479,7 +2482,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
     cout << "Calculating the q vector ... " << endl;
     Calcq(cPar.n_block, vec_cat, vec_ni, vec_weight, vec_z2, Vq, q,
           &s_vec.vector);
-    cPar.time_G = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    cPar.time_G = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     if (cPar.error == true) {
       cout << "error! fail to calculate the q vector. " << endl;
@@ -2616,10 +2619,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
             &s_vec.vector);
 
       // compute S
-      time_start = clock();
+      time_start = gemma_clock();
       cPar.CalcS(mapRS2wA, mapRS2wK, W, A, K, &S_mat.matrix, &Svar_mat.matrix,
                  &s_vec.vector);
-      cPar.time_G += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+      cPar.time_G += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
       if (cPar.error == true) {
         cout << "error! fail to calculate the S matrix. " << endl;
         return;
@@ -2648,10 +2651,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
               &s_vec.vector);
 
         // compute S
-        time_start = clock();
+        time_start = gemma_clock();
         cPar.CalcS(mapRS2wA, mapRS2wK, W, A, K, &S_mat.matrix, &Svar_mat.matrix,
                    &s_vec.vector);
-        cPar.time_G += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+        cPar.time_G += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
         if (cPar.error == true) {
           cout << "error! fail to calculate the S matrix. " << endl;
           return;
@@ -3069,30 +3072,14 @@ void GEMMA::BatchRun(PARAM &cPar) {
       write(G, "G");
 
       // is residual weights are provided, then
-      if (!cPar.file_weight.empty()) {
+      if (!cPar.file_weight.empty()) { // residual weights (-widv): K* = D^-1/2 K D^-1/2
         cPar.CopyWeight(weight);
-        double d, wi, wj;
-        for (size_t i = 0; i < G->size1; i++) {
-          wi = gsl_vector_get(weight, i);
-          for (size_t j = i; j < G->size2; j++) {
-            wj = gsl_vector_get(weight, j);
-            d = gsl_matrix_get(G, i, j);
-            if (wi <= 0 || wj <= 0) {
-              d = 0;
-            } else {
-              d /= safe_sqrt(wi * wj);
-            }
-            gsl_matrix_set(G, i, j, d);
-            if (j != i) {
-              gsl_matrix_set(G, j, i, d);
-            }
-          }
-        }
+        widv_whiten_kinship(G, weight);
       }
 
       // eigen-decomposition and calculate trace_G - main track
       cout << "Start Eigen-Decomposition..." << endl;
-      time_start = clock();
+      time_start = gemma_clock();
 
       if (cPar.a_mode == M_EIGEN) {
         cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
@@ -3102,21 +3089,11 @@ void GEMMA::BatchRun(PARAM &cPar) {
       // write(eval,"eval");
 
       if (!cPar.file_weight.empty()) {
-        double wi;
-        for (size_t i = 0; i < U->size1; i++) {
-          wi = gsl_vector_get(weight, i);
-          if (wi <= 0) {
-            wi = 0;
-          } else {
-            wi = safe_sqrt(wi);
-          }
-          gsl_vector_view Urow = gsl_matrix_row(U, i);
-          gsl_vector_scale(&Urow.vector, wi);
-        }
+        widv_scale_eigenvectors(U, weight);
       }
 
       cPar.time_eigen =
-          (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+          (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
     } else {
       ReadFile_eigenU(cPar.file_ku, cPar.error, U);
       if (cPar.error == true) {
@@ -3384,9 +3361,9 @@ void GEMMA::BatchRun(PARAM &cPar) {
       // perform BSLMM analysis
       BSLMM cBslmm;
       cBslmm.CopyFromParam(cPar);
-      time_start = clock();
+      time_start = gemma_clock();
       cBslmm.MCMC(UtX, y);
-      cPar.time_opt = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+      cPar.time_opt = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
       cBslmm.CopyToParam(cPar);
       // else, if rho!=1
     } else {
@@ -3416,12 +3393,12 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
       // eigen-decomposition and calculate trace_G
       cout << "Start Eigen-Decomposition..." << endl;
-      time_start = clock();
+      time_start = gemma_clock();
 
       cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
 
       cPar.time_eigen =
-          (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+          (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
       // calculate UtW and Uty
       CalcUtX(U, W, UtW);
@@ -3439,22 +3416,22 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
       // Creat and calcualte UtX, use a large memory
       cout << "Calculating UtX..." << endl;
-      time_start = clock();
+      time_start = gemma_clock();
       CalcUtX(U, UtX);
-      cPar.time_UtX = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+      cPar.time_UtX = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
       // perform BSLMM or BSLMMDAP analysis
       if (cPar.a_mode == 11 || cPar.a_mode == 12 || cPar.a_mode == 13) {
         BSLMM cBslmm;
         cBslmm.CopyFromParam(cPar);
-        time_start = clock();
+        time_start = gemma_clock();
         if (cPar.a_mode == 12) { // ridge regression
           cBslmm.RidgeR(U, UtX, Uty, eval, cPar.l_remle_null);
         } else { // Run MCMC
           cBslmm.MCMC(U, UtX, Uty, eval, y);
         }
         cPar.time_opt =
-            (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+            (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
         cBslmm.CopyToParam(cPar);
       } else {
       }
@@ -3494,10 +3471,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
         // perform BSLMM analysis
         BSLMM cBslmm;
         cBslmm.CopyFromParam(cPar);
-        time_start = clock();
+        time_start = gemma_clock();
         cBslmm.MCMC(UtX, y);
         cPar.time_opt =
-            (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+            (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
         cBslmm.CopyToParam(cPar);
         // else, if rho!=1
       } else {
@@ -3528,10 +3505,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
         // eigen-decomposition and calculate trace_G
         cout << "Start Eigen-Decomposition..." << endl;
-        time_start = clock();
+        time_start = gemma_clock();
         cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
         cPar.time_eigen =
-            (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+            (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
         // calculate UtW and Uty
         CalcUtX(U, W, UtW);
@@ -3549,18 +3526,18 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
         // Creat and calcualte UtX, use a large memory
         cout << "Calculating UtX..." << endl;
-        time_start = clock();
+        time_start = gemma_clock();
         CalcUtX(U, UtX);
         cPar.time_UtX =
-            (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+            (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
         // perform analysis; assume X and y are already centered
         BSLMMDAP cBslmmDap;
         cBslmmDap.CopyFromParam(cPar);
-        time_start = clock();
+        time_start = gemma_clock();
         cBslmmDap.DAP_CalcBF(U, UtX, Uty, eval, y);
         cPar.time_opt =
-            (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+            (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
         cBslmmDap.CopyToParam(cPar);
 
         // release all matrices and vectors
@@ -3616,10 +3593,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
       // perform analysis
       BSLMMDAP cBslmmDap;
       cBslmmDap.CopyFromParam(cPar);
-      time_start = clock();
+      time_start = gemma_clock();
       cBslmmDap.DAP_EstimateHyper(kc, kd, vec_rs, vec_sa2, vec_sb2, wab, BF, Ac,
                                   Ad, dlevel);
-      cPar.time_opt = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+      cPar.time_opt = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
       cBslmmDap.CopyToParam(cPar);
 
       gsl_matrix_safe_free(Ac);
@@ -3630,12 +3607,19 @@ void GEMMA::BatchRun(PARAM &cPar) {
     }
   }
 
-  cPar.time_total = (clock() - time_begin) / (double(CLOCKS_PER_SEC) * 60.0);
+  cPar.time_total = (gemma_clock() - time_begin) / (double(CLOCKS_PER_SEC) * 60.0);
 
   return;
 }
 
 // #include "Eigen/Dense"
+
+// "time on" (processor time, as in 0.98.5) and, on the next line, the elapsed time of
+// the same step (v10a).
+static void log_time(ofstream &outfile, const char *step, const Minutes &m) {
+  outfile << "##      time on " << step << " = " << m.cpu << " min " << endl;
+  outfile << "##      wall-clock time, " << step << " = " << m.wall << " min" << endl;
+}
 
 void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
   string file_str;
@@ -4078,45 +4062,37 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
   outfile << "## Computation Time:" << endl;
   outfile << "## total computation time = " << cPar.time_total << " min "
           << endl;
+  outfile << "## total wall-clock time = " << cPar.time_total.wall << " min" << endl;
   outfile << "## computation time break down: " << endl;
   if (cPar.a_mode == M_KIN || cPar.a_mode == M_KIN2 || cPar.a_mode == 11 ||
       cPar.a_mode == 13 || cPar.a_mode == 14 || cPar.a_mode == 16) {
-    outfile << "##      time on calculating relatedness matrix = "
-            << cPar.time_G << " min " << endl;
+    log_time(outfile, "calculating relatedness matrix", cPar.time_G);
   }
   if (cPar.a_mode == M_EIGEN) {
-    outfile << "##      time on eigen-decomposition = " << cPar.time_eigen
-            << " min " << endl;
+    log_time(outfile, "eigen-decomposition", cPar.time_eigen);
   }
   if (cPar.a_mode == M_LMM1 || cPar.a_mode == M_LMM2 || cPar.a_mode == M_LMM3 ||
       cPar.a_mode == M_LMM4 || cPar.a_mode == M_LMM5 || cPar.a_mode == 11 ||
       cPar.a_mode == 12 || cPar.a_mode == 13 || cPar.a_mode == 14 ||
       cPar.a_mode == 16) {
-    outfile << "##      time on eigen-decomposition = " << cPar.time_eigen
-            << " min " << endl;
-    outfile << "##      time on calculating UtX = " << cPar.time_UtX << " min "
-            << endl;
+    log_time(outfile, "eigen-decomposition", cPar.time_eigen);
+    log_time(outfile, "calculating UtX", cPar.time_UtX);
   }
   if ((cPar.a_mode >= 1 && cPar.a_mode <= 4) || cPar.a_mode == 9 ||
       (cPar.a_mode >= 51 && cPar.a_mode <= 54)) {
-    outfile << "##      time on optimization = " << cPar.time_opt << " min "
-            << endl;
+    log_time(outfile, "optimization", cPar.time_opt);
   }
   if (cPar.a_mode == 11 || cPar.a_mode == 13) {
-    outfile << "##      time on proposal = " << cPar.time_Proposal << " min "
-            << endl;
-    outfile << "##      time on mcmc = " << cPar.time_opt << " min " << endl;
-    outfile << "##      time on Omega = " << cPar.time_Omega << " min " << endl;
+    log_time(outfile, "proposal", cPar.time_Proposal);
+    log_time(outfile, "mcmc", cPar.time_opt);
+    log_time(outfile, "Omega", cPar.time_Omega);
   }
   if (cPar.a_mode == 41 || cPar.a_mode == 42) {
-    outfile << "##      time on eigen-decomposition = " << cPar.time_eigen
-            << " min " << endl;
+    log_time(outfile, "eigen-decomposition", cPar.time_eigen);
   }
   if (cPar.a_mode == 43) {
-    outfile << "##      time on eigen-decomposition = " << cPar.time_eigen
-            << " min " << endl;
-    outfile << "##      time on predicting phenotypes = " << cPar.time_opt
-            << " min " << endl;
+    log_time(outfile, "eigen-decomposition", cPar.time_eigen);
+    log_time(outfile, "predicting phenotypes", cPar.time_opt);
   }
   outfile << "##" << endl;
 

@@ -127,6 +127,14 @@ gemma -g ./example/mouse_hs1940.geno.txt.gz \
 Above example files are in the git repo and can be downloaded from
 [github](https://github.com/genetics-statistics/GEMMA/tree/master/example).
 
+`-lmm` alone runs the Wald test (`-lmm 1`); `-lmm 2` is the likelihood ratio test,
+`-lmm 3` the score test and `-lmm 4` all three. For small samples (fewer than about
+200 individuals) use `-lmm 1`: in GEMMA 1.0's simulations it stayed closest to the
+nominal type I error, while the likelihood ratio test was somewhat liberal and the score
+test conservative. In small samples the ML estimate of lambda (`l_mle`) is often the
+upper bound `-lmax`; `-checks` then prints a note. The manual's section "Small samples:
+ML lambda at -lmax" has the details.
+
 ### Debugging and optimization
 
 GEMMA has a wide range of debugging options which can be viewed with

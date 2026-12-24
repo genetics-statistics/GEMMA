@@ -19,6 +19,7 @@
 #ifndef __LM_H__
 #define __LM_H__
 
+#include "timing.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
 #include "gemma_io.h"
@@ -46,7 +47,7 @@ public:
   size_t ns_total, ns_test; // Number of SNPs.
   size_t ng_total, ng_test; // Number of genes.
   size_t n_cvt;
-  double time_opt; // Time spent.
+  Minutes time_opt; // Time spent.
 
   // Indicator for individuals (phenotypes): 0 missing, 1
   // available for analysis.

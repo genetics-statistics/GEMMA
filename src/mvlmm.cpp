@@ -3036,7 +3036,7 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
   std::vector<MPHSUMSTAT> res(l);
   const int nt = n_threads > 1 ? n_threads : 1;
   test_report_snp_threads("mvLMM", nt); // test hook (-DGEMMA_TESTING)
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
 #ifdef OPENBLAS
   const int blas_prev = openblas_get_num_threads();
   if (nt > 1)
@@ -3176,7 +3176,7 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
   if (nt > 1)
     openblas_set_num_threads(blas_prev);
 #endif
-  time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   for (size_t k = 0; k < l; k++)
     sumStat.push_back(res[k]);
 }
@@ -3191,7 +3191,7 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   time_UtX = 0;
   time_opt = 0;
 
@@ -3480,10 +3480,10 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     gsl_matrix_view UtXlarge_sub =
         gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
 
-    time_start = clock();
+    time_start = gemma_clock();
     fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
                &UtXlarge_sub.matrix);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_UtX += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     gsl_matrix_set_zero(Xlarge);
 
@@ -3566,7 +3566,7 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   time_UtX = 0;
   time_opt = 0;
 
@@ -3822,10 +3822,10 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
     gsl_matrix_view UtXlarge_sub =
         gsl_matrix_submatrix(UtXlarge, 0, 0, UtXlarge->size1, l);
 
-    time_start = clock();
+    time_start = gemma_clock();
     fast_dgemm("T", "N", 1.0, U, &Xlarge_sub.matrix, 0.0,
                    &UtXlarge_sub.matrix);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_UtX += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     gsl_matrix_set_zero(Xlarge);
 
@@ -3962,7 +3962,7 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   time_UtX = 0;
   time_opt = 0;
 
@@ -4241,11 +4241,11 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
     }
 
     // Calculate statistics.
-    time_start = clock();
+    time_start = gemma_clock();
     gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, &X_row1.vector);
     gsl_vector_mul(x, env);
     gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, &X_row2.vector);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_UtX += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // initial values
     gsl_matrix_memcpy(V_g, V_g_null);
@@ -4276,7 +4276,7 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
       }
     }
 
-    time_start = clock();
+    time_start = gemma_clock();
 
     // 3 is before 1.
     if (a_mode == 3 || a_mode == 4) {
@@ -4339,7 +4339,7 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
       gsl_vector_scale(beta, -1.0);
     }
 
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
     for (size_t i = 0; i < d_size; i++) {
@@ -4409,7 +4409,7 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   time_UtX = 0;
   time_opt = 0;
 
@@ -4717,11 +4717,11 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
     }
 
     // Calculate statistics.
-    time_start = clock();
+    time_start = gemma_clock();
     gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, &X_row1.vector);
     gsl_vector_mul(x, env);
     gsl_blas_dgemv(CblasTrans, 1.0, U, x, 0.0, &X_row2.vector);
-    time_UtX += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_UtX += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Initial values.
     gsl_matrix_memcpy(V_g, V_g_null);
@@ -4752,7 +4752,7 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
       }
     }
 
-    time_start = clock();
+    time_start = gemma_clock();
 
     // 3 is before 1.
     if (a_mode == 3 || a_mode == 4) {
@@ -4815,7 +4815,7 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
       gsl_vector_scale(beta, -1.0);
     }
 
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
     for (size_t i = 0; i < d_size; i++) {

@@ -105,8 +105,8 @@ void add_kinship(GenoReader &src, const GenoBlock &r, size_t l, size_t ni_total,
   }
 }
 
-double minutes_since(clock_t t0) {
-  return (clock() - t0) / (double(CLOCKS_PER_SEC) * 60.0);
+Minutes minutes_since(gemma_clock_t t0) {
+  return (gemma_clock() - t0) / (double(CLOCKS_PER_SEC) * 60.0);
 }
 
 } // namespace
@@ -179,7 +179,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
   cout << "LOCO: calculating the " << (standardise ? "standardised" : "centred")
        << " relatedness sums over " << all.size() << " SNPs on " << chrs.size()
        << " chromosome(s) ..." << endl;
-  clock_t t0 = clock();
+  gemma_clock_t t0 = gemma_clock();
   {
     GenoBlock r;
     for (size_t s0 = 0; s0 < all.size(); s0 += kblock) {
@@ -211,7 +211,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
 
   vector<SUMSTAT> res(cPar.indicator_snp.size());
   vector<char> done(cPar.indicator_snp.size(), 0);
-  double time_UtX = 0.0, time_opt = 0.0;
+  Minutes time_UtX, time_opt;
   const size_t p = all.size();
 
   check_conditioning(W, Y); // output checks (v09); the same W and y for every chromosome
@@ -226,7 +226,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
     }
     // raw data of the chromosome, used for S_c and for the tests
     GenoBlock r;
-    t0 = clock();
+    t0 = gemma_clock();
     src.read(C.snps, 0, pc, r);
     gsl_matrix_set_zero(Sc);
     add_kinship(src, r, pc, ni_total, nt, standardise, Xk, Sc);
@@ -242,7 +242,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
     validate_K(G);
     checks_set_context("chromosome " + C.chr); // output checks (v09)
 
-    t0 = clock();
+    t0 = gemma_clock();
     cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
     cPar.time_eigen += minutes_since(t0);
 

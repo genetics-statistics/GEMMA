@@ -296,7 +296,7 @@ void LM::AnalyzeGene(const gsl_matrix *W, const gsl_vector *x) {
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
 
   string line;
   char *ch_ptr;
@@ -350,14 +350,14 @@ void LM::AnalyzeGene(const gsl_matrix *W, const gsl_vector *x) {
     }
 
     // Calculate statistics.
-    time_start = clock();
+    time_start = gemma_clock();
 
     gsl_blas_dgemv(CblasTrans, 1.0, W, y, 0.0, Wty);
     CalcvPv(WtWi, Wtx, Wty, x, y, xPwy, yPwy);
     LmCalcP(a_mode - 50, yPwy, xPwy, xPwx, df, W->size1, beta, se, p_wald,
             p_lrt, p_score);
 
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
     SUMSTAT SNPs = {beta, se, 0.0, 0.0, p_wald, p_lrt, p_score, -0.0 };
@@ -387,7 +387,7 @@ void LM::AnalyzeBimbam(const gsl_matrix *W, const gsl_vector *y) {
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
 
   string line;
   char *ch_ptr;
@@ -463,14 +463,14 @@ void LM::AnalyzeBimbam(const gsl_matrix *W, const gsl_vector *y) {
     }
 
     // Calculate statistics.
-    time_start = clock();
+    time_start = gemma_clock();
 
     gsl_blas_dgemv(CblasTrans, 1.0, W, x, 0.0, Wtx);
     CalcvPv(WtWi, Wty, Wtx, y, x, xPwy, xPwx);
     LmCalcP(a_mode - 50, yPwy, xPwy, xPwx, df, W->size1, beta, se, p_wald,
             p_lrt, p_score);
 
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     // Store summary data.
     SUMSTAT SNPs = {beta, se, 0.0, 0.0, p_wald, p_lrt, p_score, -0.0};
@@ -502,7 +502,7 @@ void LM::AnalyzePlink(const gsl_matrix *W, const gsl_vector *y) {
     return;
   }
 
-  clock_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
 
   char ch[1];
   bitset<8> b;
@@ -606,7 +606,7 @@ void LM::AnalyzePlink(const gsl_matrix *W, const gsl_vector *y) {
     }
 
     // Calculate statistics.
-    time_start = clock();
+    time_start = gemma_clock();
 
     gsl_blas_dgemv(CblasTrans, 1.0, W, x, 0.0, Wtx);
     CalcvPv(WtWi, Wty, Wtx, y, x, xPwy, xPwx);
@@ -617,7 +617,7 @@ void LM::AnalyzePlink(const gsl_matrix *W, const gsl_vector *y) {
     SUMSTAT SNPs = {beta, se, 0.0, 0.0, p_wald, p_lrt, p_score, -0.0};
     sumStat.push_back(SNPs);
 
-    time_opt += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   }
   cout << endl;
 
