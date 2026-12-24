@@ -94,7 +94,9 @@ bug fixes listed here; every change is recorded with its cases in
   documents that `beta` is the effect per copy of allele1 (#240, #235, #248).
 * All warnings are repeated in a summary at the end of the run and in the log.
 * `-threads N`: the per-SNP tests (`-lmm`, `-loco`, `-gxe`, and multivariate `-lmm`) run in N OpenMP
-  threads (default `OMP_NUM_THREADS`, else 1); the output does not depend on N. Built
+  threads (default `OMP_NUM_THREADS`, else 1). Any N above 1 gives the same output; `-threads 1`
+  uses the BLAS threads in the per-SNP tests too (as 0.98.5), so with one BLAS thread every N
+  gives the same output (help text corrected in v09). Built
   with OpenMP when the compiler supports it (`make WITH_OPENMP=0` to disable).
   mvLMM: the n rank-1 updates of the EM step are no longer one BLAS call each, which
   serialised the threads on the OpenBLAS buffer lock (2x slower than one thread in the

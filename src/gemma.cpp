@@ -747,7 +747,15 @@ void GEMMA::PrintHelp(size_t option) {
          << " standardised (as -gk 2)" << endl;
     cout << " -threads  [num]          "
          << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
-            " if set, else 1); results do not depend on it" << endl;
+         << endl;
+    cout << "                          "
+         << " if set, else 1). Any -threads above 1 give the same results; -threads 1"
+         << endl;
+    cout << "                          "
+         << " uses the BLAS threads in the per-SNP tests too (as 0.98.5). With one BLAS"
+         << endl;
+    cout << "                          "
+         << " thread every -threads setting gives the same results" << endl;
     cout << " -blas-threads [num]      "
          << " number of OpenBLAS threads for the work outside the per-SNP tests"
          << endl;

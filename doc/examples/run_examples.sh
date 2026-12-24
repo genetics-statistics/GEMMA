@@ -124,7 +124,9 @@ screen collinear 'WARNING|ERROR|FAILED|rank'
 
 # 11. Help for the thread and memory options
 ex help 'gemma -h 8'
-grep -A4 -E '^ -(threads|blas-threads|mem-limit|n-each)' "$W/help.screen" | wrap108 >> "$OUT/help.txt"
+# each entry: the option's line and its continuation lines (indented by 20+ spaces)
+awk '/^ -(threads|blas-threads|mem-limit|n-each) / {on = 1; print; next}
+     on && /^                    / {print; next} {on = 0}' "$W/help.screen" | wrap108 >> "$OUT/help.txt"
 
 # exit codes
 for f in "$W"/*.rc; do echo "$(basename $f .rc) $(cat $f)"; done > "$OUT/exit_codes.list"
