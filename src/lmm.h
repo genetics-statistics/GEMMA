@@ -188,7 +188,8 @@ void CalcUab(const gsl_matrix *UtW, const gsl_vector *Uty, gsl_matrix *Uab);
 // log-likelihood (and the score statistic). REML is unchanged. Set once before the fits.
 void set_ml_contrast(bool on);
 bool ml_contrast_on();
-// r = n_cvt - rank of the first n_cvt rotated columns of Uab on the rows with eval != 0
+// r = the directions of col(W) that K does not see (w'Kw < 1e-8 d_max w'w; in exact
+// arithmetic those in null(K)), from the first n_cvt rotated columns of Uab
 size_t ml_contrast_drop(const gsl_vector *eval, const gsl_matrix *Uab, size_t n_cvt);
 // the largest r of the null-model ML fits so far (-1: none), for the log
 long ml_contrast_null_r();
