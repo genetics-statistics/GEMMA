@@ -23,6 +23,7 @@
 #include <sstream>
 
 #include <assert.h>
+#include <atomic>
 #include <bitset>
 #include <cmath>
 #include <cstring>
@@ -38,6 +39,7 @@
 
 #include "gsl/gsl_blas.h"
 #include "gsl/gsl_cdf.h"
+#include "gsl/gsl_eigen.h"
 #include "gsl/gsl_integration.h"
 #include "gsl/gsl_linalg.h"
 #include "gsl/gsl_matrix.h"
@@ -571,14 +573,72 @@ static GEMMA_NO_FP_CONTRACT void lik_weights(const gsl_vector *eval, double l, i
   }
 }
 
-// -ml-contrast (v10b B5.1): stub
-void set_ml_contrast(bool on) { (void)on; }
-bool ml_contrast_on() { return false; }
+// -ml-contrast (v10b B5.1, opt-in): ML on contrasts. If some direction W a of the
+// covariates lies in null(K) (an intercept and a centred K: K 1 = 0), its rotated
+// coordinates have eigenvalue 0, P removes them, and log|H| does not see them, so the ML
+// log-likelihood grows like +r/2 log(lambda) and its maximum is l_max. Removing those r
+// directions first (ML on the n - r contrasts orthogonal to them, with the c - r other
+// covariate directions) is an isometry of the complement in the H metric (H = I on
+// null(K)): y'Py, x'Px, x'Py and log|H| are unchanged and only n becomes n - r in
+// l(lambda) = n/2 (log n - log 2pi - 1) - 1/2 log|H| - n/2 log(y'Py) (and in the score
+// statistic). REML (and so beta, se and the Wald test) is unchanged.
+// Design: b5_design_v10b.md section 1; unit tests compare with the explicit contrasts.
+namespace {
+bool g_ml_contrast = false;
+std::atomic<long> g_ml_contrast_null_r(-1);
+} // namespace
+
+void set_ml_contrast(bool on) {
+  g_ml_contrast = on;
+  g_ml_contrast_null_r = -1;
+}
+bool ml_contrast_on() { return g_ml_contrast; }
+long ml_contrast_null_r() { return g_ml_contrast_null_r.load(); }
+
+// r = n_cvt - rank(W~ on the rows with eigenvalue 0, as zeroed by EigenDecomp_Zeroed):
+// eigenvalues of the Gram matrix of those rows, scaled by the full column norms (the
+// share of each direction's squared norm outside null(K)); below 1e-12 counts as 0.
 size_t ml_contrast_drop(const gsl_vector *eval, const gsl_matrix *Uab, size_t n_cvt) {
-  (void)eval;
-  (void)Uab;
-  (void)n_cvt;
-  return 0;
+  if (n_cvt == 0)
+    return 0;
+  const size_t n = eval->size;
+  bool any_zero = false;
+  for (size_t i = 0; i < n && !any_zero; i++)
+    any_zero = gsl_vector_get(eval, i) < 1e-10;
+  if (!any_zero)
+    return 0;
+  gsl_matrix *G = gsl_matrix_alloc(n_cvt, n_cvt);
+  vector<double> full(n_cvt);
+  for (size_t a = 0; a < n_cvt; a++) {
+    const size_t ia = GetabIndex(a + 1, a + 1, n_cvt);
+    double s = 0.0;
+    for (size_t i = 0; i < n; i++)
+      s += gsl_matrix_get(Uab, i, ia);
+    full[a] = s;
+  }
+  for (size_t a = 0; a < n_cvt; a++)
+    for (size_t b = a; b < n_cvt; b++) {
+      const size_t iab = GetabIndex(a + 1, b + 1, n_cvt);
+      double s = 0.0;
+      for (size_t i = 0; i < n; i++)
+        if (gsl_vector_get(eval, i) >= 1e-10)
+          s += gsl_matrix_get(Uab, i, iab);
+      const double d = sqrt(full[a] * full[b]);
+      const double v = d > 0.0 ? s / d : 0.0;
+      gsl_matrix_set(G, a, b, v);
+      gsl_matrix_set(G, b, a, v);
+    }
+  gsl_vector *ev = gsl_vector_alloc(n_cvt);
+  gsl_eigen_symm_workspace *ws = gsl_eigen_symm_alloc(n_cvt);
+  gsl_eigen_symm(G, ev, ws);
+  size_t r = 0;
+  for (size_t a = 0; a < n_cvt; a++)
+    if (gsl_vector_get(ev, a) < 1e-12)
+      r++;
+  gsl_eigen_symm_free(ws);
+  gsl_vector_free(ev);
+  gsl_matrix_free(G);
+  return r;
 }
 
 double LogL_f(double l, void *params) {
@@ -610,8 +670,9 @@ double LogL_f(double l, void *params) {
 
   CalcPab(n_cvt, Hi_eval, p->Uab, Pab);
 
-  double c =
-      0.5 * (double)ni_test * (safe_log((double)ni_test) - safe_log(2 * M_PI) - 1.0);
+  // n of the ML log-likelihood: ni_test, or n - r with -ml-contrast (ml_drop)
+  const double n_ml = (double)(ni_test - p->ml_drop);
+  double c = 0.5 * n_ml * (safe_log(n_ml) - safe_log(2 * M_PI) - 1.0);
 
   index_yy = GetabIndex(n_cvt + 2, n_cvt + 2, n_cvt);
   double P_yy = gsl_matrix_safe_get(Pab, nc_total, index_yy);
@@ -624,7 +685,7 @@ double LogL_f(double l, void *params) {
     assert(!is_nan(P_yy));
     assert(P_yy > 0.0);
   }
-  f = c - 0.5 * logdet_h - 0.5 * (double)ni_test * safe_log(P_yy);
+  f = c - 0.5 * logdet_h - 0.5 * n_ml * safe_log(P_yy);
   if (is_check_mode() || is_debug_mode()) {
     assert(!is_nan(f));
   }
@@ -698,7 +759,7 @@ $8 = 6
   double P_yy = gsl_matrix_safe_get(Pab, nc_total, index_yy);
   double PP_yy = gsl_matrix_safe_get(PPab, nc_total, index_yy);
   double yPKPy = (P_yy - PP_yy) / l;
-  dev1 = -0.5 * trace_HiK + 0.5 * (double)ni_test * yPKPy / P_yy;
+  dev1 = -0.5 * trace_HiK + 0.5 * (double)(ni_test - p->ml_drop) * yPKPy / P_yy;
 
 
   return dev1;
@@ -749,7 +810,7 @@ double LogL_dev2(double l, void *params) {
   double yPKPKPy = (P_yy + PPP_yy - 2.0 * PP_yy) / (l * l);
 
   dev2 = 0.5 * trace_HiKHiK -
-         0.5 * (double)ni_test * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) /
+         0.5 * (double)(ni_test - p->ml_drop) * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) /
              (P_yy * P_yy);
 
 
@@ -802,9 +863,9 @@ void LogL_dev12(double l, void *params, double *dev1, double *dev2) {
   double yPKPy = (P_yy - PP_yy) / l;
   double yPKPKPy = (P_yy + PPP_yy - 2.0 * PP_yy) / (l * l);
 
-  *dev1 = -0.5 * trace_HiK + 0.5 * (double)ni_test * yPKPy / P_yy;
+  *dev1 = -0.5 * trace_HiK + 0.5 * (double)(ni_test - p->ml_drop) * yPKPy / P_yy;
   *dev2 = 0.5 * trace_HiKHiK -
-          0.5 * (double)ni_test * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) /
+          0.5 * (double)(ni_test - p->ml_drop) * (2.0 * yPKPKPy * P_yy - yPKPy * yPKPy) /
               (P_yy * P_yy);
 
 
@@ -1363,8 +1424,11 @@ void LMM::CalcRLScore(const double l, const FUNC_PARAM &params, double &beta,
   double tau = (double)df / Px_yy;
   se = safe_sqrt(1.0 / (tau * P_xx));
 
+  // -ml-contrast: n - r in the score statistic too (the score of the contrast likelihood)
+  const size_t n_score =
+      ni_test - (g_ml_contrast ? ml_contrast_drop(params.eval, params.Uab, n_cvt) : 0);
   p_score =
-      gsl_cdf_fdist_Q((double)ni_test * P_xy * P_xy / (P_yy * P_xx), 1.0, df);
+      gsl_cdf_fdist_Q((double)n_score * P_xy * P_xy / (P_yy * P_xx), 1.0, df);
   // -precise-cov: with orthonormal covariates P_xx of a SNP in col(W) is a rounding
   // residue (> 0) instead of 0, so the score test of an undefined fit would print a
   // number; such a SNP gets nan, as without the flag (x'Px <= 1e-12 x'H^-1 x)
@@ -1892,6 +1956,17 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
     cout << "func_name only takes 'R' or 'L': 'R' for "
          << "log-restricted likelihood, 'L' for log-likelihood." << endl;
     return;
+  }
+
+  // -ml-contrast: r for this ML fit (the covariate columns of Uab; 0 without the option)
+  if (func_name == 'L' || func_name == 'l') {
+    params.ml_drop =
+        g_ml_contrast ? ml_contrast_drop(params.eval, params.Uab, params.n_cvt) : 0;
+    if (g_ml_contrast && params.calc_null) {
+      long r = (long)params.ml_drop, cur = g_ml_contrast_null_r.load();
+      while (r > cur && !g_ml_contrast_null_r.compare_exchange_weak(cur, r)) {
+      }
+    }
   }
 
   vector<pair<double, double>> lambda_lh;

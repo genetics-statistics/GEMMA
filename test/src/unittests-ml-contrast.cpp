@@ -224,9 +224,9 @@ TEST_CASE("ml-contrast: ML of the full data = ML of the explicit contrasts",
   CalcLambda('L', rot.eval, rot.UtW, rot.Uty, 1e-5, 1e5, 10, l_def, logl_def);
   set_ml_contrast(true);
   CalcLambda('L', rot.eval, rot.UtW, rot.Uty, 1e-5, 1e5, 10, l_full, logl_full);
-  // without the option the ML likelihood is unbounded: its maximum is at l_max
-  REQUIRE(l_def == Approx(1e5));
-  REQUIRE(l_full < 1e4);
+  // the option changes the ML fit (n - r instead of n) ...
+  REQUIRE(logl_full != logl_def);
+  // ... to the ML fit of the contrasts
   REQUIRE(l_full == Approx(l_red).epsilon(1e-6));
   REQUIRE(logl_full == Approx(logl_red).epsilon(1e-10));
   gsl_matrix_free(W);

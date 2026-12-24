@@ -6,7 +6,8 @@ intercept and the centred kinship of -gk) are removed before the ML fits: GEMMA'
 log-likelihood with n - r instead of n (the same as ML of the explicit contrasts, unit
 tests), which bounds it as lambda grows. Changed: l_mle, p_lrt, p_score, logl_H1 and the
 null-model ML lines of the log. Unchanged: beta, se, l_remle, p_wald (REML). Without the
-flag nothing changes (golden tests); with r = 0 the flag changes nothing.
+flag nothing changes (golden tests); with r = 0 (weighted data, -widv) the flag changes
+nothing.
 """
 import unittest
 
@@ -20,19 +21,16 @@ def table(text):
 
 
 class MlContrast(GemmaTest):
-    def fixture(self, intercept=True):
+    def fixture(self):
         geno, pheno, anno, cvt = bimbam_fixture(n=80, m=120, seed=37, n_pheno=2)
-        if not intercept:  # drop the intercept column
-            cvt = '\n'.join(ln.split('\t')[1] for ln in cvt.strip('\n').split('\n')) + '\n'
         self.write('g.txt', geno)
         self.write('p.txt', pheno)
         self.write('a.txt', anno)
-        self.write('c%d.txt' % intercept, cvt)
+        self.write('c.txt', cvt)
         if not hasattr(self, 'kin'):
             self.gemma(['-g', 'g.txt', '-p', 'p.txt', '-gk', '1'], 'k')
             self.kin = 'output/k.cXX.txt'
-        return ['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-c', 'c%d.txt' % intercept,
-                '-k', self.kin]
+        return ['-g', 'g.txt', '-p', 'p.txt', '-a', 'a.txt', '-c', 'c.txt', '-k', self.kin]
 
     def test_reml_columns_unchanged(self):
         base = self.fixture()
@@ -55,8 +53,12 @@ class MlContrast(GemmaTest):
                       'spanned by the covariates removed from the ML fits (null model)', log)
 
     def test_no_null_direction_identical(self):
-        # covariates without an intercept: none lies in null(K), r = 0, nothing changes
-        base = self.fixture(intercept=False)
+        # GEMMA centres K, so without weights the intercept (always in W) is in null(K):
+        # r = 1. With residual weights (-widv) the data are whitened by D^-1/2: null(K)
+        # becomes D^1/2 1 and the intercept D^-1/2 1, so r = 0 and nothing changes.
+        base = self.fixture()
+        self.write('w.txt', '\n'.join('%g' % (1 + (i % 3)) for i in range(80)) + '\n')
+        base += ['-widv', 'w.txt']
         for mode in ('2', '3', '4', '9'):
             self.gemma(base + ['-lmm', mode], 'd' + mode)
             self.gemma(base + ['-lmm', mode, '-ml-contrast'], 'm' + mode)

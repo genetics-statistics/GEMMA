@@ -32,6 +32,14 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   CHROM:POS:REF:ALT. Results are identical to the same values in a BIMBAM file; the
   golden PLINK cases pass with `-pfile` (`test/golden/pgen_golden.py`). (needs-xiang)
 
+* `-ml-contrast` (opt-in; univariate `-lmm 2/3/4/9`, also with `-n-each` and `-loco all`):
+  ML on contrasts. The directions of null(K) that the covariates span (the intercept with
+  a centred K) are removed before the ML fits, which replaces n by n - r in the ML
+  log-likelihood and the score statistic; the ML likelihood is then bounded. Changes
+  `l_mle`, `logl_H1`, `p_lrt`, `p_score` and the null-model ML lines of the log; `beta`,
+  `se`, `l_remle` and `p_wald` are unchanged. It does not fix the liberal small-sample LRT
+  (A1 study), so `-lmm 1` remains the advice for small samples. (needs-xiang)
+
 ### Fixes
 
 (none yet)

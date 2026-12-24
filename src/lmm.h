@@ -41,6 +41,10 @@ public:
   size_t n_cvt;
   const gsl_vector *eval;
   const gsl_matrix *Uab;
+  // -ml-contrast (v10b B5.1): r, the directions removed from the ML fit (n - r replaces n
+  // in the ML log-likelihood); set by CalcLambda('L'). Last member, so the existing
+  // aggregate initialisers {calc_null, ni_test, n_cvt, eval, Uab} leave it 0.
+  size_t ml_drop;
 };
 
 class LMM {
@@ -186,6 +190,8 @@ void set_ml_contrast(bool on);
 bool ml_contrast_on();
 // r = n_cvt - rank of the first n_cvt rotated columns of Uab on the rows with eval != 0
 size_t ml_contrast_drop(const gsl_vector *eval, const gsl_matrix *Uab, size_t n_cvt);
+// the largest r of the null-model ML fits so far (-1: none), for the log
+long ml_contrast_null_r();
 
 void CalcPve(const gsl_vector *eval, const gsl_matrix *UtW,
              const gsl_vector *Uty, const double lambda, const double trace_G,
