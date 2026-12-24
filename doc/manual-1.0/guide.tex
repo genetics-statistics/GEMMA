@@ -120,6 +120,31 @@ keeps a few more $n\times n$ matrices (the relatedness sums over all
 chromosomes and over the current chromosome) and the genotypes of one
 chromosome. The BSLMM holds the whole genotype matrix in memory.
 
+Table~\ref{tab:s2} gives time and memory for a large data set (simulated,
+$n = 50{,}000$, $p = 500{,}000$, PLINK, one covariate column; 64 threads on a
+Xeon Platinum 8562Y+, default \texttt{-mem-limit}). The relatedness matrix
+alone takes $n^2\times 8$ = 20~GB in memory; written with \texttt{-kbin} it is
+a 10~GB file (as text it would be about 40~GB). \texttt{-loco all} needed about
+2.3 times the memory of \texttt{-lmm 4}, because it keeps the relatedness sums
+and one chromosome's genotypes.
+
+\begin{table}[ht]
+\centering
+\caption{Time and peak memory at $n = 50{,}000$, $p = 500{,}000$ (64 threads,
+  1.0 code; stress test S2).}
+\label{tab:s2}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Step & Elapsed time & Peak memory \\
+\midrule
+\texttt{-gk 1 -kbin} & 14 min & 26.9 GB \\
+\texttt{-eigen} & 45 min & 37.6 GB \\
+\texttt{-lmm 4} (with \texttt{-k}; eigen-decomposition included) & 2.0--2.6 h & 37.7 GB \\
+\texttt{-lmm 4 -loco all} (10 chromosomes) & 8.2 h & 85.8 GB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Binary relatedness matrices (\texttt{-kbin})}
 \label{sec:guide-kbin}
 
