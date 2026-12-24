@@ -342,7 +342,7 @@ eigenvalues of $\bK$ & finite, else failed; below $-10^{-6}$ times the
 $\lambda$ (null model and per SNP) & finite and in
   [\texttt{-lmin}, \texttt{-lmax}], else failed; at \texttt{-lmin} or
   \texttt{-lmax} (relative tolerance $10^{-5}$, the optimiser's): flagged
-  (``lambda at bound'') \\
+  (``lambda at l\_min'' or ``lambda at l\_max'') \\
 \texttt{se} & finite and $\geq 0$, else failed \\
 $p$ values & in $[0, 1]$ or \texttt{nan}, else failed; exactly 0: flagged
   (``p = 0'', the $p$ value is below the smallest double, about $10^{-308}$) \\

@@ -90,9 +90,14 @@ difference from the other one (the same model), all values are accurate. The
 tests also found two errors that are fixed in 1.0: a phenotype on a tiny
 scale ($10^{-8}$) gave $\lambda$ at its lower bound (the lower limit for
 $\by^T\bP\by$ was absolute; it is now relative), and a covariate file with
-only the intercept column stopped with ``input domain error''. The global maximum of the likelihood was found in every case,
-including one with two local maxima of similar height and the many SNPs
-whose ML likelihood has a second local maximum at \texttt{-lmax}.
+only the intercept column stopped with ``input domain error''. The maximum of the likelihood over
+[\texttt{-lmin}, \texttt{-lmax}] was found in every case, including one with
+two local maxima of similar height. For many SNPs, and for the null model, of
+the small cases this maximum of the ML likelihood is \texttt{-lmax} itself:
+with a centred relatedness matrix and an intercept the ML likelihood keeps
+rising as $\lambda$ grows (it is unbounded), so it has no interior global
+maximum, and the ML results depend on \texttt{-lmax}
+(Section~\ref{sec:guide-ml-lmax}). REML is not affected.
 The reference values of all cases are stored in the source tree, and
 \texttt{make oracle-check} (run by the CI) compares GEMMA with them without
 \texttt{mpmath}.
