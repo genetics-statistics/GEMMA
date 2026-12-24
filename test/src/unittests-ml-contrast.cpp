@@ -208,6 +208,33 @@ TEST_CASE("ml-contrast: r = directions of null(K) spanned by the covariates",
   gsl_vector_free(ev);
 }
 
+TEST_CASE("ml-contrast: r with rounding noise in the zero eigenvalues of K",
+          "[ml-contrast]") {
+  // A K read back from a text file (-gk, then -k) is centred only to its printed digits:
+  // the eigenvalues of null(K) come out as noise of order 1e-10, some above GEMMA's
+  // zeroing cut (1e-10), and the intercept spreads over those coordinates. Its direction is
+  // still null for the ML fit (lambda d <= 1e5 x 1e-9), so r must stay 1; the covariates
+  // with weight in range(K) must not be counted.
+  gsl_matrix *U = gsl_matrix_alloc(N, N);
+  gsl_vector *ev = gsl_vector_alloc(N);
+  eigen(0.0, U, ev);
+  size_t zeros = 0;
+  for (size_t i = 0; i < N; i++)
+    if (gsl_vector_get(ev, i) == 0.0)
+      gsl_vector_set(ev, i, 2e-10 * (1.0 + (double)zeros++));
+  REQUIRE(zeros >= 2);
+  for (bool icept : {true, false}) {
+    gsl_matrix *W = covariates(icept);
+    Rotated rot(U, ev, W);
+    gsl_matrix *Uab = uab(rot);
+    REQUIRE(ml_contrast_drop(rot.eval, Uab, W->size2) == (icept ? 1u : 0u));
+    gsl_matrix_free(Uab);
+    gsl_matrix_free(W);
+  }
+  gsl_matrix_free(U);
+  gsl_vector_free(ev);
+}
+
 TEST_CASE("ml-contrast: ML of the full data = ML of the explicit contrasts",
           "[ml-contrast]") {
   MlContrastOff restore;

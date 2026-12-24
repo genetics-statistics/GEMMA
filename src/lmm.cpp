@@ -27,6 +27,7 @@
 #include <bitset>
 #include <cmath>
 #include <cstring>
+#include <algorithm>
 #include <iomanip>
 #include <iostream>
 #include <regex>
@@ -595,48 +596,90 @@ void set_ml_contrast(bool on) {
 bool ml_contrast_on() { return g_ml_contrast; }
 long ml_contrast_null_r() { return g_ml_contrast_null_r.load(); }
 
-// r = n_cvt - rank(W~ on the rows with eigenvalue 0, as zeroed by EigenDecomp_Zeroed):
-// eigenvalues of the Gram matrix of those rows, scaled by the full column norms (the
-// share of each direction's squared norm outside null(K)); below 1e-12 counts as 0.
+// r = the number of directions w = W a of col(W) that K does not see: the generalized
+// eigenvalues mu of (W~' D W~ / d_max, W~' W~), i.e. mu = w'Kw / (d_max w'w), below 1e-8.
+// In exact arithmetic these are the directions of col(W) in null(K) (r = n_cvt - rank of
+// W~ on the rows with eigenvalue != 0). A relative cut, not "eigenvalue == 0": a K read back
+// from a text file (-gk, then -k) is centred only to its printed digits, so null(K) has
+// eigenvalues of order 1e-10, some above EigenDecomp_Zeroed's cut, and the intercept spreads
+// over them; for the ML fit such a direction is still null (lambda d <= 1e5 x 1e-9 d_max).
+// Computed as: column-scaled W~'W~ = V L V' (directions with L < 1e-12 are collinear
+// covariates, left out), then the eigenvalues of L^-1/2 V' (W~'DW~ / d_max) V L^-1/2.
 size_t ml_contrast_drop(const gsl_vector *eval, const gsl_matrix *Uab, size_t n_cvt) {
   if (n_cvt == 0)
     return 0;
   const size_t n = eval->size;
-  bool any_zero = false;
-  for (size_t i = 0; i < n && !any_zero; i++)
-    any_zero = gsl_vector_get(eval, i) < 1e-10;
-  if (!any_zero)
-    return 0;
-  gsl_matrix *G = gsl_matrix_alloc(n_cvt, n_cvt);
-  vector<double> full(n_cvt);
+  double dmax = 0.0, dmin = 0.0;
+  for (size_t i = 0; i < n; i++) {
+    const double d = gsl_vector_get(eval, i);
+    dmax = i == 0 ? d : std::max(dmax, d);
+    dmin = i == 0 ? d : std::min(dmin, d);
+  }
+  const double cut = 1e-8;
+  if (!(dmax > 0.0) || dmin >= cut * dmax)
+    return 0; // K = 0 (lambda plays no part), or no direction K cannot see
+  // Gram matrices (full and K-weighted), columns scaled to unit full norm
+  vector<double> norm(n_cvt);
   for (size_t a = 0; a < n_cvt; a++) {
     const size_t ia = GetabIndex(a + 1, a + 1, n_cvt);
     double s = 0.0;
     for (size_t i = 0; i < n; i++)
       s += gsl_matrix_get(Uab, i, ia);
-    full[a] = s;
+    norm[a] = s > 0.0 ? sqrt(s) : 1.0;
   }
+  gsl_matrix *F = gsl_matrix_alloc(n_cvt, n_cvt), *G = gsl_matrix_alloc(n_cvt, n_cvt);
   for (size_t a = 0; a < n_cvt; a++)
     for (size_t b = a; b < n_cvt; b++) {
       const size_t iab = GetabIndex(a + 1, b + 1, n_cvt);
-      double s = 0.0;
-      for (size_t i = 0; i < n; i++)
-        if (gsl_vector_get(eval, i) >= 1e-10)
-          s += gsl_matrix_get(Uab, i, iab);
-      const double d = sqrt(full[a] * full[b]);
-      const double v = d > 0.0 ? s / d : 0.0;
-      gsl_matrix_set(G, a, b, v);
-      gsl_matrix_set(G, b, a, v);
+      double sf = 0.0, sg = 0.0;
+      for (size_t i = 0; i < n; i++) {
+        const double u = gsl_matrix_get(Uab, i, iab);
+        sf += u;
+        sg += std::max(gsl_vector_get(eval, i), 0.0) / dmax * u;
+      }
+      const double d = norm[a] * norm[b];
+      gsl_matrix_set(F, a, b, sf / d);
+      gsl_matrix_set(F, b, a, sf / d);
+      gsl_matrix_set(G, a, b, sg / d);
+      gsl_matrix_set(G, b, a, sg / d);
     }
-  gsl_vector *ev = gsl_vector_alloc(n_cvt);
-  gsl_eigen_symm_workspace *ws = gsl_eigen_symm_alloc(n_cvt);
-  gsl_eigen_symm(G, ev, ws);
+  gsl_vector *L = gsl_vector_alloc(n_cvt);
+  gsl_matrix *V = gsl_matrix_alloc(n_cvt, n_cvt);
+  gsl_eigen_symmv_workspace *wv = gsl_eigen_symmv_alloc(n_cvt);
+  gsl_eigen_symmv(F, L, V, wv); // F is destroyed
+  gsl_eigen_symmv_free(wv);
+  vector<size_t> keep;
+  for (size_t k = 0; k < n_cvt; k++)
+    if (gsl_vector_get(L, k) >= 1e-12)
+      keep.push_back(k);
   size_t r = 0;
-  for (size_t a = 0; a < n_cvt; a++)
-    if (gsl_vector_get(ev, a) < 1e-12)
-      r++;
-  gsl_eigen_symm_free(ws);
-  gsl_vector_free(ev);
+  if (!keep.empty()) {
+    const size_t m = keep.size();
+    gsl_matrix *M = gsl_matrix_alloc(m, m);
+    for (size_t p = 0; p < m; p++)
+      for (size_t q = p; q < m; q++) {
+        double s = 0.0;
+        for (size_t a = 0; a < n_cvt; a++)
+          for (size_t b = 0; b < n_cvt; b++)
+            s += gsl_matrix_get(V, a, keep[p]) * gsl_matrix_get(G, a, b) *
+                 gsl_matrix_get(V, b, keep[q]);
+        s /= sqrt(gsl_vector_get(L, keep[p]) * gsl_vector_get(L, keep[q]));
+        gsl_matrix_set(M, p, q, s);
+        gsl_matrix_set(M, q, p, s);
+      }
+    gsl_vector *mu = gsl_vector_alloc(m);
+    gsl_eigen_symm_workspace *ws = gsl_eigen_symm_alloc(m);
+    gsl_eigen_symm(M, mu, ws);
+    gsl_eigen_symm_free(ws);
+    for (size_t k = 0; k < m; k++)
+      if (gsl_vector_get(mu, k) < cut)
+        r++;
+    gsl_vector_free(mu);
+    gsl_matrix_free(M);
+  }
+  gsl_vector_free(L);
+  gsl_matrix_free(V);
+  gsl_matrix_free(F);
   gsl_matrix_free(G);
   return r;
 }
