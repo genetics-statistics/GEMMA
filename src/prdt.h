@@ -19,6 +19,7 @@
 #ifndef __PRDT_H__
 #define __PRDT_H__
 
+#include "timing.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
 #include "param.h"
@@ -51,7 +52,7 @@ public:
   size_t ns_total;
   size_t ns_test;
 
-  double time_eigen;
+  Minutes time_eigen;
 
   // Main functions.
   void CopyFromParam(PARAM &cPar);

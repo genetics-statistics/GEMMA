@@ -404,7 +404,10 @@ Key & Meaning & Written by \\
 \multicolumn{3}{@{}l}{\textit{Warnings and time}}\\
 \texttt{WARNING (N times): \ldots} & Each distinct warning of the run (no
   ``='') & runs with warnings \\
-\texttt{total computation time} & Minutes & all runs \\
+\texttt{total computation time} & Minutes of processor time & all runs \\
+\texttt{total wall-clock time} & Elapsed minutes (1.0) & all runs \\
+\texttt{wall-clock time, \ldots} & Elapsed minutes of the step on the line
+  before (1.0), e.g.\ \texttt{wall-clock time, optimization} & as that line \\
 \texttt{time on calculating relatedness matrix} & Minutes & \texttt{-gk}, \texttt{-bslmm 1, 3} \\
 \texttt{time on eigen-decomposition} & Minutes & \texttt{-eigen},
   \texttt{-lmm 1-5}, BSLMM, \texttt{-predict} \\
@@ -430,9 +433,18 @@ and per-phenotype values are in \texttt{prefix.loco.txt} and
 \texttt{pve}/\texttt{vg}/\texttt{ve}/\texttt{beta} lines are replaced by the
 pointer line.
 
-The time lines are processor time (C \texttt{clock()}), summed over all
-threads of the process, not elapsed time. With several threads they are
-larger than the elapsed time, by up to the number of threads: in the S2 test
-(64 threads) the log reported 1,375~minutes of eigen-decomposition for an \texttt{-eigen} run that
-took 45~minutes in all. Use \texttt{/usr/bin/time} or the scheduler's accounting for
-elapsed time.
+The \texttt{time on \ldots} lines and \texttt{total computation time} are
+processor time (C \texttt{clock()}), summed over all threads of the process,
+as in earlier versions (log parsers read them, so they are unchanged). With
+several threads they are larger than the elapsed time, by up to the number of
+threads: in the S2 test (64 threads) a 45-minute \texttt{-eigen} run logged
+1,375~minutes of eigen-decomposition. Since 1.0 each of these lines is followed
+by the elapsed (wall-clock) time of the same step, and the total by the total
+elapsed time:
+\begin{verbatim}
+## total computation time = 0.0213 min
+## total wall-clock time = 0.00412 min
+## computation time break down:
+##      time on eigen-decomposition = 0.00105 min
+##      wall-clock time, eigen-decomposition = 0.00031 min
+\end{verbatim}

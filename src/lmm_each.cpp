@@ -151,7 +151,7 @@ void LmmEach(PARAM &cPar, const gsl_matrix *U, const gsl_vector *eval, const gsl
         vector<SNPINFO>().swap(lmm[j]->snpInfo);
     }
     first.CopyToParam(cPar); // time_UtX; the per-SNP test time of the first phenotype
-    double t_opt = 0;
+    Minutes t_opt;
     for (auto &l : lmm)
       t_opt += l->time_opt;
     cPar.time_opt = t_opt;

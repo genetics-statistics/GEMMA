@@ -19,6 +19,7 @@
 #ifndef __BSLMMDAP_H__
 #define __BSLMMDAP_H__
 
+#include "timing.h"
 #include "param.h"
 #include <gsl/gsl_randist.h>
 // #include <gsl/gsl_rng.h>
@@ -57,9 +58,9 @@ public:
   double h_min, h_max, rho_min, rho_max;
   size_t h_ngrid, rho_ngrid;
 
-  double time_UtZ;
-  double time_Omega;    // Time spent on optimization iterations.
-  double time_Proposal; // Time spent on constructing the
+  Minutes time_UtZ;
+  Minutes time_Omega;    // Time spent on optimization iterations.
+  Minutes time_Proposal; // Time spent on constructing the
                         // proposal distribution for gamma
                         // (i.e., lmm or lm analysis).
 

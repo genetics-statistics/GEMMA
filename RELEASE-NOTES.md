@@ -35,7 +35,10 @@ bug fixes listed here; every change is recorded with its cases in
 * Log files, additive only: a report of the SNPs removed by each filter and per
   chromosome after "number of analyzed SNPs/var" (#278, #266, #234, #267), the number of
   analysed SNPs whose allele1 has frequency above 0.5 (#240, #235, #248), and an
-  end-of-run list of warnings ("## WARNING (N times): ..."). No existing log line changed.
+  end-of-run list of warnings ("## WARNING (N times): ..."), and elapsed time: after
+  "total computation time" and after each "time on ..." line (processor time summed over
+  threads, unchanged) a "total wall-clock time" / "wall-clock time, ..." line with the
+  elapsed minutes of the same step (v10a; v09 decision 9). No existing log line changed.
 
 ### Fixes
 
