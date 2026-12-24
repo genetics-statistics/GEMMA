@@ -14,7 +14,10 @@ Each GEMMA value is
   failed    not accurate and not flagged.
 Tolerances (GEMMA prints 7 significant digits; "unit" = one unit in its last digit):
   se, p_wald, p_lrt, p_score        |g - o| <= 2e-5 |o| + unit (v10a; 1e-4 in v09)
-  beta                              |g - o| <= 1e-4 |o| + unit
+  beta                              |g - o| <= 1e-4 |o| + 1e-5 se + unit (se: the oracle's;
+                                    the se term since v10a A5: GEMMA's lambda is only known to
+                                    the flat interval, which moves beta by a fraction of its se,
+                                    not of beta, so a beta near 0 needs an absolute term)
   logl_H1, null logl               |g - o| <= 1e-6 |o| + unit
   l_remle, l_mle (SNP and null)     g in the oracle's flat interval (log-likelihood within
                                     1e-6 of the global maximum), widened by 1e-6 relative + unit
@@ -67,7 +70,10 @@ def null_values(log):
     return v, flag
 
 
-def accurate(q, gtok, orow):
+BETA_SE_TOL = 1e-5
+
+
+def accurate(q, gtok, orow, se=None):
     try:
         g = float(gtok)
     except ValueError:
@@ -81,7 +87,18 @@ def accurate(q, gtok, orow):
     if q in ('l_remle', 'l_mle'):
         lo, hi = float(orow['flat_lo']), float(orow['flat_hi'])
         return lo * (1 - 1e-6) - u <= g <= hi * (1 + 1e-6) + u
-    return abs(g - o) <= RTOL[q] * abs(o) + u
+    tol = RTOL[q] * abs(o) + u
+    if q == 'beta' and se is not None and se == se:
+        tol += BETA_SE_TOL * se
+    return abs(g - o) <= tol
+
+
+def oracle_se(o, rs):
+    """The oracle's se of SNP rs (None when absent or undefined)."""
+    row = o.get((rs, 'se'))
+    if row is None or row['value'] == 'nan':
+        return None
+    return float(row['value'])
 
 
 def compare(case, outdir, oracle_tsv):
@@ -108,7 +125,7 @@ def compare(case, outdir, oracle_tsv):
             for q in COLUMNS:
                 if (rs, q) not in o:
                     continue
-                ok = accurate(q, r[q], o[(rs, q)])
+                ok = accurate(q, r[q], o[(rs, q)], oracle_se(o, rs))
                 rows.append(status_row(case, rs, q, r[q], o[(rs, q)], ok, st[0] != 'ok',
                                        st[1]))
     return rows
