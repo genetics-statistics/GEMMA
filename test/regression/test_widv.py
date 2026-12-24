@@ -89,6 +89,14 @@ class Widv(GemmaTest):
                         c('widv.txt')], 'gk', check=False)
         self.assertStops(p, '-widv')
 
+    def test_loco_all_stops(self):
+        # -loco all computes its own matrices per chromosome; it does not apply weights
+        p = self.gemma(['-g', c('geno.txt'), '-p', c('pheno.txt'), '-a', c('anno.txt'),
+                        '-loco', 'all', '-lmm', '1', '-widv', c('widv.txt')], 'la',
+                       check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn('-widv', p.stdout)
+
     def test_linear_model_stops(self):
         p = self.gemma(['-g', c('geno.txt'), '-p', c('pheno.txt'), '-a', c('anno.txt'),
                         '-lm', '1', '-widv', c('widv.txt')], 'lm', check=False)
