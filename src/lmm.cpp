@@ -571,6 +571,16 @@ static GEMMA_NO_FP_CONTRACT void lik_weights(const gsl_vector *eval, double l, i
   }
 }
 
+// -ml-contrast (v10b B5.1): stub
+void set_ml_contrast(bool on) { (void)on; }
+bool ml_contrast_on() { return false; }
+size_t ml_contrast_drop(const gsl_vector *eval, const gsl_matrix *Uab, size_t n_cvt) {
+  (void)eval;
+  (void)Uab;
+  (void)n_cvt;
+  return 0;
+}
+
 double LogL_f(double l, void *params) {
   FUNC_PARAM *p = (FUNC_PARAM *)params;
   size_t n_cvt = p->n_cvt;
