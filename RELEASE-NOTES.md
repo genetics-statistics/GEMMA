@@ -149,6 +149,9 @@ bug fixes listed here; every change is recorded with its cases in
   licence) replaces Catch 1.9.7, which no longer compiles with glibc >= 2.34; `make check`
   no longer needs a system Catch (offline/package builds).
 * `test/dev_tests.rb` uses `Minitest::Test` (the `MiniTest` alias is gone in minitest >= 5.19).
+* `make check` fails when a ruby integration test (`test/dev_tests.rb`) fails; their output
+  was piped into `tee`, which hid the exit status. The ruby step is the new target
+  `make ruby-check` (output also in `dev_test.log`).
 * Start-up warning for a known OpenBLAS 0.3.34 bug: on AMD CPUs with AVX-512 (Zen 4/5), forcing
   a kernel without AVX-512 through `OPENBLAS_CORETYPE` crashes OpenBLAS' matrix products;
   workarounds in INSTALL.md (Known issues).
