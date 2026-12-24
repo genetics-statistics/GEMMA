@@ -1,0 +1,23 @@
+##contig=<ID=1>
+##contig=<ID=2>
+#CHROM	POS	ID	REF	ALT
+1	500	ds1	C	T
+1	1500	ds2	C	T
+1	2500	ds3	C	T
+1	3500	ds4	C	T
+1	4500	ds5	C	T
+1	5500	ds6	C	T
+1	6500	ds7	C	T
+1	7500	ds8	C	T
+1	8500	ds9	C	T
+1	9500	ds10	C	T
+2	10500	ds11	C	T
+2	11500	ds12	C	T
+2	12500	ds13	C	T
+2	13500	ds14	C	T
+2	14500	ds15	C	T
+2	15500	ds16	C	T
+2	16500	ds17	C	T
+2	17500	ds18	C	T
+2	18500	ds19	C	T
+2	19500	ds20	C	T
