@@ -1,0 +1,1 @@
+n = 100, h2 = 0.5, residual weights in [0.5, 3] (-widv)
