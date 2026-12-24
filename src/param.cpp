@@ -41,6 +41,7 @@
 #include "gemma.h"
 #include "gemma_io.h"
 #include "mathfunc.h"
+#include "vcf.h"
 #include "param.h"
 #include "lmm.h" // LMM_BATCH_SIZE
 #include "fastblas.h"
@@ -134,7 +135,7 @@ PARAM::PARAM(void)
       rho_scale(-1), logp_min(0.0), logp_max(0.0), logp_scale(-1), h_ngrid(10),
       rho_ngrid(10), s_min(0), s_max(300), w_step(100000), s_step(1000000),
       r_pace(10), w_pace(1000), n_accept(0), n_mh(10), geo_mean(2000.0),
-      randseed(-1), window_cm(0), window_bp(0), window_ns(0), n_block(200), n_threads(0), n_blas_threads(0), mem_limit(0), kbin(false), checks_file(false),
+      randseed(-1), window_cm(0), window_bp(0), window_ns(0), n_block(200), n_threads(0), n_blas_threads(0), mem_limit(0), kbin(false), checks_file(false), vcf_haploid(1), vcf_pass(false),
       snp_block(0), n_each(false), n_option(false),
       error(false), ni_subsample(0), n_cvt(1), n_cat(0), n_vc(1),
       time_total(0.0), time_G(0.0), time_eigen(0.0), time_UtX(0.0),
@@ -567,6 +568,10 @@ void PARAM::ReadFiles(void) {
 void PARAM::CheckParam(void) {
   struct stat fileInfo;
   string str;
+
+  // VCF/BCF input (v09): converted to temporary BIMBAM files, then checked as -g/-a
+  if (!file_vcf.empty())
+    vcf_to_bimbam(*this);
 
   // Check parameters.
   if (k_mode != 1 && k_mode != 2) {

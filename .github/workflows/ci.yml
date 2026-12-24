@@ -141,3 +141,41 @@ jobs:
         name: golden-output-${{ github.job }}-${{ matrix.name }}
         path: test/golden/output
         if-no-files-found: ignore
+
+  # VCF/BCF input (v09): built with htslib (make WITH_HTSLIB=1). Runs the VCF regression
+  # tests (including BCF and tabix-indexed files) and the golden VCF cases (the PLINK and
+  # BIMBAM golden cases from VCF, VCF.gz and BCF, against the 0.98.5 references).
+  vcf-htslib:
+    name: vcf-htslib (ubuntu-gcc)
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libopenblas-dev libgsl-dev zlib1g-dev libhts-dev bcftools tabix python3
+
+    - name: make WITH_HTSLIB=1
+      run: make -j4 WITH_HTSLIB=1
+
+    - name: htslib in --version
+      run: ./bin/gemma --version | grep '^htslib [0-9]'
+
+    - name: VCF regression tests
+      env:
+        OPENBLAS_NUM_THREADS: 1
+      run: GEMMA=bin/gemma python3 -B -m unittest discover -s test/regression -p 'test_vcf.py' -v
+
+    - name: Golden VCF cases
+      env:
+        OPENBLAS_NUM_THREADS: 1
+      run: python3 -B test/golden/vcf_golden.py --gemma bin/gemma --out test/golden/output_vcf
+
+    - name: Keep VCF golden outputs on failure
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: golden-output-vcf
+        path: test/golden/output_vcf
+        if-no-files-found: ignore

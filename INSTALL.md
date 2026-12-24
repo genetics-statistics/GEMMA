@@ -19,6 +19,10 @@ has the following dependencies:
 * blas/openblas
 * lapack
 * zlib
+* optional: htslib >= 1.10 (MIT/Expat licence) for VCF/BCF input (`-vcf`); build with
+  `make WITH_HTSLIB=1` (found with `pkg-config htslib`, or set `HTSLIB_INCLUDE_PATH` and
+  `HTSLIB_LIB_PATH`). Debian/Ubuntu: `libhts-dev`; Bioconda/conda-forge: `htslib`; Guix:
+  `htslib`. Without it GEMMA builds and runs as before and `-vcf` stops with an error.
 
 See below for installation on Guix.
 
@@ -78,7 +82,11 @@ the CI [workflow](.github/workflows/ci.yml)) and run
 
 	make -j 4
 
-(the -j switch builds on 4 cores).
+(the -j switch builds on 4 cores). For VCF/BCF input (`-vcf`) add `WITH_HTSLIB=1`:
+
+	make -j 4 WITH_HTSLIB=1
+
+`./bin/gemma --version` shows the htslib version (or "not built in").
 
 	time make check
 

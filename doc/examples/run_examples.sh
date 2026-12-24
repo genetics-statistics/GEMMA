@@ -129,6 +129,19 @@ show checks '# output/BXD_checks.checks.txt: header and the first 3 rows that ar
 { head -1 output/BXD_checks.checks.txt; awk -F'\t' 'NR > 1 && $4 != "ok"' output/BXD_checks.checks.txt | head -3; } |
   wrap108 >> "$OUT/checks.txt"
 
+# 13. VCF input (-vcf, needs a GEMMA built with make WITH_HTSLIB=1)
+if "$G" --version | grep -q '^htslib [0-9]'; then
+  python3 "$ROOT/doc/examples/make_example_vcf.py" mouse_hs1940 mouse_hs1940.vcf.gz mouse_hs1940.ids.txt
+  ex vcf 'gemma -vcf mouse_hs1940.vcf.gz -ids mouse_hs1940.ids.txt -p mouse_hs1940.pheno.txt -gk 1 -o mouse_vcf'
+  ex vcf 'gemma -vcf mouse_hs1940.vcf.gz -ids mouse_hs1940.ids.txt -p mouse_hs1940.pheno.txt -n 1 -k output/mouse_vcf.cXX.txt -lmm 4 -o mouse_vcf_lmm'
+  screen vcf '^## (VCF|number of analyzed|checks: [0-9])'
+  show vcf '# output/mouse_vcf_lmm.assoc.txt (first 3 rows)'
+  headn vcf output/mouse_vcf_lmm.assoc.txt 4
+  ex vcf 'gemma -bfile mouse_hs1940 -n 1 -k output/mouse_vcf.cXX.txt -lmm 4 -o mouse_bfile_lmm'
+  if cmp -s output/mouse_vcf_lmm.assoc.txt output/mouse_bfile_lmm.assoc.txt; then r=identical; else r=different; fi
+  show vcf "# output/mouse_vcf_lmm.assoc.txt and output/mouse_bfile_lmm.assoc.txt: $r"
+fi
+
 # 11. Help for the thread and memory options
 ex help 'gemma -h 8'
 # each entry: the option's line and its continuation lines (indented by 20+ spaces)

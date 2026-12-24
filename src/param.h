@@ -232,6 +232,11 @@ public:
   size_t mem_limit;   // -mem-limit (v08): bytes; 0 = none (default block budget)
   bool kbin;          // -kbin (v08): write the relatedness matrix as a binary file
   bool checks_file;   // -checks (v09): write prefix.checks.txt next to each *.assoc.txt
+  // VCF/BCF input (v09, vcf.h): -vcf, -ids, -vcf-field, -vcf-haploid, -vcf-pass
+  string file_vcf, file_ids, vcf_field;
+  int vcf_haploid;
+  bool vcf_pass;
+  vector<string> vcf_log; // summary lines for the log
   size_t snp_block;   // genotype block (SNPs) of LMM/mvLMM/LOCO; 0 = not set (v08)
   bool n_each;        // -n-each (v08): univariate LMM for each phenotype in p_column
   bool n_option;      // -n given (for the -n-each check)

@@ -1666,6 +1666,16 @@ compiler, GSL and OpenBLAS that GEMMA was built with.
 \item  \textcolor{red}{-loco-gk  [num]}     \quad           with -loco all: relatedness matrix type, 1: centred, as -gk 1 (default); 2: standardised, as -gk 2 (new in 1.0)
 \end{itemize}
 %
+\textcolor{blue}{VCF and BCF Input Options (new in 1.0; GEMMA built with make WITH\_HTSLIB=1)}
+%
+\begin{itemize}
+\item  \textcolor{red}{-vcf [filename]}     \quad           VCF, bgzipped VCF or BCF genotypes; allele1 is ALT; the value is FORMAT/DS if the header defines it (and the record has it), else GT; multi-allelic, symbolic and monomorphic records are skipped; chromosomes and positions come from the records (-a is an error); requires -ids and -p (Section~\ref{sec:guide-vcf})
+\item  \textcolor{red}{-ids [filename|vcf]}     \quad           with -vcf: one VCF sample ID per phenotype row, in the row order of -p and -c; vcf: the phenotype rows are the VCF samples in header order
+\item  \textcolor{red}{-vcf-field [DS|GT]}     \quad           with -vcf: read FORMAT/DS or FORMAT/GT (default: DS if defined, else GT)
+\item  \textcolor{red}{-vcf-haploid [1|2]}     \quad           with -vcf: haploid calls as 0/1 ALT copies (default) or 0/2
+\item  \textcolor{red}{-vcf-pass}     \quad           with -vcf: use only records with FILTER PASS or . (default: all records)
+\end{itemize}
+%
 \textcolor{blue}{Threads and Memory Options (new in 1.0)}
 %
 \begin{itemize}

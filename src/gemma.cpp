@@ -52,6 +52,7 @@ extern "C" {
 #include "bslmm.h"
 #include "bslmmdap.h"
 #include <csignal> // for gsl_error_handler
+#include "vcf.h"
 #include "checks.h"
 #include "gemma.h"
 #include "gemma_io.h"
@@ -221,6 +222,7 @@ void GEMMA::PrintVersion(void) {
        << __GNUC_PATCHLEVEL__ << endl;
 #endif
   cout << "GSL " << GSL_VERSION << endl;
+  cout << "htslib " << (vcf_supported() ? htslib_version_string() : "not built in (-vcf not available)") << endl;
 #if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
   cout << "OpenBLAS" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
 #endif
@@ -438,6 +440,32 @@ void GEMMA::PrintHelp(size_t option) {
     cout << "          missing value: -9" << endl;
     cout << "          effect allele (allele1): .bim column 5; genotypes count its "
             "copies"
+         << endl;
+    cout << " -vcf      [filename]     "
+         << " VCF, bgzipped VCF or BCF genotypes (needs a GEMMA built with htslib,"
+         << endl;
+    cout << "                          "
+         << " make WITH_HTSLIB=1). allele1 = ALT; value FORMAT/DS if the header"
+         << endl;
+    cout << "                          "
+         << " defines it, else GT; multi-allelic, symbolic and monomorphic records"
+         << endl;
+    cout << "                          "
+         << " skipped; CHROM/POS from the records (no -a). Requires -ids and -p" << endl;
+    cout << " -ids      [filename|vcf] "
+         << " with -vcf: one VCF sample ID per phenotype row, in the row order of -p"
+         << endl;
+    cout << "                          "
+         << " and -c; vcf: the phenotype rows are the VCF samples in header order"
+         << endl;
+    cout << " -vcf-field [DS|GT]       "
+         << " with -vcf: read FORMAT/DS or FORMAT/GT (default: DS if defined, else GT)"
+         << endl;
+    cout << " -vcf-haploid [1|2]       "
+         << " with -vcf: haploid calls (e.g. male X) as 0/1 ALT copies (default) or 0/2"
+         << endl;
+    cout << " -vcf-pass                "
+         << " with -vcf: use only records with FILTER PASS or . (default: all records)"
          << endl;
     cout << " -g        [filename]     "
          << " specify input BIMBAM mean genotype file name" << endl;
@@ -1918,6 +1946,28 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
         gemma_fatal("-mem-limit needs a size such as 8G, 512M or 2 (GB), got '" + str + "'");
       ++i;
       cPar.mem_limit = (size_t)(v * unit);
+    } else if (strcmp(argv[i], "-vcf") == 0) {
+      if (argv[i + 1] == NULL || argv[i + 1][0] == '-')
+        gemma_fatal("-vcf needs a VCF or BCF file name");
+      cPar.file_vcf = argv[++i]; // v09 (vcf.h)
+    } else if (strcmp(argv[i], "-ids") == 0) {
+      if (argv[i + 1] == NULL || argv[i + 1][0] == '-')
+        gemma_fatal("-ids needs a file of sample IDs, or vcf");
+      cPar.file_ids = argv[++i];
+    } else if (strcmp(argv[i], "-vcf-field") == 0) {
+      str = argv[i + 1] == NULL ? "" : argv[i + 1];
+      if (str != "DS" && str != "GT")
+        gemma_fatal("-vcf-field needs DS or GT, got '" + str + "'");
+      cPar.vcf_field = str;
+      ++i;
+    } else if (strcmp(argv[i], "-vcf-haploid") == 0) {
+      str = argv[i + 1] == NULL ? "" : argv[i + 1];
+      if (str != "1" && str != "2")
+        gemma_fatal("-vcf-haploid needs 1 (haploid calls 0/1) or 2 (0/2), got '" + str + "'");
+      cPar.vcf_haploid = atoi(str.c_str());
+      ++i;
+    } else if (strcmp(argv[i], "-vcf-pass") == 0) {
+      cPar.vcf_pass = true;
     } else if (strcmp(argv[i], "-checks") == 0) {
       cPar.checks_file = true; // v09: prefix.checks.txt (output checks per SNP)
     } else if (strcmp(argv[i], "-kbin") == 0) {
@@ -3600,6 +3650,8 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
   outfile << "## GCC version      = " << __GNUC__ << "." << __GNUC_MINOR__ << "." << __GNUC_PATCHLEVEL__ << endl;
   #endif
   outfile << "## GSL Version      = " << GSL_VERSION << endl;
+  if (vcf_supported())
+    outfile << "## htslib           = " << htslib_version_string() << endl; // v09
   // outfile << "## Eigen Version    = " << EIGEN_WORLD_VERSION << "." << EIGEN_MAJOR_VERSION << "." << EIGEN_MINOR_VERSION << endl;
 #ifdef OPENBLAS
 
@@ -4008,6 +4060,8 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
     warning_msg(msg.str()); // written to the log by the summary below
   }
 
+  for (const auto &s : cPar.vcf_log) // -vcf (v09)
+    outfile << "## " << s << endl;
   write_checks_summary(outfile); // output checks (v09)
 
   if (warning_count() > 0) {
