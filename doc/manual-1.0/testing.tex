@@ -73,7 +73,22 @@ likelihood with two local maxima. Each value GEMMA prints is
   (Section~\ref{sec:guide-checks}) flagged that SNP; or
 \item \emph{failed}: not accurate and not flagged.
 \end{itemize}
-ORACLE_RESULTS
+On the final 1.0 code, all 3,244 values of the 21 cases are accurate or
+flagged, and none failed: 2,945 are accurate and 299 flagged, all of them in
+two cases. In \texttt{pheno\_shift} (the phenotype plus $10^6$) and
+\texttt{near\_collinear\_cov} (a covariate that repeats another up to
+$10^{-7}$), GEMMA's double-precision projections lose about 12 of their 16
+digits, and $\lambda$ and the $p$ values are wrong in the second or third
+digit. The output checks flag every result of such a fit
+(``numerical conditioning'', Section~\ref{sec:guide-checks}); with the mean
+subtracted from the phenotype, or with the covariate replaced by its
+difference from the other one (the same model), all values are accurate. The
+tests also found two errors that are fixed in 1.0: a phenotype on a tiny
+scale ($10^{-8}$) gave $\lambda$ at its lower bound (the lower limit for
+$\by^T\bP\by$ was absolute; it is now relative), and a covariate file with
+only the intercept column stopped with ``input domain error''. The global maximum of the likelihood was found in every case,
+including one with two local maxima of similar height and the many SNPs
+whose ML likelihood has a second local maximum at \texttt{-lmax}.
 The reference values of all cases are stored in the source tree, and
 \texttt{make oracle-check} (run by the CI) compares GEMMA with them without
 \texttt{mpmath}.

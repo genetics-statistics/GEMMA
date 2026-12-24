@@ -204,6 +204,16 @@ Goal: substantially faster on realistic data, with identical results.
       multivariate fit (ASan build, -Og) fails in `LUDecomp` ("output range error") on 8 of 12 small
       simulated fixtures (n = 60; release build: 1 of 12), in v07 and v08 alike. Investigate
       the optimiser's sensitivity to floating-point contraction/ordering after 1.0.
+- [ ] Numerical conditioning of the LMM projections (found by the v09 high-precision tests):
+      a phenotype with a large mean (y + 1e6) or nearly collinear covariates loses ~12 of 16
+      digits in `CalcPab` (errors of 1e-2 in lambda and p). 1.0 flags these fits (output
+      checks, "numerical conditioning"). A fix that changes no model: centre y when W has
+      the intercept, and orthogonalise W (QR) before the rotation; it changes the last digits
+      of every default output, so it needs Xiang's approval (and new golden references).
+- [ ] Log time lines are processor time (`clock()`, summed over threads), not elapsed time
+      (S2, 64 threads: "time on eigen-decomposition = 1375 min" for a 45-minute run;
+      documented in the manual in v09). Report elapsed time (`omp_get_wtime` or
+      `std::chrono::steady_clock`), perhaps with CPU time next to it; changes log values only.
 
 ## Decisions waiting for Xiang (summary)
 
