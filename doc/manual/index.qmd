@@ -186,4 +186,4 @@ For relatedness matrix calculation, because missingness and minor allele frequen
 given SNP are calculated based on analyzed individuals (i.e. individuals with no missing
 phenotypes and no missing covariates), if all individuals have missing phenotypes, then
 no SNP and no individuals will be included in the analysis and the estimated relatedness
-matrix will be full of "nan\"s.
+matrix will be full of "nan"s.

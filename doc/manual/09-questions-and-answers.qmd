@@ -20,11 +20,11 @@ and obtaining predicted values. Therefore, one should combine individuals in the
 training set and test set into a single phenotype and genotype file before running
 GEMMA. Specifically, in the phenotype file, one should label individuals in the training
 set with the true phenotype values, and label individuals in the test set as missing
-(e.g. "NA\"). Then, one can fit BSLMM with the files as BSLMM only uses individuals with
+(e.g. "NA"). Then, one can fit BSLMM with the files as BSLMM only uses individuals with
 non-missing phenotypes (i.e. individuals in the training set). Afterwards, one can
-obtain predicted values using the "-predict\" option on the same files, and the
+obtain predicted values using the "-predict" option on the same files, and the
 predicted values will be obtained only for individuals with missing phenotypes (i.e.
-individuals in the test set). Notice that the software will still output "NA\" for
+individuals in the test set). Notice that the software will still output "NA" for
 individuals with non-missing phenotypes so that the number of individuals in the output
 prefix.prdt.txt file will match the total sample size. Please refer to the GWAS sample
 data set and some demo scripts included with the GEMMA source code for detailed

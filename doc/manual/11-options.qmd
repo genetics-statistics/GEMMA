@@ -77,10 +77,10 @@ compiler, GSL and OpenBLAS that GEMMA was built with.
 - [-pace \[num\]]{style="color: red"} specify terminal display update pace (default
   1000).
 
-- [-o \[prefix\]]{style="color: red"} specify output file prefix (default "result\")
+- [-o \[prefix\]]{style="color: red"} specify output file prefix (default "result")
 
 - [-outdir \[path\]]{style="color: red"} specify output directory path (default
-  "./output/\")
+  "./output/")
 
 - [-silence]{style="color: red"} silent terminal display (also --quiet)
 

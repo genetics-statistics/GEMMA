@@ -29,7 +29,7 @@ ped files using the following command:
 
 For the \*.fam file, GEMMA only reads the second column (individual id) and the sixth
 column (phenotype). One can specify a different column as the phenotype column by using
-"-n \[num\]\", where \"-n 1\" uses the original sixth column as phenotypes, and "-n 2\"
+"-n \[num\]", where "-n 1" uses the original sixth column as phenotypes, and "-n 2"
 uses the seventh column, and so on and so forth.
 
 GEMMA counts the copies of the allele in column 5 of the \*.bim file (PLINK's A1
@@ -40,7 +40,7 @@ writes the minor allele in column 5, but not always, and GEMMA does not recode i
 (Section [-@sec-guide-alleles]).
 (GEMMA version 0.92 and before treated the allele in column 6 as the effect allele.)
 
-GEMMA will read the phenotypes as provided and will recognize either "-9\" or "NA\" as
+GEMMA will read the phenotypes as provided and will recognize either "-9" or "NA" as
 missing phenotypes. If the phenotypes in the \*.fam file are disease status, one is
 recommended to label controls as 0 and cases as 1, as the results will have better
 interpretation. For example, the predicted values from a linear BSLMM can be directly
@@ -90,10 +90,10 @@ file from IMPUTE genotype files\
 
 Notice that one may need to manually input the two quote symbols ' . Depending on the
 terminal, a direct copy/paste of the above line may result in "-bash: syntax error near
-unexpected token '(' \" errors.
+unexpected token '('" errors.
 
 Finally, the mean genotype file can accommodate values other than SNP genotypes. One can
-use the "-notsnp\" option to disable the minor allele frequency cutoff and to use any
+use the "-notsnp" option to disable the minor allele frequency cutoff and to use any
 numerical values as covariates.
 
 ### Phenotype File
@@ -112,8 +112,8 @@ with five individuals and one phenotype is as follows:
     3.3
 
 One can include multiple phenotypes as multiple columns in the phenotype file, and
-specify a different column for association tests by using "-n \[num\]\", where "-n 1\"
-uses the original first column as phenotypes, and "-n 2\" uses the second column, and so
+specify a different column for association tests by using "-n \[num\]", where "-n 1"
+uses the original first column as phenotypes, and "-n 2" uses the second column, and so
 on and so forth. An example phenotype file with five individuals and three phenotypes is
 as follows:
 
@@ -146,7 +146,7 @@ file with four SNPs is as follows:
     rs4, 5430, 1
 
 If an annotation file is not provided, the SNP information columns in the output file
-for association tests will have "-9\" as missing values.
+for association tests will have "-9" as missing values.
 
 ## Relatedness Matrix File Format
 
@@ -167,7 +167,7 @@ An example relatedness matrix file with three individuals is as follows:
     -0.0227  0.3032  -0.0253
     0.0103  -0.0253   0.3531
 
-The second relatedness matrix format is a three column "id id value\" format, where the
+The second relatedness matrix format is a three column "id id value" format, where the
 first two columns show two individual id numbers, and the third column shows the
 relatedness value between these two individuals. Individual ids are not required to be
 in the same order as in the \*.fam file, and relatedness values not listed in the
@@ -182,9 +182,9 @@ the same three individuals above is shown below:
     id3  id3  0.3531
 
 As BIMBAM mean genotype files do not provide individual id, the second format only works
-with the PLINK binary ped format. One can use "-km \[num\]\" to choose which format to
-use, i.e. use "-km 1\" or "-km 2\" to accompany PLINK binary ped format, and use "-km
-1\" to accompany BIMBAM format.
+with the PLINK binary ped format. One can use "-km \[num\]" to choose which format to
+use, i.e. use "-km 1" or "-km 2" to accompany PLINK binary ped format, and use "-km
+1" to accompany BIMBAM format.
 
 GEMMA 1.0 can also write and read the relatedness matrix as a binary file (option
 `-kbin`; Section [-@sec-guide-kbin]), which holds the lower triangle of the $n\times n$ matrix
@@ -201,7 +201,7 @@ column of $n_{a}$ elements, with each element corresponds to an eigen value. The
 vector file contains a $n_a\times n_a$ matrix, with each column corresponds to an eigen
 vector. The eigen vector in the $i$th column of the eigen vector file should correspond
 to the eigen value in the $i$th row of the eigen value file. Both files can be generated
-from the original relatedness matrix file by using the "-eigen \" option in GEMMA.
+from the original relatedness matrix file by using the "-eigen " option in GEMMA.
 Notice that $n_a$ represents the number of analyzed individuals, which may be smaller
 than the number of total individuals $n$.
 
