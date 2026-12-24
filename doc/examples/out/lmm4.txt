@@ -51,6 +51,12 @@ chr     rs      ps      n_miss  allele1 allele0 af      beta    se      logl_H1 
    e.g. analysed individuals 359 and 450: duplicated samples, clones or individuals of the same inbred str \
   ain. If they are duplicates, keep one of each pair (#72).
 **** INFO: Done.
+## checks: relatedness matrix: ok (1410 x 1410)
+## checks: eigenvalues of the relatedness matrix: ok (1410 values, largest 27.7189, smallest -3.91938e-18)
+## checks: numerical conditioning: ok (condition number of W'W 1, y'y / y'P_W y 1)
+## checks: null model lambda (REML): ok (4.32887)
+## checks: null model lambda (ML): ok (4.34046)
+## checks: 10,768 SNPs; ok 10,768; flagged 0; failed 0
 
 # output/mouse_hs1940_CD8_lmm.log.txt (null model)
 ##   threads        = 1
@@ -63,3 +69,5 @@ chr     rs      ps      n_miss  allele1 allele0 af      beta    se      logl_H1 
 ## vg estimate in the null model = 1.47657
 ## ve estimate in the null model = 0.341097
 ## beta estimate in the null model =   -1.18575e-16
+## checks: null model lambda (REML): ok (4.32887)
+## checks: null model lambda (ML): ok (4.34046)

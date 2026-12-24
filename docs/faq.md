@@ -78,6 +78,17 @@ themselves do not change. Add `-checks` to get the status of each SNP in
 `prefix.checks.txt`. The manual's section "Output checks" lists the rules and
 what to do.
 
+## How do I analyse a VCF or BCF file?
+
+Build GEMMA with htslib (`make WITH_HTSLIB=1`; `gemma --version` then shows
+`htslib`) and give the file with `-vcf`, the phenotypes with `-p` and, with
+`-ids`, the VCF sample ID of each phenotype row (one per line, in row order;
+`-ids vcf` if the phenotype rows are the VCF samples in header order). The
+counted allele is ALT; GEMMA reads FORMAT/DS if the header defines it, else
+GT. Split multi-allelic records first (`bcftools norm -m-`). For large data
+sets PLINK files are faster. The manual's section "VCF and BCF input" has the
+details.
+
 ## GEMMA stops: "the null model (without SNPs) could not be fitted"
 
 Every SNP test depends on the null model, so GEMMA 1.0 stops when it cannot be
