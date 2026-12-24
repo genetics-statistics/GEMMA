@@ -42,6 +42,19 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### Fixes
 
+* Residual weights `-widv` (v10a A5, `needs-xiang`; changes `-widv` results): the model is
+  Var(y) = tau^-1 (lambda K + D), D = diag(w) (a high weight = a high residual variance).
+  GEMMA whitened K (K* = D^-1/2 K D^-1/2) but multiplied the rows of its eigenvectors by
+  sqrt(w_i) instead of dividing, so the rotated data were correlated and every `-widv`
+  result was wrong unless all weights were equal. Now the rotation is (D^-1/2 U)'
+  (unit test: the rotated covariance is lambda E + I; three weighted cases in the
+  high-precision reference). A weight of 0 or below stopped nothing and silently dropped the
+  individual; it is now an `ERROR:` (NA still leaves the individual out). `-widv` with
+  `-gk`, `-eigen`, `-d/-u`, `-lm`, BSLMM, `-vc` and other modes that do not use the weights
+  now stops with an `ERROR:` instead of ignoring them (with `-d/-u` the weights were never
+  applied). The help examples used `-weight`, which is not an option; they use `-widv`.
+  Runs without `-widv` are unchanged.
+
 * Phenotypes on a tiny scale (v09, `needs-xiang`): the univariate LMM clamped y'Py at 1e-8
   (absolute) in the log-likelihoods, so a phenotype with y'Py below 1e-8 (e.g. values of
   order 1e-4 or smaller) got a flat likelihood, lambda at l_min and wrong tests. The floor

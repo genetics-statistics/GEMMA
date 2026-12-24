@@ -316,6 +316,28 @@ In 1.0, \texttt{-loco <chr>} with PLINK input leaves the chromosome out as it
 does with BIMBAM input (this did not work in 0.98.5), and \texttt{-loco <chr>}
 for a chromosome without tested SNPs stops with an error.
 
+\subsection{Residual weights (\texttt{-widv})}
+\label{sec:guide-widv}
+
+\texttt{-widv FILE} gives every individual a residual variance factor $w_i$ (one
+positive value per row, in the order of the phenotype file; \texttt{NA} leaves the
+individual out): $\mathrm{Var}(\by) = \tau^{-1}(\lambda \bK + \bD)$ with
+$\bD = \mathrm{diag}(w_i)$, so a high weight means a noisy observation. A typical use is
+strain means of $r_i$ replicates, with $w_i = 1/r_i$. GEMMA whitens the model:
+$\bK^* = \bD^{-1/2}\bK\bD^{-1/2}$ is eigendecomposed, $\bK^* = \bU\bE\bU^T$, and the
+phenotypes, covariates and genotypes are rotated with $(\bD^{-1/2}\bU)^T$. The
+log-likelihoods are those of the whitened data (they differ from the full-data ones by
+the constant $-\frac{1}{2}\sum_i \log w_i$, which cancels in the likelihood ratio test).
+The weights are used by \texttt{-lmm 1}--\texttt{5} and \texttt{9} with \texttt{-k}
+(univariate and multivariate LMM, \texttt{-gxe}, \texttt{-n-each}, \texttt{-loco}
+\emph{chr}); \texttt{-gk}, \texttt{-eigen}, \texttt{-d}/\texttt{-u}, \texttt{-lm},
+BSLMM, \texttt{-vc} and \texttt{-loco all} stop with an error instead of ignoring them.
+
+\emph{Results changed in 1.0 (bug fix).} Up to 0.98.5 the rows of $\bU$ were multiplied
+by $\sqrt{w_i}$ instead of divided, so the rotated data were not independent and every
+\texttt{-widv} result was wrong unless all weights were equal; a weight of 0 or below
+silently dropped the individual (now an error).
+
 \subsection{Many phenotypes (\texttt{-n-each})}
 \label{sec:guide-neach}
 % -n-each: pending Xiang's approval (needs-xiang, v08 task 2).

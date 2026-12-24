@@ -22,18 +22,13 @@
 
 #include "widv.h"
 
-// v10a: moved here from gemma.cpp (behaviour of v0.98.5, refactor only)
+// The weights are positive (PARAM::CopyWeight stops on a weight <= 0 or not finite).
 void widv_whiten_kinship(gsl_matrix *K, const gsl_vector *w) {
   for (size_t i = 0; i < K->size1; i++) {
     const double wi = gsl_vector_get(w, i);
     for (size_t j = i; j < K->size2; j++) {
       const double wj = gsl_vector_get(w, j);
-      double d = gsl_matrix_get(K, i, j);
-      if (wi <= 0 || wj <= 0) {
-        d = 0;
-      } else {
-        d /= std::sqrt(wi * wj);
-      }
+      const double d = gsl_matrix_get(K, i, j) / std::sqrt(wi * wj);
       gsl_matrix_set(K, i, j, d);
       if (j != i) {
         gsl_matrix_set(K, j, i, d);
@@ -42,15 +37,11 @@ void widv_whiten_kinship(gsl_matrix *K, const gsl_vector *w) {
   }
 }
 
+// v10a fix: the rows are divided by sqrt(w_i); v0.98.5 multiplied them, so the rotated
+// covariance was not diagonal and every -widv result was wrong (except for equal weights).
 void widv_scale_eigenvectors(gsl_matrix *U, const gsl_vector *w) {
   for (size_t i = 0; i < U->size1; i++) {
-    double wi = gsl_vector_get(w, i);
-    if (wi <= 0) {
-      wi = 0;
-    } else {
-      wi = std::sqrt(wi);
-    }
     gsl_vector_view Urow = gsl_matrix_row(U, i);
-    gsl_vector_scale(&Urow.vector, wi);
+    gsl_vector_scale(&Urow.vector, 1.0 / std::sqrt(gsl_vector_get(w, i)));
   }
 }

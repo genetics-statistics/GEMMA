@@ -400,11 +400,11 @@ void GEMMA::PrintHelp(size_t option) {
     cout << " to fit a univariate linear mixed model with different residual "
             "weights for different individuals: "
          << endl;
-    cout << "         ./gemma -bfile [prefix] -weight [filename] -k [filename] "
+    cout << "         ./gemma -bfile [prefix] -widv [filename] -k [filename] "
             "-lmm [num] -o [prefix]"
          << endl;
     cout << "         ./gemma -g [filename] -p [filename] -a [filename] "
-            "-weight [filename] -k [filename] -lmm [num] -o [prefix]"
+            "-widv [filename] -k [filename] -lmm [num] -o [prefix]"
          << endl;
     cout << " to fit a multivariate linear mixed model: " << endl;
     cout << "         ./gemma -bfile [prefix] -k [filename] -lmm [num] -n "
@@ -511,7 +511,9 @@ void GEMMA::PrintHelp(size_t option) {
          << "as weights for residuals---each weight corresponds to an "
          << "individual, in which a high weight corresponds to high "
          << "residual error variance for this individual (similar in "
-	 << "format to phenotype file)"
+         << "format to phenotype file): Var(e_i) proportional to w_i; NA leaves the "
+         << "individual out. Used by -lmm 1-5 and 9 with -k (univariate and "
+         << "multivariate LMM, -gxe, -n-each); other analyses stop with an error"
          << endl;
     cout << "          format: variable for individual 1" << endl;
     cout << "                  variable for individual 2" << endl;
