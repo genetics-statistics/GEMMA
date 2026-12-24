@@ -8,7 +8,8 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
 
 - New references (no earlier ones): `-lmm 4` on BXD with covariates and residual weights
   (test/golden/data/bxd_widv.txt: 1/replicates, 1-10 replicates, seed 20261224) and the
-  two-trait mvLMM on the mouse HS subset (test/golden/data/mouse_widv.txt: log-normal).
+  two-trait mvLMM on the mouse HS subset (test/golden/data/mouse_widv.txt: log-normal,
+  400 rows for the 400 individuals of -nind 400).
 - Written by the fixed build (fix/widv-rotation) on the reference toolchain at 1 thread.
   v0.98.5 gives different values for both (wrong rotation: rows of U times sqrt(w_i)
   instead of divided); the univariate values agree with the high-precision reference on

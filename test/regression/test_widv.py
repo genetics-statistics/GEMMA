@@ -58,19 +58,29 @@ class Widv(GemmaTest):
             for x, y in zip(a[1:], b[1:]):
                 self.assertAlmostEqual(float(x[j]), float(y[j]), delta=1e-5 * abs(float(x[j])) + 1e-12)
 
+    def two_phenotypes(self):
+        # the case's phenotype and a shifted, noisy copy (keeps the NA rows)
+        rows = []
+        for i, v in enumerate(open(c('pheno.txt')).read().split()):
+            rows.append('%s\t%s' % (v, v if v == 'NA' else '%.6f' % (float(v) * 0.7 + 0.01 * i)))
+        self.write('p2.txt', '\n'.join(rows))
+        return self.path('p2.txt')
+
     def test_n_each_matches_single_runs(self):
-        base = self.lmm_args()
-        self.gemma(base + ['-lmm', '1', '-n', '1', '-widv', c('widv.txt')], 'one')
-        self.gemma(base + ['-lmm', '1', '-n-each', '1', '-widv', c('widv.txt')], 'each')
-        self.assertEqual(self.output('one', '.assoc.txt'), self.output('each', '.p1.assoc.txt'))
+        # (-n-each with one column writes no .pN suffix, so use two columns)
+        p2 = self.two_phenotypes()
+        base = ['-g', c('geno.txt'), '-p', p2, '-c', c('cov.txt'), '-a', c('anno.txt'),
+                '-k', self.kin(), '-lmm', '1', '-widv', c('widv.txt')]
+        self.gemma(base + ['-n-each', '1', '2'], 'each')
+        for n in ('1', '2'):
+            self.gemma(base + ['-n', n], 'one' + n)
+            self.assertEqual(self.output('one' + n, '.assoc.txt'),
+                             self.output('each.p' + n, '.assoc.txt'), 'phenotype ' + n)
 
     def test_mvlmm_runs_with_weights(self):
-        # two phenotype columns: the case's phenotype and a shifted, noisy copy
-        y = open(c('pheno.txt')).read().split()
-        self.write('p2.txt', '\n'.join('%s\t%.6f' % (v, float(v) * 0.7 + 0.01 * i)
-                                       for i, v in enumerate(y)))
+        p2 = self.two_phenotypes()
         k = self.kin()
-        p = self.gemma(['-g', c('geno.txt'), '-p', self.path('p2.txt'), '-a', c('anno.txt'),
+        p = self.gemma(['-g', c('geno.txt'), '-p', p2, '-a', c('anno.txt'),
                         '-k', k, '-n', '1', '2', '-lmm', '1', '-widv', c('widv.txt')], 'mv')
         self.assertEqual(p.returncode, 0)
 
@@ -102,7 +112,8 @@ class Widv(GemmaTest):
         self.assertStops(p, '-widv', '-k')
 
     def test_nonpositive_weight_stops(self):
-        w = open(c('widv.txt')).read().split()
+        with open(c('widv.txt')) as f:
+            w = f.read().split()
         w[3] = '0'
         self.write('w0.txt', '\n'.join(w))
         p = self.gemma(self.lmm_args() + ['-lmm', '1', '-widv', self.path('w0.txt')], 'w0',
