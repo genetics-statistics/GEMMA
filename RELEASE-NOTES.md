@@ -108,9 +108,12 @@ bug fixes listed here; every change is recorded with its cases in
   is at `-lmax` (`-lmm 2/3/4/9`) ends with one note on stderr and in the log
   (`## checks: note: ML lambda at l_max (-lmax) for the null model and 19 of 20 SNPs. ...`).
   With a centred relatedness matrix and an intercept the ML likelihood can keep rising up to
-  `-lmax`, so the LRT and score p-values (and the `-lmm 3/9` beta and se) then depend on
-  `-lmax`; the Wald test (`-lmm 1`, REML) is not affected. Manual: "Small samples: ML lambda
-  at -lmax". Result files are unchanged.
+  `-lmax`, so the LRT and score results are those at `-lmax`. A simulation study (v10a;
+  n = 30-1,000, 500,000 null tests per setting and design) found the Wald test (`-lmm 1`, REML) closest
+  to nominal in small samples (type I error at most 0.059 at 0.05), the LRT somewhat liberal
+  (up to 0.071 at n = 30) and the score test conservative with less power; the manual
+  section "Small samples: ML lambda at -lmax" gives the table and recommends `-lmm 1` for
+  fewer than about 200 individuals. Result files are unchanged.
 * Help text (v09): `-ksnps` and `-ldr` are no longer listed (never parsed: "unrecognized
   option"); the `-en` defaults are the code's (2 5 6 7, or 2 0 6 7 with `-ebv`; the help
   said 2 4 5 6 / 2 0 5 6). Every option in `gemma -h 1` to `-h 14` is now parsed (test).

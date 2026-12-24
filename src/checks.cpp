@@ -72,9 +72,10 @@ struct Tally {
 // Text after the counts of the l_max note (no "="; one line). Wording from the v10a study.
 const char *const ML_BOUND_NOTE_TEXT =
     ". With a centred relatedness matrix and an intercept the ML likelihood can keep rising"
-    " up to -lmax, so the LRT and score p-values (and the -lmm 3/9 beta and se) then depend"
-    " on -lmax; the Wald test (-lmm 1, REML) is not affected. Use -lmm 1 for small samples"
-    " (manual: Small samples, ML lambda at -lmax).";
+    " up to -lmax, so the LRT and score results are those at -lmax. In simulations (v10) of"
+    " small samples the Wald test (-lmm 1, REML) stayed closest to nominal, the LRT was"
+    " somewhat liberal and the score test conservative with less power. Use -lmm 1 for small"
+    " samples (manual: Small samples, ML lambda at -lmax).";
 
 Tally &tally() {
   static Tally t;
