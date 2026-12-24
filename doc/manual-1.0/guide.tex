@@ -224,6 +224,82 @@ expression files.
 
 {\scriptsize\verbatiminput{examples/out/neach.txt}}
 
+\subsection{Output checks (\texttt{-checks})}
+\label{sec:guide-checks}
+% output checks: design pending Xiang's approval (needs-xiang, v09 task 2).
+
+GEMMA 1.0 checks every result after it is computed and classifies it as
+\textbf{ok}, \textbf{flagged} (valid, but worth a look) or \textbf{failed}
+(not usable). The checks only read the results: the \texttt{.assoc.txt}
+files are the same with and without them. At the end of an \texttt{-lmm},
+\texttt{-loco}, \texttt{-n-each} or multivariate \texttt{-lmm} run, and after
+\texttt{-gk} and \texttt{-eigen}, GEMMA prints the counts on the screen and
+in the log file (lines starting with \texttt{\#\# checks:}).
+\texttt{-checks} also writes \texttt{prefix.checks.txt} with the status and
+the reasons of every SNP (Section~\ref{sec:ref-checks}).
+
+\begin{longtable}{p{0.27\textwidth}p{0.66\textwidth}}
+\toprule
+Result & Rule \\
+\midrule
+\endhead
+relatedness matrix & every entry finite, else failed \\
+eigenvalues of $\bK$ & finite, else failed; below $-10^{-6}$ times the
+  largest eigenvalue: flagged (not positive semi-definite beyond round-off) \\
+$\lambda$ (null model and per SNP) & finite and in
+  [\texttt{-lmin}, \texttt{-lmax}], else failed; at \texttt{-lmin} or
+  \texttt{-lmax} (relative tolerance $10^{-5}$, the optimiser's): flagged
+  (``lambda at bound'') \\
+\texttt{se} & finite and $\geq 0$, else failed \\
+$p$ values & in $[0, 1]$ or \texttt{nan}, else failed; exactly 0: flagged
+  (``p = 0'', the $p$ value is below the smallest double, about $10^{-308}$) \\
+consistency & \texttt{beta}, \texttt{se} or a $p$ value \texttt{nan} (or
+  \texttt{beta} infinite): failed (``nan result'') \\
+mvLMM & null $\bV_g$ and $\bV_e$ finite and positive semi-definite, else
+  flagged; per SNP the rules above, with the variances of
+  \texttt{Vbeta} for \texttt{se} \\
+numerical conditioning (once per fit) & GEMMA's projections lose more than
+  8 of the 16 digits of double precision: the covariates are nearly
+  collinear (condition number of $\bW^T\bW$ with columns scaled to length 1
+  above $10^8$; ``covariates nearly collinear'') or the phenotype is nearly
+  explained by them ($\by^T\by / \by^T\bP_W\by$ above $10^8$, for example a
+  mean of $10^6$ with a spread of 1; ``phenotype residual tiny''). Then the
+  null-model $\lambda$ and every SNP result of that fit are flagged with
+  this reason \\
+\bottomrule
+\end{longtable}
+
+What to do:
+\begin{itemize}
+\item \emph{lambda at bound}: the likelihood of that SNP's model is largest
+  at the edge of the search range. This is common in small samples or for
+  traits with little genetic variance (in the example below, $n = 67$,
+  3,001 of 7,317 SNPs). The tests remain valid at the bound; see the FAQ
+  entry on $\lambda$ at $10^{-5}$ or $10^5$ (Section~\ref{sec:faq}).
+\item \emph{p = 0}: the SNP is extremely significant; the $p$ value is
+  smaller than a double can hold. Report it as $< 10^{-300}$ and rank such
+  SNPs by their test statistic or \texttt{beta}/\texttt{se}.
+\item \emph{failed} (\emph{nan result}): the fit or test of that SNP did
+  not succeed and the row has \texttt{nan} (a failed fit, \#308, or a
+  numerical error, \#275; the warning summary at the end of the run gives
+  the counts). Typical causes are SNPs that are almost monomorphic among
+  the analysed individuals or collinear with a covariate.
+\item \emph{phenotype residual tiny} or \emph{covariates nearly collinear}:
+  the results can be inaccurate in their leading digits (the
+  high-precision tests of Section~\ref{sec:testing} found errors of
+  $10^{-2}$ in $\lambda$ and $p$). Subtract the mean from the phenotype (or
+  give it in other units), drop or rescale a covariate that nearly repeats
+  another (for example year of birth next to age), and run again; the
+  model is the same.
+\item flagged \emph{eigenvalues}: the relatedness matrix is not positive
+  semi-definite; check how it was made (for example a matrix read with
+  \texttt{-k} that was computed for other individuals).
+\item flagged $\bV_g$ or $\bV_e$ (mvLMM): see the FAQ on ``matrix is
+  singular'' in the multivariate LMM.
+\end{itemize}
+
+{\scriptsize\verbatiminput{examples/out/checks.txt}}
+
 \subsection{BSLMM: reproducible chains}
 \label{sec:guide-bslmm}
 

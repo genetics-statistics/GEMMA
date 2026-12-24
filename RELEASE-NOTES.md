@@ -69,6 +69,16 @@ bug fixes listed here; every change is recorded with its cases in
 
 ### New checks and messages (warnings only; runs that succeed in 0.98.5 still succeed)
 
+* Output checks (v09; design `needs-xiang`): every LMM, LOCO, `-n-each` and mvLMM result
+  is classified as ok, flagged (lambda at a bound, p = 0) or failed (nan in beta/se/p,
+  lambda or se out of range); the relatedness matrix, its eigenvalues (below -1e-6 x the
+  largest: flagged), the null-model lambda and mvLMM Vg/Ve (positive semi-definite) are
+  checked too, and so is the numerical conditioning of each fit (covariates nearly
+  collinear, or a phenotype with a large mean and a small spread: GEMMA's double-precision
+  projections lose more than 8 digits, and every result of that fit is flagged; found by
+  the high-precision tests). Counts at the end of the run on stderr and in the log
+  (`## checks: 10,768 SNPs; ok 10,768; flagged 0; failed 0`); `-checks` also writes
+  `prefix.checks.txt` (chr, rs, ps, status, reasons). Result files are unchanged.
 * Help text (v09): `-ksnps` and `-ldr` are no longer listed (never parsed: "unrecognized
   option"); the `-en` defaults are the code's (2 5 6 7, or 2 0 6 7 with `-ebv`; the help
   said 2 4 5 6 / 2 0 5 6). Every option in `gemma -h 1` to `-h 14` is now parsed (test).

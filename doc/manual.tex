@@ -1671,6 +1671,7 @@ compiler, GSL and OpenBLAS that GEMMA was built with.
 \begin{itemize}
 \item  \textcolor{red}{-threads  [num]}     \quad           number of threads for the per-SNP tests of -lmm, -loco, -gxe and the multivariate -lmm (default: OMP\_NUM\_THREADS if set, else 1); any -threads above 1 give the same results; -threads 1 uses the BLAS threads in the per-SNP tests too (as 0.98.5); with one BLAS thread every -threads setting gives the same results (Section~\ref{sec:guide-threads})
 \item  \textcolor{red}{-blas-threads [num]}     \quad           number of OpenBLAS threads for the work outside the per-SNP tests (relatedness matrix, eigendecomposition, UtX, BSLMM; default: OPENBLAS\_NUM\_THREADS if set, else OpenBLAS's own default); inside the per-SNP tests BLAS runs in one thread when -threads is above 1; BSLMM results depend on it
+\item  \textcolor{red}{-checks}     \quad           also write prefix.checks.txt: chr, rs, ps, status (ok, flagged, failed) and reasons of each SNP result; the counts are always printed at the end of -lmm, -loco, -n-each and multivariate -lmm runs (Section~\ref{sec:guide-checks}) (new in 1.0)
 \item  \textcolor{red}{-mem-limit [size]}     \quad           memory budget for the genotype blocks of -lmm, the multivariate -lmm and -loco all, e.g. 8G or 512M (a plain number is GB); block = (size - 2 n\^{}2 x 8 bytes) / (2 n x 8) SNPs, at most 20,000, where n is the number of analysed individuals; the default budget is 2 GB for the blocks; results do not depend on it
 \end{itemize}
 %

@@ -46,6 +46,7 @@
 #include "gzstream.h"
 #include "gemma_io.h"
 #include "geno_reader.h"
+#include "checks.h"
 #include "lapack.h"
 #include "mathfunc.h"
 #include "lmm.h"
@@ -56,6 +57,7 @@ using namespace std;
 // In this file, X, Y are already transformed (i.e. UtX and UtY).
 void MVLMM::CopyFromParam(PARAM &cPar) {
   a_mode = cPar.a_mode;
+  checks_file = cPar.checks_file;
   d_pace = cPar.d_pace;
 
   file_bfile = cPar.file_bfile;
@@ -181,11 +183,26 @@ void MVLMM::WriteFiles() {
   } else {
   }
 
+  // output checks (v09): read the results only; -checks writes prefix.checks.txt
+  if (!Vg_remle_null.empty()) {
+    check_psd(Vg_remle_null, n_ph, "null model Vg (REML)");
+    check_psd(Ve_remle_null, n_ph, "null model Ve (REML)");
+  }
+  if (!Vg_mle_null.empty()) {
+    check_psd(Vg_mle_null, n_ph, "null model Vg (ML)");
+    check_psd(Ve_mle_null, n_ph, "null model Ve (ML)");
+  }
+  CheckFile checks(path_out + "/" + file_out + ".checks.txt", checks_file);
+  vector<string> reasons;
+
   size_t t = 0, c = 0;
   for (size_t i = 0; i < snpInfo.size(); ++i) {
     if (indicator_snp[i] == 0) {
       continue;
     }
+    reasons.clear();
+    checks.add(snpInfo[i].chr, snpInfo[i].rs_number, snpInfo[i].base_position,
+               check_mvlmm_snp(sumStat[t], a_mode, n_ph, reasons), reasons);
 
     outfile << snpInfo[i].chr << "\t" << snpInfo[i].rs_number << "\t"
             << snpInfo[i].base_position << "\t" << snpInfo[i].n_miss << "\t"

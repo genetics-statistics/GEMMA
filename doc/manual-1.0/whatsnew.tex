@@ -64,6 +64,12 @@ switched on by new options. The full list of changes is in the file
   doubles. \texttt{-k} reads text and binary files. Text stays the default.
   See Section~\ref{sec:guide-kbin}.
 
+\item \texttt{-checks}: every result is checked and classified as ok,
+  flagged or failed; the counts are printed at the end of the run and in the
+  log (\texttt{\#\# checks: ...}), and \texttt{-checks} also writes
+  \texttt{prefix.checks.txt} with the status of each SNP. Results do not
+  change. See Section~\ref{sec:guide-checks}.
+
 \item \texttt{--help [topic]} and \texttt{--version}. \texttt{--help} is the
   same as \texttt{-h}: without a number it lists the help topics, with a
   number (for example \texttt{gemma -h 8}) it prints the options of that

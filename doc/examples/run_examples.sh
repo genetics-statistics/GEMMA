@@ -122,6 +122,13 @@ awk 'BEGIN{OFS="\t"} {print 1, $2, 2*$2}' BXD_cov.txt > BXD_collinear.txt
 ex collinear 'gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_collinear.txt -a BXD_snps.txt -k output/BXD.cXX.txt -lmm 1 -o BXD_collinear'
 screen collinear 'WARNING|ERROR|FAILED|rank'
 
+# 12. Output checks (-checks)
+ex checks 'gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_cov.txt -a BXD_snps.txt -k output/BXD.cXX.txt -lmm 4 -maf 0.05 -checks -o BXD_checks'
+screen checks '^## checks'
+show checks '# output/BXD_checks.checks.txt: header and the first 3 rows that are not ok'
+{ head -1 output/BXD_checks.checks.txt; awk -F'\t' 'NR > 1 && $4 != "ok"' output/BXD_checks.checks.txt | head -3; } |
+  wrap108 >> "$OUT/checks.txt"
+
 # 11. Help for the thread and memory options
 ex help 'gemma -h 8'
 # each entry: the option's line and its continuation lines (indented by 20+ spaces)

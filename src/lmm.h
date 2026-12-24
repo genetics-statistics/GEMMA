@@ -61,6 +61,7 @@ public:
   double l_max;
   size_t n_region;
   double l_mle_null;
+  bool checks_file;     // -checks (v09): prefix.checks.txt
   double logl_mle_H0;
 
   // Summary statistics

@@ -52,6 +52,7 @@ extern "C" {
 #include "bslmm.h"
 #include "bslmmdap.h"
 #include <csignal> // for gsl_error_handler
+#include "checks.h"
 #include "gemma.h"
 #include "gemma_io.h"
 #include "lapack.h"
@@ -792,6 +793,14 @@ void GEMMA::PrintHelp(size_t option) {
          << endl;
     cout << "                          "
          << " default budget is 2 GB for the blocks. Results do not depend on it" << endl;
+    cout << " -checks                  "
+         << " also write prefix.checks.txt: chr, rs, ps, status (ok, flagged, failed)"
+         << endl;
+    cout << "                          "
+         << " and reasons of each SNP result. The counts are always printed at the end"
+         << endl;
+    cout << "                          "
+         << " of -lmm, -loco, -n-each and multivariate -lmm runs (## checks: ...)" << endl;
     cout << endl;
   }
 
@@ -1909,6 +1918,8 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
         gemma_fatal("-mem-limit needs a size such as 8G, 512M or 2 (GB), got '" + str + "'");
       ++i;
       cPar.mem_limit = (size_t)(v * unit);
+    } else if (strcmp(argv[i], "-checks") == 0) {
+      cPar.checks_file = true; // v09: prefix.checks.txt (output checks per SNP)
     } else if (strcmp(argv[i], "-kbin") == 0) {
       cPar.kbin = true; // v08: -gk writes prefix.cXX.bin / .sXX.bin
     } else if (strcmp(argv[i], "-debug") == 0) {
@@ -2304,6 +2315,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
     validate_K(G);
 
     const char *ksuffix = cPar.a_mode == M_KIN ? "cXX" : "sXX"; // else M_KIN2
+    check_kinship(G, "relatedness matrix"); // output checks (v09)
     if (cPar.kbin)
       cPar.WriteMatrixBinary(G, ksuffix); // -kbin (v08): exact doubles, lower triangle
     else
@@ -3108,6 +3120,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       CalcUtX(U, W, UtW);
       CalcUtX(U, Y, UtY);
       assert_issue(is_issue(26), ROUND(UtY->data[0]) == -16.6143);
+      check_conditioning(W, Y); // output checks (v09): digits lost in the projections
 
       // calculate REMLE/MLE estimate and pve for univariate model
       if (cPar.n_ph == 1) { // one phenotype
@@ -3158,6 +3171,8 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
         gsl_vector_const_view Y_col = gsl_matrix_const_column(Y, 0);
         check_null_model(cPar, &Y_col.vector);
+        check_lmm_null(cPar.a_mode, cPar.l_remle_null, cPar.l_mle_null, cPar.l_min,
+                       cPar.l_max); // output checks (v09)
         CalcPve(eval, UtW, &UtY_col.vector, cPar.l_remle_null, cPar.trace_G,
                 cPar.pve_null, cPar.pve_se_null);
         if (std::isnan(cPar.l_remle_null) || std::isnan(cPar.logl_remle_H0)) {
@@ -3992,6 +4007,8 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
         << " estimate is negative (#309)";
     warning_msg(msg.str()); // written to the log by the summary below
   }
+
+  write_checks_summary(outfile); // output checks (v09)
 
   if (warning_count() > 0) {
     outfile << "##" << endl;

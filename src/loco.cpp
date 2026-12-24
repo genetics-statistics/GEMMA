@@ -58,6 +58,7 @@
 #include "gsl/gsl_permutation.h"
 #include "gsl/gsl_vector.h"
 
+#include "checks.h"
 #include "debug.h"
 #include "fastblas.h"
 #include "gemma.h"
@@ -213,6 +214,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
   double time_UtX = 0.0, time_opt = 0.0;
   const size_t p = all.size();
 
+  check_conditioning(W, Y); // output checks (v09); the same W and y for every chromosome
   for (auto &C : chrs) {
     const size_t pc = C.snps.size();
     cout << "LOCO: chromosome " << C.chr << " (" << pc << " SNPs)" << endl;
@@ -238,6 +240,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
     cPar.time_G += minutes_since(t0);
     CenterMatrix(G);
     validate_K(G);
+    checks_set_context("chromosome " + C.chr); // output checks (v09)
 
     t0 = clock();
     cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
@@ -269,6 +272,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
                << "\tskipped: null model failed" << endl;
       continue;
     }
+    check_lmm_null(a, cPar.l_remle_null, cPar.l_mle_null, cPar.l_min, cPar.l_max);
     CalcPve(eval, UtW, &UtY_col.vector, cPar.l_remle_null, cPar.trace_G, cPar.pve_null,
             cPar.pve_se_null);
     if (remle_failed) {
@@ -301,6 +305,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
     time_opt += cLmm.time_opt;
   }
   loco_out.close();
+  checks_set_context("");
 
   // one *.assoc.txt in genotype-file order with the SNPs of the tested chromosomes
   LMM cOut;

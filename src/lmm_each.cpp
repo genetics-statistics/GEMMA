@@ -37,6 +37,7 @@
 #include <string>
 #include <vector>
 
+#include "checks.h"
 #include "debug.h"
 #include "gemma.h" // M_LMM1 ... (analysis modes)
 #include "lmm.h"
@@ -63,6 +64,7 @@ void LmmEach(PARAM &cPar, const gsl_matrix *U, const gsl_vector *eval, const gsl
   vector<unique_ptr<LMM>> lmm;  // one per fitted phenotype
   vector<size_t> col;           // their phenotype columns
   vector<size_t> idx;           // their index in Y
+  vector<vector<string>> cond;  // their output-check conditioning reasons
   gsl_vector *beta = gsl_vector_safe_alloc(W->size2);
   gsl_vector *se_beta = gsl_vector_safe_alloc(W->size2);
   cout << "## -n-each: " << np << " phenotypes" << endl;
@@ -95,6 +97,11 @@ void LmmEach(PARAM &cPar, const gsl_matrix *U, const gsl_vector *eval, const gsl
       null_out << c << "\tskipped: null model failed" << endl;
       continue;
     }
+    checks_set_context("phenotype " + to_string(c)); // output checks (v09)
+    check_conditioning(W, &y.vector);
+    cond.push_back(checks_conditioning());
+    check_lmm_null(cPar.a_mode, cPar.l_remle_null, cPar.l_mle_null, cPar.l_min, cPar.l_max);
+    checks_set_context("");
     CalcPve(eval, UtW, &Uty.vector, cPar.l_remle_null, cPar.trace_G, cPar.pve_null,
             cPar.pve_se_null);
     if (remle_failed) {
@@ -138,6 +145,7 @@ void LmmEach(PARAM &cPar, const gsl_matrix *U, const gsl_vector *eval, const gsl
     for (size_t j = 0; j < lmm.size(); j++) {
       if (j > 0)
         lmm[j]->snpInfo = first.snpInfo;
+      checks_set_conditioning(cond[j]);
       lmm[j]->WriteFiles();
       if (j > 0)
         vector<SNPINFO>().swap(lmm[j]->snpInfo);
