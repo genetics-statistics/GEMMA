@@ -237,7 +237,9 @@ public:
   string file_vcf, file_ids, vcf_field;
   int vcf_haploid;
   bool vcf_pass;
-  vector<string> vcf_log; // summary lines for the log
+  vector<string> vcf_log; // summary lines for the log (also -pfile)
+  // PLINK 2 input (v10b B4, pgen.h): -pfile PREFIX
+  string file_pfile;
   size_t snp_block;   // genotype block (SNPs) of LMM/mvLMM/LOCO; 0 = not set (v08)
   bool n_each;        // -n-each (v08): univariate LMM for each phenotype in p_column
   bool precise_cov = false; // -precise-cov (v10b B5.2): centre y/W, W -> Q of its QR

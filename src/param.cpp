@@ -41,6 +41,7 @@
 #include "gemma.h"
 #include "gemma_io.h"
 #include "mathfunc.h"
+#include "pgen.h"
 #include "vcf.h"
 #include "param.h"
 #include "lmm.h" // LMM_BATCH_SIZE
@@ -572,6 +573,9 @@ void PARAM::CheckParam(void) {
   // VCF/BCF input (v09): converted to temporary BIMBAM files, then checked as -g/-a
   if (!file_vcf.empty())
     vcf_to_bimbam(*this);
+  // PLINK 2 .pgen input (v10b B4): converted the same way
+  if (!file_pfile.empty())
+    pgen_to_bimbam(*this);
 
   // Check parameters.
   if (k_mode != 1 && k_mode != 2) {

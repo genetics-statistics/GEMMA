@@ -23,6 +23,11 @@ has the following dependencies:
   `make WITH_HTSLIB=1` (found with `pkg-config htslib`, or set `HTSLIB_INCLUDE_PATH` and
   `HTSLIB_LIB_PATH`). Debian/Ubuntu: `libhts-dev`; Bioconda/conda-forge: `htslib`; Guix:
   `htslib`. Without it GEMMA builds and runs as before and `-vcf` stops with an error.
+* optional: PLINK 2 input (`-pfile`) with `make WITH_PGEN=1`, which compiles the pgenlib
+  sources included in `contrib/pgenlib/` (LGPL-3+); nothing to install on x86-64. On
+  64-bit ARM (Apple M1 and later) pgenlib needs the SIMDe headers: Homebrew `simde`,
+  Debian/Ubuntu `libsimde-dev`, conda-forge `simde`. Without it `-pfile` stops with an
+  error.
 
 See below for installation on Guix.
 
@@ -86,7 +91,10 @@ the CI [workflow](.github/workflows/ci.yml)) and run
 
 	make -j 4 WITH_HTSLIB=1
 
-`./bin/gemma --version` shows the htslib version (or "not built in").
+`./bin/gemma --version` shows the htslib version (or "not built in"). For PLINK 2
+input (`-pfile`) add `WITH_PGEN=1` (both can be given together):
+
+	make -j 4 WITH_HTSLIB=1 WITH_PGEN=1
 
 	time make check
 

@@ -1,0 +1,14 @@
+pgenlib (PLINK 2.0 genotype file library), vendored for optional .pgen input (make WITH_PGEN=1).
+
+Upstream: https://github.com/chrchang/plink-ng, tag v2.0.0-b.1.6 (commit 23d5bc5dc3)
+Tarball:  https://github.com/chrchang/plink-ng/archive/refs/tags/v2.0.0-b.1.6.tar.gz
+          sha256 04e38fb1f0f8dbca7d69f828aad9dfcdd6dab5e4e2e675471744640ee9f10218
+Files:    2.0/include/{pgenlib_read,pgenlib_misc,plink2_base,plink2_bits,pgenlib_ffi_support}.{cc,h}
+          and 2.0/include/plink2_simd.{cc,h}, unchanged; 2.0/COPYING.LESSER and 2.0/COPYING.
+Licence:  GNU Lesser General Public License version 3 or later (COPYING.LESSER, which
+          supplements the GPL-3 in COPYING); compatible with GEMMA's GPL-3.
+          Copyright (C) 2005-2026 Shaun Purcell, Christopher Chang.
+Non-x86-64 64-bit platforms (Apple arm64): pgenlib needs the SIMDe headers; GEMMA's
+Makefile defines IGNORE_BUNDLED_SIMDE and uses the system's SIMDe (Homebrew simde, Debian
+libsimde-dev, conda-forge simde); SIMDe itself is not vendored.
+To update: replace these files with those of a newer tag and update this file.

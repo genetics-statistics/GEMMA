@@ -52,6 +52,7 @@ extern "C" {
 #include "bslmm.h"
 #include "bslmmdap.h"
 #include <csignal> // for gsl_error_handler
+#include "pgen.h"
 #include "vcf.h"
 #include "checks.h"
 #include "precise_cov.h"
@@ -225,6 +226,7 @@ void GEMMA::PrintVersion(void) {
 #endif
   cout << "GSL " << GSL_VERSION << endl;
   cout << "htslib " << (vcf_supported() ? htslib_version_string() : "not built in (-vcf not available)") << endl;
+  cout << "pgenlib " << (pgen_supported() ? pgenlib_version_string() : "not built in (-pfile not available)") << endl;
 #if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
   cout << "OpenBLAS" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
 #endif
@@ -454,6 +456,18 @@ void GEMMA::PrintHelp(size_t option) {
          << endl;
     cout << "                          "
          << " skipped; CHROM/POS from the records (no -a). Requires -ids and -p" << endl;
+    cout << " -pfile    [prefix]       "
+         << " PLINK 2 genotypes PREFIX.pgen + .pvar (or .bim) + .psam (or .fam); needs"
+         << endl;
+    cout << "                          "
+         << " a GEMMA built with pgenlib (make WITH_PGEN=1). allele1 = ALT; value the"
+         << endl;
+    cout << "                          "
+         << " ALT dosage if stored, else the hard call; multi-allelic records skipped;"
+         << endl;
+    cout << "                          "
+         << " rows of -p are the .psam samples in order; CHROM/POS from the .pvar (no -a)"
+         << endl;
     cout << " -ids      [filename|vcf] "
          << " with -vcf: one VCF sample ID per phenotype row, in the row order of -p"
          << endl;
@@ -1971,6 +1985,10 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       if (argv[i + 1] == NULL || argv[i + 1][0] == '-')
         gemma_fatal("-vcf needs a VCF or BCF file name");
       cPar.file_vcf = argv[++i]; // v09 (vcf.h)
+    } else if (strcmp(argv[i], "-pfile") == 0) {
+      if (argv[i + 1] == NULL || argv[i + 1][0] == '-')
+        gemma_fatal("-pfile needs a PLINK 2 file prefix (PREFIX.pgen, .pvar, .psam)");
+      cPar.file_pfile = argv[++i]; // v10b (pgen.h)
     } else if (strcmp(argv[i], "-ids") == 0) {
       if (argv[i + 1] == NULL || argv[i + 1][0] == '-')
         gemma_fatal("-ids needs a file of sample IDs, or vcf");
@@ -3674,6 +3692,8 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
   outfile << "## GSL Version      = " << GSL_VERSION << endl;
   if (vcf_supported())
     outfile << "## htslib           = " << htslib_version_string() << endl; // v09
+  if (pgen_supported())
+    outfile << "## pgenlib = " << pgenlib_version_string() << endl; // v10b
   // outfile << "## Eigen Version    = " << EIGEN_WORLD_VERSION << "." << EIGEN_MAJOR_VERSION << "." << EIGEN_MINOR_VERSION << endl;
 #ifdef OPENBLAS
 
