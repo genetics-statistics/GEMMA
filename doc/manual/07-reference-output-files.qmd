@@ -183,7 +183,7 @@ with `-u` and `-d`.
 
 - `-lmm 5`: fits the null model only and writes `prefix.residU.txt` and
   `prefix.residE.txt`, one value per analysed individual: the estimated random effect
-  $\hat\mathbf{u}$ and the residual $\hat\boldsymbol\epsilon$ at the REML estimates.
+  $\hat{\mathbf{u}}$ and the residual $\hat{\boldsymbol{\epsilon}}$ at the REML estimates.
 
 - `-gs`: `prefix.S.txt`, `prefix.size.txt`; `-gq`: `prefix.q.txt`, `prefix.Vq.txt`,
   `prefix.size.txt`; `-vc` with `-beta` (MQS): `prefix.S.txt`, `prefix.q.txt`,

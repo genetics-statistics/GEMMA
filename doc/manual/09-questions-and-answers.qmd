@@ -139,8 +139,8 @@ Section [-@sec-guide-binary].
 ### How do I get residuals?
 
 For the LMM, `-lmm 5` fits the null model only and writes `prefix.residU.txt` (estimated
-random effect $\hat\mathbf{u}$) and `prefix.residE.txt` (residual
-$\hat\boldsymbol\epsilon$), one value per analysed individual, at the REML estimates.
+random effect $\hat{\mathbf{u}}$) and `prefix.residE.txt` (residual
+$\hat{\boldsymbol{\epsilon}}$), one value per analysed individual, at the REML estimates.
 
 For the BSLMM, `-predict 1` predicts only individuals whose phenotype is `NA`:
 $\hat y_i = \hat\mu + \sum_j (x_{ij} - \bar x_j)(\hat\alpha_j

@@ -524,10 +524,10 @@ training set. Therefore, use the same phenotype file (and the same phenotype col
 the same genotype file, as used in fitting BSLMM.
 
 There are two ways to obtain predicted values: use $\hat \mathbf{u}$ and
-$\hat\boldsymbol\beta$, or use $\hat\boldsymbol\alpha$ and $\hat\boldsymbol\beta$. We
-note that $\hat\mathbf{u}$ and $\hat\boldsymbol\alpha$ are estimated in slightly
+$\hat{\boldsymbol{\beta}}$, or use $\hat{\boldsymbol{\alpha}}$ and $\hat{\boldsymbol{\beta}}$. We
+note that $\hat{\mathbf{u}}$ and $\hat{\boldsymbol{\alpha}}$ are estimated in slightly
 different ways, and so even in the special case $\mathbf{K}=\mathbf{X}\mathbf{X}^T/p$,
-$\hat\mathbf{u}$ may not equal to $\mathbf{X}\hat\boldsymbol\alpha$. However, in this
+$\hat{\mathbf{u}}$ may not equal to $\mathbf{X}\hat{\boldsymbol{\alpha}}$. However, in this
 special case, these two approaches typically give similar results based on our previous
 experience. Therefore, if one used the default matrix in fitting the BSLMM, then it may
 not be necessary to supply "-ebv \[filename\]\" and "-k \[filename\]\" options, and

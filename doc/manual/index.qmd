@@ -69,8 +69,8 @@ In addition, GEMMA estimates the PVE by typed genotypes or "chip or SNP heritabi
 GEMMA can fit a multivariate linear mixed model in the following form:
 $$\begin{equation*}
 \mathbf{Y}= \mathbf{W}\mathbf{A}+\mathbf{x}\boldsymbol\beta^T+\mathbf{U}+\mathbf{E};  \quad
-\mathbf{G}\sim \mbox{MN}_{n \times d}({\bf 0}, \mathbf{K}, \mathbf{V}_g),
-\quad \mathbf{E}\sim \mbox{MN}_{n \times d}({\bf 0}, \mathbf{I}_{n\times n}, \mathbf{V}_e),
+\mathbf{G}\sim \mbox{MN}_{n \times d}(\mathbf{0}, \mathbf{K}, \mathbf{V}_g),
+\quad \mathbf{E}\sim \mbox{MN}_{n \times d}(\mathbf{0}, \mathbf{I}_{n\times n}, \mathbf{V}_e),
 \end{equation*}$$ where $\mathbf{Y}$ is an $n$ by $d$ matrix of $d$ phenotypes for $n$
 individuals; $\mathbf{W}=(\mathbf{w}_1, \cdots, \mathbf{w}_c)$ is an $n\times c$ matrix
 of covariates (fixed effects) including a column of 1s; $\mathbf{A}$ is a $c$ by $d$
@@ -82,13 +82,13 @@ relatedness matrix, $\mathbf{I}_{n\times n}$ is a $n$ by $n$ identity matrix,
 $\mathbf{V}_g$ is a $d$ by $d$ symmetric matrix of genetic variance component,
 $\mathbf{V}_e$ is a $d$ by $d$ symmetric matrix of environmental variance component and
 $\mbox{MN}_{n \times
-  d}({\bf 0}, \mathbf{V}_1, \mathbf{V}_2)$ denotes the $n \times d$ matrix normal
+  d}(\mathbf{0}, \mathbf{V}_1, \mathbf{V}_2)$ denotes the $n \times d$ matrix normal
 distribution with mean 0, row covariance matrix $\mathbf{V}_1$ ($n$ by $n$), and column
 covariance matrix $\mathbf{V}_2$ ($d$ by $d$).
 
 GEMMA performs tests comparing the null hypothesis that the marker effect sizes for all
-phenotypes are zero, $H_0: \boldsymbol\beta= {\bf 0}$, where ${\bf 0}$ is a $d$-vector
-of zeros, against the general alternative $H_1: \boldsymbol\beta\neq {\bf 0}$. For each
+phenotypes are zero, $H_0: \boldsymbol\beta= \mathbf{0}$, where $\mathbf{0}$ is a $d$-vector
+of zeros, against the general alternative $H_1: \boldsymbol\beta\neq \mathbf{0}$. For each
 SNP in turn, GEMMA obtains either the maximum likelihood estimate (MLE) or the
 restricted maximum likelihood estimate (REML) of $\mathbf{V}_g$ and $\mathbf{V}_e$, and
 outputs the corresponding $p$ value.
@@ -127,7 +127,7 @@ These two parameters are defined as follows: $$\begin{align*}
 \mbox{PGE}(\boldsymbol\beta, \mathbf{u})
   & :=\frac{\mbox{V}(\mathbf{X}\boldsymbol\beta)}{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})}, \\
 \intertext{where}
-\mbox{V}({\bf x}) &:=\frac{1}{n}\sum_{i=1}^n (x_i-\overline {x})^2.
+\mbox{V}(\mathbf{x}) &:=\frac{1}{n}\sum_{i=1}^n (x_i-\overline {x})^2.
 \end{align*}$$
 
 GEMMA uses MCMC to estimate $\boldsymbol\beta$, $\mathbf u$ and all other
