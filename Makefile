@@ -264,7 +264,8 @@ CATCH_INCLUDE_PATH = ./contrib/catch2-2.13.10
 # One test file per topic (test/src/unittests-<topic>.cpp): add new tests as a new file
 # here instead of appending to a shared file (avoids silent merge errors at file ends).
 UNITTEST_OBJS = $(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.o \
-                $(TEST_SRC_DIR)/unittests-memory.o $(TEST_SRC_DIR)/unittests-checks.o
+                $(TEST_SRC_DIR)/unittests-memory.o $(TEST_SRC_DIR)/unittests-checks.o \
+                $(TEST_SRC_DIR)/unittests-checks-mlbound.o
 $(UNITTEST_OBJS): CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
 
 ./bin/unittests-gemma: $(UNITTEST_OBJS) $(OBJS)
