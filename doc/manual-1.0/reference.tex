@@ -111,8 +111,10 @@ Meaning of the test columns:
   keep rising as $\lambda$ grows, so its maximum over the range is the upper
   bound, and \texttt{p\_lrt} (and the \texttt{-lmm 3}/\texttt{9} \texttt{beta},
   \texttt{se} and \texttt{p\_score}, computed at the null-model ML
-  $\lambda$) then depend on \texttt{-lmax}. \texttt{l\_remle} and the Wald
-  test are not affected (Section~\ref{sec:guide-ml-lmax}).
+  $\lambda$) are then those at \texttt{-lmax}. The REML likelihood is
+  bounded, although \texttt{l\_remle} can also be \texttt{-lmax} in small
+  samples; the Wald test kept its nominal level in the simulations of
+  Section~\ref{sec:guide-ml-lmax}.
 \item[\texttt{p\_wald}, \texttt{p\_score}] Wald and score test $p$ values;
   univariate LMM: $F(1, n-c-1)$ distribution; multivariate LMM: $\chi^2_d$.
 \item[\texttt{p\_lrt}] Likelihood ratio test $p$ value, $\chi^2$ with 1

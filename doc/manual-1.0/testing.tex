@@ -97,7 +97,7 @@ the small cases this maximum of the ML likelihood is \texttt{-lmax} itself:
 with a centred relatedness matrix and an intercept the ML likelihood keeps
 rising as $\lambda$ grows (it is unbounded), so it has no interior global
 maximum, and the ML results depend on \texttt{-lmax}
-(Section~\ref{sec:guide-ml-lmax}). REML is not affected.
+(Section~\ref{sec:guide-ml-lmax}). The REML likelihood is bounded.
 The reference values of all cases are stored in the source tree, and
 \texttt{make oracle-check} (run by the CI) compares GEMMA with them without
 \texttt{mpmath}.
