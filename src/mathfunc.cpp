@@ -224,8 +224,7 @@ void CenterMatrix(gsl_matrix *G, const gsl_matrix *W) {
 
   int sig;
   gsl_permutation *pmt = gsl_permutation_alloc(W->size2);
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
+  LUInvertCovariates(WtW, pmt, &sig, WtWi);
 
   gsl_blas_dgemm(CblasNoTrans, CblasTrans, 1.0, WtWi, W, 0.0, WtWiWt);
   gsl_blas_dgemm(CblasNoTrans, CblasNoTrans, 1.0, G, W, 0.0, GW);

@@ -320,8 +320,7 @@ void LM::AnalyzeGene(const gsl_matrix *W, const gsl_vector *x) {
 
   gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
   int sig;
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
+  LUInvertCovariates(WtW, pmt, &sig, WtWi);
 
   gsl_blas_dgemv(CblasTrans, 1.0, W, x, 0.0, Wtx);
   CalcvPv(WtWi, Wtx, x, xPwx);
@@ -412,8 +411,7 @@ void LM::AnalyzeBimbam(const gsl_matrix *W, const gsl_vector *y) {
 
   gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
   int sig;
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
+  LUInvertCovariates(WtW, pmt, &sig, WtWi);
 
   gsl_blas_dgemv(CblasTrans, 1.0, W, y, 0.0, Wty);
   CalcvPv(WtWi, Wty, y, yPwy);
@@ -527,8 +525,7 @@ void LM::AnalyzePlink(const gsl_matrix *W, const gsl_vector *y) {
 
   gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
   int sig;
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
+  LUInvertCovariates(WtW, pmt, &sig, WtWi);
 
   gsl_blas_dgemv(CblasTrans, 1.0, W, y, 0.0, Wty);
   CalcvPv(WtWi, Wty, y, yPwy);

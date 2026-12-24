@@ -1037,8 +1037,7 @@ gsl_matrix *first_pass_WtWi(const gsl_matrix *W) {
   gsl_permutation *pmt = gsl_permutation_alloc(W->size2);
   gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
   int sig;
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
+  LUInvertCovariates(WtW, pmt, &sig, WtWi);
   gsl_matrix_free(WtW);
   gsl_permutation_free(pmt);
   return WtWi;
@@ -3171,8 +3170,7 @@ bool BimbamKinUncentered(const string &file_geno, const set<string> ksnps,
 
   gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
   int sig;
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
+  LUInvertCovariates(WtW, pmt, &sig, WtWi);
 
   size_t n_vc = matrix_kin->size2 / ni_test, i_vc;
   string rs;
@@ -3363,8 +3361,7 @@ bool PlinkKin(const string &file_bed, const int display_pace,
 
   gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, W, W, 0.0, WtW);
   int sig;
-  LUDecomp(WtW, pmt, &sig);
-  LUInvert(WtW, pmt, WtWi);
+  LUInvertCovariates(WtW, pmt, &sig, WtWi);
 
   size_t ns_test = 0;
   int n_bit;

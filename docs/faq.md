@@ -33,16 +33,17 @@ gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -c BXD_cov.txt -a BXD_snps.txt -k outp
 Here the `-r2` filter removed 3 SNPs, all on chromosome 1, and no other filter
 removed any.
 
-## GSL error "matrix is singular", or a warning about collinear covariates
+## ERROR "the covariates are collinear", GSL error "matrix is singular", or a warning about collinear covariates
 
 The covariates (`-c`) are collinear: one column is a linear combination of
 others among the analysed individuals. The most common cause is a categorical
 covariate coded with all k indicator columns next to the intercept column of
 1s; use k−1 indicators. GEMMA 1.0 checks the rank of the covariates and warns,
-naming the redundant column. The run then usually stops in the LU
-decomposition of the singular covariate matrix (`LUDecomp`): with GSL "matrix
-is singular", or, as in the example below, `ERROR: invalid pointer`. Remove
-the column named in the warning. [#270, #306] Example with a covariate column
+naming the redundant column. When the covariate matrix W'W is singular, the
+run then stops with `ERROR: the covariates are collinear ...`, naming the same
+columns (0.98.5 stopped with a GSL error from the LU decomposition, such as
+"matrix is singular" or "invalid pointer"). Nearly collinear covariates can run
+but give unstable estimates. Remove the column named in the warning. [#270, #306] Example with a covariate column
 that is twice another:
 
 ```sh

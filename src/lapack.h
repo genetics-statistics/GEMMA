@@ -36,6 +36,8 @@ double EigenDecomp_Zeroed(gsl_matrix *G, gsl_matrix *U, gsl_vector *eval,
 double CholeskySolve(gsl_matrix *Omega, gsl_vector *Xty, gsl_vector *OiXty);
 void LUDecomp(gsl_matrix *LU, gsl_permutation *p, int *signum);
 void LUInvert(const gsl_matrix *LU, const gsl_permutation *p, gsl_matrix *ret_inverse);
+void LUInvertCovariates(gsl_matrix *WtW, gsl_permutation *p, int *signum,
+                        gsl_matrix *WtWi);
 double LULndet(const gsl_matrix *LU);
 void LUSolve(const gsl_matrix *LU, const gsl_permutation *p,
              const gsl_vector *b, gsl_vector *x);

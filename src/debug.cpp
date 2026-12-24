@@ -200,6 +200,10 @@ bool is_quiet_mode() { return debug_quiet; };
 bool is_issue(uint issue) { return issue == debug_issue; };
 bool is_legacy_mode() { return debug_legacy; };
 
+static std::string covariate_rank_note_str;
+void set_covariate_rank_note(const std::string &note) { covariate_rank_note_str = note; }
+const std::string &covariate_rank_note() { return covariate_rank_note_str; }
+
 #include <stdio.h>
 #include <sys/types.h>
 #include <unistd.h>

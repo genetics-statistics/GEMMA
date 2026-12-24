@@ -1120,15 +1120,15 @@ static void check_covariate_rank(const PARAM &cPar) {
     if (fabs(gsl_matrix_get(A, j, j)) > 1e-8 * r0)
       rank++;
   if (rank < k) {
-    std::ostringstream m;
+    std::ostringstream m, note;
     m << "the covariates (-c " << cPar.file_cvt << ") are collinear among the " << n
       << " analysed individuals (rank " << rank << " for " << k << " columns):";
     // each dependent column j: R11 c = R12_j gives the columns it is a combination of
     gsl_matrix_view R11 = gsl_matrix_submatrix(A, 0, 0, rank, rank);
     gsl_vector *c = gsl_vector_alloc(rank > 0 ? rank : 1);
     for (size_t j = rank; j < k; j++) {
-      m << (j > rank ? ";" : "") << " column " << gsl_permutation_get(perm, j) + 1
-        << " is a linear combination of column(s)";
+      note << (j > rank ? "; " : "") << "column " << gsl_permutation_get(perm, j) + 1
+           << " is a linear combination of column(s)";
       if (rank > 0) {
         for (size_t i = 0; i < rank; i++)
           gsl_vector_set(c, i, gsl_matrix_get(A, i, j));
@@ -1139,11 +1139,12 @@ static void check_covariate_rank(const PARAM &cPar) {
             cols.push_back(gsl_permutation_get(perm, i) + 1);
         sort(cols.begin(), cols.end());
         for (size_t i = 0; i < cols.size(); i++)
-          m << (i ? ", " : " ") << cols[i];
+          note << (i ? ", " : " ") << cols[i];
       }
     }
     gsl_vector_free(c);
-    m << ". Remove the redundant column(s); with an intercept column of 1s a "
+    set_covariate_rank_note(note.str()); // for the error if W'W cannot be inverted
+    m << " " << note.str() << ". Remove the redundant column(s); with an intercept column of 1s a "
       << "categorical covariate with c levels needs c-1 indicator columns. Collinear "
       << "covariates make the fit fail (\"matrix is singular\") or unstable (#306).";
     warning_msg(m.str());
@@ -2264,7 +2265,11 @@ void PARAM::CheckCvt() {
 
   // Add an intercept term if needed.
   if (n_cvt == set_remove.size()) {
-    indicator_cvt.clear();
+    // every column is constant: only the intercept, as without -c. The rows are rebuilt
+    // as in ProcessCvtPhen's no-file branch; clearing them left W empty, and GEMMA
+    // stopped in LUDecomp ("input domain error"; v09).
+    indicator_cvt.assign(indicator_idv.size(), 1);
+    cvt.assign(indicator_idv.size(), vector<double>(1, 1.0));
     n_cvt = 1;
   } else if (flag_ipt == 0) {
     info_msg("no intercept term is found in the cvt file: a column of 1s is added");
