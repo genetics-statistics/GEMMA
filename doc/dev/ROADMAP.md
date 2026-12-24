@@ -173,8 +173,9 @@ Goal: substantially faster on realistic data, with identical results.
 
 - [ ] Update `doc/manual.tex` for 1.0: new flags, output-column reference for every mode,
       input-format reference, filters.
-- [ ] Documentation website (GitHub Pages): quick start, installation, input formats,
+- [x] Documentation website (GitHub Pages): quick start, installation, input formats,
       output columns, FAQ built from the support issues, migration notes for 0.98 → 1.0.
+      (v10b: the Quarto manual under `/manual/` next to the quick start in `docs/`.)
 - [ ] `CITATION.cff`.
 - [ ] **[X]** Approve the reply batch in `ISSUE_TRIAGE.md` section 4; then Claude Code
       verifies, posts, labels and closes.

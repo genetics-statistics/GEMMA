@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the example commands of the GEMMA 1.0 manual (doc/manual.tex, doc/manual-1.0/*.tex)
+# Runs the example commands of the GEMMA 1.0 manual (the Quarto book doc/manual/*.qmd)
 # and the quick start (docs/) and writes, for each example NAME, doc/examples/out/NAME.txt:
 # the command line(s) as a user types them (from the example/ folder) followed by the
 # real output that the manual shows (selected lines of the screen output, the result
@@ -7,8 +7,8 @@
 #
 #     bash doc/examples/run_examples.sh [OUTDIR]
 #
-# The manual's example sections \input these files, so the manual always shows what the
-# current build prints. Timings and dates in the outputs differ from run to run.
+# The manual's chapters include these files (doc/manual/examples_md.py turns them into
+# doc/manual/_examples/*.md), so the manual always shows what the current build prints. Timings and dates in the outputs differ from run to run.
 set -u
 # tabs expanded (as verbatim prints them) and lines longer than 108 characters wrapped for the
 # PDF (scriptsize verbatim); " \" marks a continued line

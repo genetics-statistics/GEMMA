@@ -1,0 +1,346 @@
+# Options
+
+Run `gemma -h` (or `gemma --help`) for the list of help topics and `gemma -h [num]` for
+the options of one topic. `gemma --version` prints the version and the versions of the
+compiler, GSL and OpenBLAS that GEMMA was built with.
+
+[File I/O Related Options]{style="color: blue"}
+
+- [-bfile \[prefix\]]{style="color: red"} specify input plink binary file prefix;
+  require .fam, .bim and .bed files
+
+- [-g \[filename\]]{style="color: red"} specify input bimbam mean genotype file name
+
+- [-p \[filename\]]{style="color: red"} specify input bimbam phenotype file name
+
+- [-n \[num\]]{style="color: red"} specify phenotype column in the phenotype file
+  (default 1); or to specify which phenotypes are used in the mvLMM analysis
+
+- [-n-each \[cols\]]{style="color: red"} univariate LMM (-lmm 1-4) for each listed
+  phenotype column in one run, e.g. -n-each 1-100 (lists and ranges); output
+  prefix.p\[col\].assoc.txt for each column and prefix.pheno_null.txt (null models); the
+  phenotypes must have the same missing individuals (new in 1.0)
+
+- [-a \[filename\]]{style="color: red"} specify input bimbam SNPs annotation file name
+  (optional)
+
+- [-k \[filename\]]{style="color: red"} specify input kinship/relatedness matrix file
+  name
+
+- [-km \[num\]]{style="color: red"} specify input kinship/relatedness file type
+  (default 1; valid value 1 or 2).
+
+- [-d \[filename\]]{style="color: red"} specify input eigen value file name
+
+- [-u \[filename\]]{style="color: red"} specify input eigen vector file name
+
+- [-c \[filename\]]{style="color: red"} specify input covariates file name (optional);
+  an intercept term is needed in the covariates file
+
+- [-widv \[filename\]]{style="color: red"} weight file contains a column of positive
+  values to be used as weights for residuals---each weight corresponds to an individual,
+  in which a high weight corresponds to high residual error variance for this individual
+  (similar in format to phenotype file): $\mathrm{Var}(e_i) \propto w_i$, NA leaves the
+  individual out. Used by `-lmm 1`--`5` and `9` with `-k` (univariate and multivariate
+  LMM, `-gxe`, `-n-each`); other analyses stop with an error. Results changed in 1.0 (a
+  bug fix, Section [-@sec-guide-widv])
+
+- [-gxe \[filename\]]{style="color: red"} specify input environmental covariate file
+  name; this is only used for detecting gene x environmental interactions
+
+- [-cat \[filename\]]{style="color: red"} specify input SNP category file name; this
+  is only used for variance component estimation using summary statistics
+
+- [-beta \[filename\]]{style="color: red"} specify input beta/z file name; this is
+  only used for variance component estimation using summary statistics
+
+- [-epm \[filename\]]{style="color: red"} specify input estimated parameter file name
+
+- [-en \[n1\] \[n2\] \[n3\] \[n4\]]{style="color: red"} specify values for the input
+  estimated parameter file (with a header) (default 2 5 6 7 when no -ebv -k files, and 2
+  0 6 7 when -ebv is supplied; n1: rs column number; n2: estimated alpha column number
+  (0 to ignore); n3: estimated beta column number (0 to ignore); n4: estimated gamma
+  column number (0 to ignore).)
+
+- [-ebv \[filename\]]{style="color: red"} specify input estimated random effect
+  (breeding value) file name
+
+- [-emu \[filename\]]{style="color: red"} specify input log file name containing
+  estimated mean
+
+- [-mu \[filename\]]{style="color: red"} specify estimated mean value directly,
+  instead of using -emu file
+
+- [-snps \[filename\]]{style="color: red"} specify input snps file name to only
+  analyze a certain set of snps; contains a column of snp ids
+
+- [-pace \[num\]]{style="color: red"} specify terminal display update pace (default
+  1000).
+
+- [-o \[prefix\]]{style="color: red"} specify output file prefix (default "result\")
+
+- [-outdir \[path\]]{style="color: red"} specify output directory path (default
+  "./output/\")
+
+- [-silence]{style="color: red"} silent terminal display (also --quiet)
+
+- [-mk \[filename\]]{style="color: red"} specify input file which contains a list of
+  kinship/relatedness matrices (one file name per line; -vc, -lmm)
+
+- [-cor \[filename\]]{style="color: red"} specify input correlation file name
+  (optional), which contains rs window_size correlations from snps (summary statistics
+  for -vc; written by -calccor)
+
+- [-gene \[filename\]]{style="color: red"} specify input gene expression file name
+  (header; then gene, count for individual 1, count for individual 2, \...; missing
+  values not allowed)
+
+- [-r \[filename\]]{style="color: red"} specify input total read count file name (one
+  value per individual; missing value: NA)
+
+[SNP Quality Control Options]{style="color: blue"}
+
+- [-miss \[num\] ]{style="color: red"} specify missingness threshold (default 0.05)
+
+- [-maf \[num\] ]{style="color: red"} specify minor allele frequency threshold (default
+  0.01)
+
+- [-r2 \[num\] ]{style="color: red"} specify r-squared threshold (default 0.9999)
+
+- [-hwe \[num\] ]{style="color: red"} specify HWE test p value threshold (default 0; no
+  test)
+
+- [-notsnp ]{style="color: red"} minor allele frequency cutoff is not used and so all
+  real values can be used as covariates
+
+[Linear Model Options]{style="color: blue"}
+
+- [-lm \[num\]]{style="color: red"} specify frequentist analysis choice (default 1;
+  valid value 1-4; 1: Wald test; 2: likelihood ratio test; 3: score test; 4: all 1-3.)
+
+[Relatedness Matrix Calculation Options]{style="color: blue"}
+
+- [-gk \[num\]]{style="color: red"} specify which type of kinship/relatedness matrix to
+  generate (default 1; valid value 1-2; 1: centered matrix; 2: standardized matrix.)
+
+- [-loco \[chr\]]{style="color: red"} leave chromosome \[chr\] out of the relatedness
+  matrix (BIMBAM: requires -a; PLINK: .bim chromosomes)
+
+- [-kbin]{style="color: red"} write the relatedness matrix as a binary file
+  (prefix.cXX.bin or prefix.sXX.bin: exact doubles, lower triangle); -k reads text and
+  binary files (new in 1.0)
+
+[Eigen Decomposition Options]{style="color: blue"}
+
+- [-eigen]{style="color: red"} specify to perform eigen decomposition of the relatedness
+  matrix
+
+[Linear Mixed Model Options]{style="color: blue"}
+
+- [-lmm \[num\]]{style="color: red"} specify frequentist analysis choice (default 1;
+  valid value 1-5 and 9; 1: Wald test; 2: likelihood ratio test; 3: score test; 4: all
+  1-3; 5: parameter estimation in the null model only; 9: likelihood ratio test, also
+  reporting beta and se.)
+
+- [-lmin \[num\] ]{style="color: red"} specify minimal value for lambda (default 1e-5)
+
+- [-lmax \[num\] ]{style="color: red"} specify maximum value for lambda (default 1e+5)
+
+- [-region \[num\]]{style="color: red"} specify the number of regions used to evaluate
+  lambda (default 10)
+
+- [-loco \[chr\]]{style="color: red"} test only the SNPs of chromosome \[chr\], with a
+  relatedness matrix computed without it (-gk -loco \[chr\])
+
+- [-loco all]{style="color: red"} leave-one-chromosome-out for every chromosome in one
+  run (-lmm 1-4 or 9, one phenotype, no -k); writes one prefix.assoc.txt and the
+  per-chromosome null models in prefix.loco.txt (new in 1.0)
+
+- [-loco-gk \[num\]]{style="color: red"} with -loco all: relatedness matrix type, 1:
+  centred, as -gk 1 (default); 2: standardised, as -gk 2 (new in 1.0)
+
+- [-pnr \[num\]]{style="color: red"} multivariate LMM: the p value threshold to use the
+  Newton-Raphson method (default 0.001)
+
+- [-emi \[num\]]{style="color: red"} multivariate LMM: the maximum number of iterations
+  of the PX-EM method in the null (default 10000)
+
+- [-nri \[num\]]{style="color: red"} multivariate LMM: the maximum number of iterations
+  of the Newton-Raphson method in the null (default 100)
+
+- [-emp \[num\]]{style="color: red"} multivariate LMM: the precision of the PX-EM method
+  in the null (default 0.0001)
+
+- [-nrp \[num\]]{style="color: red"} multivariate LMM: the precision of the
+  Newton-Raphson method in the null (default 0.0001)
+
+- [-crt]{style="color: red"} multivariate LMM: output corrected p values for the p
+  values below the -pnr threshold; with -vc and summary statistics: use the window
+  options below
+
+[VCF and BCF Input Options (new in 1.0; GEMMA built with make
+WITH_HTSLIB=1)]{style="color: blue"}
+
+- [-vcf \[filename\]]{style="color: red"} VCF, bgzipped VCF or BCF genotypes; allele1 is
+  ALT; the value is FORMAT/DS if the header defines it (and the record has it), else GT;
+  multi-allelic, symbolic and monomorphic records are skipped; chromosomes and positions
+  come from the records (-a is an error); requires -ids and -p
+  (Section [-@sec-guide-vcf])
+
+- [-ids \[filename\|vcf\]]{style="color: red"} with -vcf: one VCF sample ID per
+  phenotype row, in the row order of -p and -c; vcf: the phenotype rows are the VCF
+  samples in header order
+
+- [-vcf-field \[DS\|GT\]]{style="color: red"} with -vcf: read FORMAT/DS or FORMAT/GT
+  (default: DS if defined, else GT)
+
+- [-vcf-haploid \[1\|2\]]{style="color: red"} with -vcf: haploid calls as 0/1 ALT copies
+  (default) or 0/2
+
+- [-vcf-pass]{style="color: red"} with -vcf: use only records with FILTER PASS or .
+  (default: all records)
+
+- [-pfile \[prefix\]]{style="color: red"} PLINK 2 genotypes PREFIX.pgen with PREFIX.pvar
+  (or .bim) and PREFIX.psam (or .fam); needs a GEMMA built with pgenlib (make
+  WITH_PGEN=1); allele1 is ALT; the value is the ALT dosage where stored, else the hard
+  call; multi-allelic records are skipped; the rows of -p are the .psam samples in file
+  order; chromosomes and positions come from the .pvar (-a is an error)
+  (Section [-@sec-guide-pgen])
+
+[Threads and Memory Options (new in 1.0)]{style="color: blue"}
+
+- [-threads \[num\]]{style="color: red"} number of threads for the per-SNP tests of
+  -lmm, -loco, -gxe and the multivariate -lmm (default: OMP_NUM_THREADS if set, else 1);
+  any -threads above 1 give the same results; -threads 1 uses the BLAS threads in the
+  per-SNP tests too (as 0.98.5); with one BLAS thread every -threads setting gives the
+  same results (Section [-@sec-guide-threads])
+
+- [-blas-threads \[num\]]{style="color: red"} number of OpenBLAS threads for the work
+  outside the per-SNP tests (relatedness matrix, eigendecomposition, UtX, BSLMM;
+  default: OPENBLAS_NUM_THREADS if set, else OpenBLAS's own default); inside the per-SNP
+  tests BLAS runs in one thread when -threads is above 1; BSLMM results depend on it
+
+- [-checks]{style="color: red"} also write prefix.checks.txt: chr, rs, ps, status (ok,
+  flagged, failed) and reasons of each SNP result; the counts are always printed at the
+  end of -lmm, -loco, -n-each and multivariate -lmm runs
+  (Section [-@sec-guide-checks])
+  (new in 1.0)
+
+- [-precise-cov]{style="color: red"} univariate -lmm 1-4 and 9 (also -n-each and -loco
+  all): centre the phenotype and covariates (when -c includes the intercept) and use an
+  orthonormal basis of the covariates (QR) before the rotation; the same results in
+  exact arithmetic, fewer digits lost for a shifted phenotype or nearly collinear
+  covariates; covariate effects in the log are those of the original covariates
+  (Section [-@sec-guide-checks])
+  (opt-in, new in 1.0.1)
+
+- [-ml-contrast]{style="color: red"} univariate -lmm 2, 3, 4 and 9 (also -n-each and
+  -loco all): ML on contrasts; the directions of null(K) that the covariates span (the
+  intercept with a centred K) are removed before the ML fits, so the ML likelihood is
+  bounded; changes l_mle, logl_H1, p_lrt and p_score, not beta, se, l_remle or p_wald
+  (Section [-@sec-guide-ml-lmax]) (opt-in, new in 1.0.1)
+
+- [-mem-limit \[size\]]{style="color: red"} memory budget for the genotype blocks of
+  -lmm, the multivariate -lmm and -loco all, e.g. 8G or 512M (a plain number is GB);
+  block = (size - 2 n\^2 x 8 bytes) / (2 n x 8) SNPs, at most 20,000, where n is the
+  number of analysed individuals; the default budget is 2 GB for the blocks; results do
+  not depend on it
+
+[Bayesian Sparse Linear Mixed Model Options]{style="color: blue"}
+
+- [-bslmm \[num\]]{style="color: red"} specify analysis choice (default 1; valid value
+  1-3; 1: linear BSLMM; 2: ridge regression/GBLUP; 3: probit BSLMM.)
+
+- [-hmin \[num\] ]{style="color: red"} specify minimum value for h (default 0)
+
+- [-hmax \[num\]]{style="color: red"} specify maximum value for h (default 1)
+
+- [-rmin \[num\]]{style="color: red"} specify minimum value for rho (default 0)
+
+- [-rmax \[num\]]{style="color: red"} specify maximum value for rho (default 1)
+
+- [-pmin \[num\]]{style="color: red"} specify minimum value for log10(pi) (default
+  log10(1/p), where p is the number of analyzed SNPs )
+
+- [-pmax \[num\]]{style="color: red"} specify maximum value for log10(pi) (default
+  log10(1) )
+
+- [-smin \[num\]]{style="color: red"} specify minimum value for \|gamma\| (default 0)
+
+- [-smax \[num\]]{style="color: red"} specify maximum value for \|gamma\| (default 300)
+
+- [-gmean \[num\]]{style="color: red"} specify the mean for the geometric distribution
+  (default: 2000)
+
+- [-hscale \[num\]]{style="color: red"} specify the step size scale for the proposal
+  distribution of h (value between 0 and 1, default min(10/sqrt(n),1) )
+
+- [-rscale \[num\]]{style="color: red"} specify the step size scale for the proposal
+  distribution of rho (value between 0 and 1, default min(10/sqrt(n),1) )
+
+- [-pscale \[num\] ]{style="color: red"} specify the step size scale for the proposal
+  distribution of log10(pi) (value between 0 and 1, default min(5/sqrt(n),1) )
+
+- [-w \[num\]]{style="color: red"} specify burn-in steps (default 100,000)
+
+- [-s \[num\] ]{style="color: red"} specify sampling steps (default 1,000,000)
+
+- [-rpace \[num\]]{style="color: red"} specify recording pace, record one state in every
+  \[num\] steps (default 10)
+
+- [-wpace \[num\]]{style="color: red"} specify writing pace, write values down in every
+  \[num\] recorded steps (default 1000)
+
+- [-seed \[num\] ]{style="color: red"} specify random seed (a random seed is generated
+  by default)
+
+- [-mh \[num\]]{style="color: red"} specify number of MH steps in each iteration
+  (default 10; requires 0/1 phenotypes and -bslmm 3 option)
+
+[Prediction Options]{style="color: blue"}
+
+- [-predict \[num\]]{style="color: red"} specify prediction options (default 1; valid
+  value 1-2; 1: predict for individuals with missing phenotypes; 2: predict for
+  individuals with missing phenotypes, and convert the predicted values using normal
+  CDF.)
+
+[Variance Component Estimation Options]{style="color: blue"}
+
+- [-vc \[num\]]{style="color: red"} specify fitting algorithm. For individual level data
+  (default 1; valid value 1-2; 1: HE regression; 2: REML AI algorithm.). For summary
+  statistics (default 1; valid value 1-2; 1: MQS-HEW; 2: MQS-LDW.)
+
+- [-ci \[num\]]{style="color: red"} specify fitting algorithm to compute the standard
+  errors. (default 1; valid value 1-2; 1: MQS-HEW; 2: MQS-LDW.)
+
+- [-calccor]{style="color: red"} compute the correlations of each SNP with the SNPs in
+  its window (prefix.cor.txt, input of -cor for -vc with summary statistics)
+
+- [-windowbp \[num\]]{style="color: red"} window size in base pairs for -calccor and -vc
+  -crt (default 1000000; 1 Mb)
+
+- [-windowcm \[num\]]{style="color: red"} window size in cM (default 0; not used)
+
+- [-windowns \[num\]]{style="color: red"} window size in number of SNPs (default 0; not
+  used)
+
+[Other Options]{style="color: blue"}
+
+- [-license]{style="color: red"} show license information
+
+- [-nind \[num\]]{style="color: red"} read up to num individuals (BIMBAM input; ignored
+  with -bfile, with a warning)
+
+- [-check]{style="color: red"} enable checks (slower)
+
+- [-no-fpe-check]{style="color: red"} disable hardware floating point checking
+
+- [-strict]{style="color: red"} strict mode: stop when there is a problem
+
+- [-debug]{style="color: red"} debug output
+
+- [-debug-data]{style="color: red"} debug data output
+
+- [-issue \[num\]]{style="color: red"} enable tests relevant to issue tracker
+
+- [-legacy]{style="color: red"} run gemma in legacy mode

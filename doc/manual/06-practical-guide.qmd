@@ -1,0 +1,573 @@
+# Practical Guide {#sec-guide}
+
+The example commands in this section are run from the `example` folder of the GEMMA
+source; results go to `output/`. Each example shows the command line and the real output
+of the current build, produced by the script `doc/examples/run_examples.sh`. Run times
+and dates differ from run to run. Tabs are shown as spaces, and lines longer than 108
+characters are wrapped; a line that ends with ` \` continues on the next line.
+
+## Choosing the test: `-lmm 1`, `2`, `3` or `4` {#sec-guide-lmm}
+
+- `-lmm 1` (Wald test) fits $\lambda$ by REML for every SNP and reports `beta`, `se` and
+  `p_wald`. The $p$ value comes from an $F(1, n-c-1)$ distribution, where $n$ is the
+  number of analysed individuals and $c$ the number of covariates (including the
+  intercept), so it accounts for the sample size.
+
+- `-lmm 2` (likelihood ratio test) fits $\lambda$ by maximum likelihood under the null
+  and for every SNP, and compares the two log-likelihoods with a $\chi^2_1$
+  distribution. This large-sample approximation is less well calibrated in small
+  samples.
+
+- `-lmm 3` (score test) uses the null-model estimate of $\lambda$ for every SNP, so
+  there is no per-SNP optimisation. It is the fastest of the tests. Its $p$ value also
+  uses an $F(1, n-c-1)$ distribution.
+
+- `-lmm 4` runs all three tests and writes all their columns.
+
+For small samples (fewer than about 200 individuals) prefer `-lmm 1`: in the simulations
+of Section [-@sec-guide-ml-lmax]
+its type I error stayed closest to nominal, the likelihood ratio test was somewhat
+liberal and the score test conservative, with clearly less power. For a quick
+genome-wide scan use `-lmm 3`, and re-test the top SNPs with `-lmm 1` or `-lmm 4` if you
+need `beta` and `se` from the REML fit (with `-lmm 3`, `beta` and `se` are computed at
+the null $\lambda$). Table [-@tbl-timings] gives measured run times.
+
++--------------+-----------------------------------+-----------------------------------+
+|              | BIMBAM (`-g`)                     | PLINK (`-bfile`)                  |
++:=============+=========:+==========:+===========:+=========:+==========:+===========:+
+|              | 1 thread | 8 threads | 32 threads | 1 thread | 8 threads | 32 threads |
+| test         |          |           |            |          |           |            |
++--------------+----------+-----------+------------+----------+-----------+------------+
+| `-lmm 1`     | 188      | 36        | 21         | 181      | 29        | 14         |
+| (Wald)       |          |           |            |          |           |            |
++--------------+----------+-----------+------------+----------+-----------+------------+
+| `-lmm 2`     | 226      | 41        | 22         | 215      | 33        | 15         |
+| (LRT)        |          |           |            |          |           |            |
++--------------+----------+-----------+------------+----------+-----------+------------+
+| `-lmm 3`     | 88       | 24        | 18         | 76       | 16        | 10         |
+| (score)      |          |           |            |          |           |            |
++--------------+----------+-----------+------------+----------+-----------+------------+
+| `-lmm 4`     | 333      | 54        | 25         | 328      | 47        | 18         |
+| (all three)  |          |           |            |          |           |            |
++--------------+----------+-----------+------------+----------+-----------+------------+
+
+: Wall-clock time in seconds of `-lmm 1`--`4` with a precomputed relatedness matrix
+(`-k`), $n=5{,}000$ individuals, $p=100{,}000$ SNPs, one phenotype without covariates,
+GEMMA 1.0 development build, one node with Intel Xeon Platinum 8562Y+ CPUs.
+`-threads `$T$ with `OPENBLAS_NUM_THREADS=`$T$. The times include reading the genotypes,
+the eigendecomposition and UtX. Computing the relatedness matrix (`-gk 1`, 32 threads)
+took 36 s (BIMBAM) and 14 s (PLINK). Times on other machines differ, but the ratios are
+similar. {#tbl-timings}
+
+## Small samples: ML $\lambda$ at `-lmax` {#sec-guide-ml-lmax}
+
+GEMMA's relatedness matrices are centred (`-gk 1`; `-gk 2` standardises and also
+centres) and every model has an intercept. Then the maximum-likelihood (ML)
+log-likelihood can keep rising as $\lambda$ grows, so its largest value over \[`-lmin`,
+`-lmax`\] is at `-lmax` itself (`l_mle` = $10^5$). The tests that use the ML $\lambda$
+are the likelihood ratio test (`-lmm 2`, `p_lrt`), the score test (`-lmm 3`, at the
+null-model ML $\lambda$, which also gives `beta` and `se` of `-lmm 3`) and `-lmm 9`
+(`beta`, `se` and `p_lrt` at the ML fits); `-lmm 4` writes them all. The REML likelihood
+used by the Wald test (`-lmm 1`) is bounded, although `l_remle` can also be `-lmax` in
+small samples. With `-checks` GEMMA flags such SNPs (*lambda at l_max*) and prints one
+note at the end of the run.
+
+How much this matters was measured by simulation (v10; 500,000 null tests per setting
+and design: 250 phenotypes $\times$ 2,000 SNPs). Settings: simulated unrelated humans
+(`simulate_human.py`, $n$ = 30 to 1,000), random subsets of the mouse HS example ($n$ =
+50 to 1,000) and the BXD example ($n = 198$, `-gk 1` and `-gk 2`); heritability 0, 0.2,
+0.5 and 0.8 through the relatedness matrix; an intercept only or an intercept and two
+covariates. Table [-@tbl-ml-lmax] gives,
+for each setting, the share of null-model ML fits at `-lmax` and the largest type I
+error over the eight phenotype designs.
+
++:----------+------:+---------:+------:+------:+------:+---------:+---------:+---------:+
+|           |       | ML fits  | $\alpha = 0.05$       | $\alpha = 10^{-4}$             |
+|           |       | at       |                       | ($\times 10^{-4}$)             |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| setting   | $n$   | `-lmax`  | Wald  | LRT   | score | Wald     | LRT      | score    |
+|           |       | (%)      |       |       |       |          |          |          |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| human     | 30    | 100      | 0.051 | 0.071 | 0.049 | 1.2      | 3.4      | 0.0      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| human     | 60    | 100      | 0.051 | 0.060 | 0.050 | 1.3      | 1.9      | 0.2      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| human     | 100   | 100      | 0.051 | 0.056 | 0.051 | 1.4      | 1.6      | 0.4      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| human     | 200   | 99--100  | 0.051 | 0.053 | 0.051 | 1.5      | 1.3      | 0.8      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| human     | 500   | 22--100  | 0.051 | 0.052 | 0.050 | 1.3      | 1.4      | 1.2      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| human     | 1,000 | 0--91    | 0.051 | 0.051 | 0.051 | 1.3      | 1.3      | 1.2      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| mouse HS  | 50    | 72--100  | 0.059 | 0.063 | 0.050 | 1.9      | 2.3      | 0.1      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| mouse HS  | 100   | 4--96    | 0.057 | 0.059 | 0.050 | 2.7      | 2.2      | 0.4      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| mouse HS  | 200   | 0--62    | 0.056 | 0.055 | 0.050 | 2.2      | 1.6      | 0.8      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| mouse HS  | 500   | 0        | 0.053 | 0.052 | 0.050 | 1.3      | 1.1      | 0.7      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| mouse HS  | 1,000 | 0        | 0.052 | 0.051 | 0.050 | 1.9      | 1.7      | 1.2      |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+| BXD       | 198   | 0--2     | 0.055 | 0.054 | 0.049 | 2.3      | 1.5      | 0.6      |
+| (`-gk 1`) |       |          |       |       |       |          |          |          |
++-----------+-------+----------+-------+-------+-------+----------+----------+----------+
+
+: Null-model ML $\lambda$ at `-lmax` and type I error (largest over heritability and
+covariates) at $\alpha = 0.05$ and $10^{-4}$. {#tbl-ml-lmax}
+
+What the simulations show:
+
+- ML $\lambda$ at `-lmax` is the rule, not the exception, in small samples of unrelated
+  individuals (99--100% of null fits up to $n = 200$, even with no heritability), and
+  common in small samples of related ones; it becomes rare as $n$ grows and as
+  relatedness increases.
+
+- The Wald test (`-lmm 1`) stayed closest to nominal at $\alpha = 0.05$ (at most 0.059).
+  The likelihood ratio test was liberal in small samples (0.071 at $n = 30$, 0.060 at
+  $n = 60$; $\lambda_{GC}$ up to 1.18) and the score test conservative, with clearly
+  less power: at $n = 100$ unrelated individuals and a SNP explaining 10% of the
+  variance, power at $10^{-4}$ was 0.19--0.28 (Wald), 0.19--0.29 (LRT) and 0.09--0.18
+  (score).
+
+- The bound itself is not the main cause: an ML fit without the bound ("ML on
+  contrasts", which removes the directions of the data that make the likelihood
+  unbounded) gave nearly the same likelihood ratio test (0.067 instead of 0.071 at
+  $n = 30$). The excess is the small-sample $\chi^2$ approximation, which the Wald test
+  avoids with its $F$ distribution. GEMMA 1.0.1 offers this fit as an option,
+  `-ml-contrast` (with `-lmm 2`, `3`, `4` and `9`): the $r$ directions of the null space
+  of $K$ that the covariates span (the intercept, with a centred $K$: $r = 1$) are
+  removed before the ML fits, which replaces $n$ by $n - r$ in the ML log-likelihood and
+  the score statistic. It changes `l_mle`, `logl_H1`, `p_lrt` and `p_score`; `beta`,
+  `se`, `l_remle` and `p_wald` are unchanged. As the numbers above show, it does not
+  make the likelihood ratio test well calibrated in small samples; `-lmm 1` remains the
+  advice.
+
+- At $\alpha = 10^{-4}$ all tests were above nominal in some designs (up to
+  $2.7 \times 10^{-4}$ for the Wald test in the mouse HS subsets, also at $n = 1,000$);
+  in the unrelated samples the Wald test stayed at $1.2$--$1.5 \times 10^{-4}$.
+
+What to do: for fewer than about 200 individuals use `-lmm 1` (`p_wald`). The note and
+the *lambda at l_max* flags do not mean that a result is wrong; they say that its ML
+$\lambda$ is the bound, so `p_lrt` and `p_score` (and `beta`, `se` of `-lmm 3`/`9`) are
+those at `-lmax`. Raising `-lmax` does not help: the ML likelihood keeps rising. The
+full results, including the multivariate LMM (`-lmm 2`/`4` with two phenotypes, where
+small samples often end in a failed fit), are in the v10 study tables
+(`ml_bound_v10a.csv`).
+
+## Threads {#sec-guide-threads}
+
+GEMMA has two kinds of threads:
+
+- `-threads N` sets the number of OpenMP threads that test SNPs in parallel (`-lmm`,
+  `-loco`, `-gxe`, multivariate `-lmm`). The default is `OMP_NUM_THREADS` if it is set,
+  else 1. Results do not depend on `N`. A GEMMA built without OpenMP
+  (`make WITH_OPENMP=0`) warns and uses one thread.
+
+- `-blas-threads M` sets the number of OpenBLAS threads for the large matrix operations
+  outside the per-SNP tests: the relatedness matrix, the eigendecomposition, UtX and
+  BSLMM. Without it GEMMA leaves OpenBLAS as the environment sets it:
+  `OPENBLAS_NUM_THREADS` if set, else OpenBLAS's own default (`OMP_NUM_THREADS` or the
+  number of CPUs). With a BLAS library other than OpenBLAS, `-blas-threads` is ignored
+  with a warning; use that library's own variable.
+
+Inside the per-SNP tests BLAS runs in one thread when `-threads` is above 1, so the two
+settings do not multiply. Any two runs with `-threads` above 1 give byte-identical
+output. A run with `-threads 1` uses the BLAS threads inside the per-SNP tests too, as
+0.98.5 does; with more than one BLAS thread, the last digits can then differ from a
+`-threads 8` run on some CPUs (in a test with $n = 20{,}000$ on Intel Xeon 8562Y+ and 32
+BLAS threads, 2 of 1,000 `p_lrt` values differed by $10^{-7}$ relative). With one BLAS
+thread (`-blas-threads 1` or `OPENBLAS_NUM_THREADS=1`) every `-threads` setting gives
+the same output. A reasonable start on a machine or job with $P$ cores is `-threads P`;
+`-blas-threads` matters mainly for the eigendecomposition of a large relatedness matrix
+and for `-gk`. On a shared cluster, set both to no more than the cores you requested.
+GEMMA prints both counts at the start of the run, and the log file records them (keys
+`threads` and `SNP threads`):
+
+{{< include _examples/threads.md >}}
+
+## Memory {#sec-guide-memory}
+
+For `-lmm` and the multivariate `-lmm`, memory is dominated by two $n\times n$ matrices
+(the relatedness matrix and its eigenvectors) and by two genotype blocks of $n \times$
+*block* values, where $n$ is the number of analysed individuals:
+$$\mbox{memory} \approx 2 n^2 \times 8 \mbox{ bytes}
+  \;+\; 2 n \times \mbox{block} \times 8 \mbox{ bytes}.$$ By default the block is at
+most 20,000 SNPs and the two genotype blocks get a budget of 2 GB, so the block stays
+20,000 SNPs up to $n = 6{,}710$. `-mem-limit SIZE` sets the total budget instead (for
+example `-mem-limit 8G` or `512M`; a plain number is GB). The block is then
+$$\mbox{block} = \frac{\mbox{SIZE} - 2n^2 \times 8}{2n \times 8}$$ SNPs, at most 20,000.
+If `SIZE` is below $2n^2\times 8 + 2n\times 8$ bytes, GEMMA stops with an error that
+gives the minimum. The block size does not change any result. The log records it (key
+`genotype block`). For example, with $n = 10{,}000$ the two $n\times n$ matrices take
+1.6 GB. In the 1.0 benchmark ($n = 5{,}000$, $p = 100{,}000$, default block), the peak
+memory of `-lmm 4` was 1.8 GiB with one thread (0.98.5: 2.0 GiB), and that of
+`-loco all` 2.0--2.2 GiB.
+
+`-loco all` also uses `-mem-limit` for its genotype blocks. It keeps a few more
+$n\times n$ matrices (the relatedness sums over all chromosomes and over the current
+chromosome) and the genotypes of one chromosome. The BSLMM holds the whole genotype
+matrix in memory.
+
+Table [-@tbl-s2] gives time and memory for a
+large data set (simulated, $n = 50{,}000$, $p = 500{,}000$, PLINK, one covariate column;
+64 threads on a Xeon Platinum 8562Y+, default `-mem-limit`). The relatedness matrix
+alone takes $n^2\times 8$ = 20 GB in memory; written with `-kbin` it is a 10 GB file (as
+text it would be about 40 GB). `-loco all` needed about 2.3 times the memory of
+`-lmm 4`, because it keeps the relatedness sums and one chromosome's genotypes.
+
+  Step                                                   Elapsed time   Peak memory
+  ---------------------------------------------------- -------------- -------------
+  `-gk 1 -kbin`                                                14 min       26.9 GB
+  `-eigen`                                                     45 min       37.6 GB
+  `-lmm 4` (with `-k`; eigen-decomposition included)       2.0--2.6 h       37.7 GB
+  `-lmm 4 -loco all` (10 chromosomes)                           8.2 h       85.8 GB
+
+  : Time and peak memory at $n = 50{,}000$, $p = 500{,}000$ (64 threads, 1.0 code;
+  stress test S2). {#tbl-s2}
+
+## Binary relatedness matrices (`-kbin`) {#sec-guide-kbin}
+
+With `-kbin`, `-gk` writes the relatedness matrix as `prefix.cXX.bin` (or
+`prefix.sXX.bin` with `-gk 2`) instead of the text file. The binary file stores the
+lower triangle in exact double precision
+(Section [-@sec-ref-kinship]); it
+is smaller than the text file and needs no parsing. `-k` recognises binary files
+automatically. Results with a binary matrix can differ in the last digits from those
+with the text matrix, because the text file has 10 significant digits. In the example
+below ($n = 1{,}940$) the binary file has 15,062,184 bytes and the text file 55,613,378
+bytes.
+
+{{< include _examples/kbin.md >}}
+
+## PLINK and BIMBAM input: which allele is counted {#sec-guide-alleles}
+
+GEMMA tests the additive effect of one allele, called `allele1` in the output. `beta` is
+the effect per copy of `allele1`, and `af` is the frequency of `allele1` in the analysed
+individuals.
+
+- **PLINK** (`-bfile`): `allele1` is column 5 of the `.bim` file (PLINK's A1), and the
+  genotype is the number of copies of that allele. PLINK 1.x usually puts the minor
+  allele in column 5, but not always (for example with `--keep-allele-order` or
+  `--a1-allele`).
+
+- **BIMBAM** (`-g`): `allele1` is column 2 of the mean genotype file, and each value is
+  the expected number of copies of that allele (between 0 and 2). GEMMA does not check
+  the allele names; it uses the numbers as given. Mean genotypes (dosages) of imputed
+  SNPs can be used directly; PLINK `.bed` files hold hard calls only. For hard-called
+  genotypes both formats give the same results.
+
+GEMMA never recodes `allele1`, even when it is the major allele. The log reports how
+many analysed SNPs have `allele1` frequency above 0.5 (key
+`analyzed SNPs with allele1 frequency above 0.5`). To compare GEMMA's `beta` with
+results for the other allele, change its sign.
+
+## Leave-one-chromosome-out (LOCO) {#sec-guide-loco}
+
+If a causal variant is on a chromosome that also contributes to the relatedness matrix,
+the LMM partly attributes its effect to the random effect and loses power ("proximal
+contamination"). LOCO avoids this: the SNPs of each chromosome are tested with a
+relatedness matrix computed from the other chromosomes.
+
+**GEMMA 1.0: one run.** `-loco all` does this for every chromosome in one run. It needs
+no `-k`: it computes each chromosome's matrix itself (centred as `-gk 1`, or
+standardised as `-gk 2` with `-loco-gk 2`). The chromosomes come from the `.bim` file
+(PLINK) or from the annotation file `-a` (BIMBAM; SNPs without an annotation are not
+tested). `-loco all` works with `-lmm 1, 2, 3, 4` and `9` and one phenotype; it does not
+support `-gxe` or `-widv`. Chromosomes without tested SNPs are reported and skipped. The
+run writes one `prefix.assoc.txt` (columns as for `-lmm`) and the per-chromosome null
+models in `prefix.loco.txt` (Section [-@sec-ref-loco]). Because the null model differs per chromosome, the
+null-model lines of the log file are `nan`; use `prefix.loco.txt` instead. Each
+chromosome's rows equal those of the two-step workflow below.
+
+{{< include _examples/loco.md >}}
+
+**The two-step workflow** (available in 0.98.5) still works: for each chromosome `c`,
+compute the matrix without it, then test its SNPs:
+
+    gemma -bfile [prefix] -gk 1 -loco [c] -o [prefix]_loco[c]
+    gemma -bfile [prefix] -k output/[prefix]_loco[c].cXX.txt -lmm 4 -loco [c] \
+        -o [prefix]_lmm[c]
+
+In 1.0, `-loco <chr>` with PLINK input leaves the chromosome out as it does with BIMBAM
+input (this did not work in 0.98.5), and `-loco <chr>` for a chromosome without tested
+SNPs stops with an error.
+
+## Residual weights (`-widv`) {#sec-guide-widv}
+
+`-widv FILE` gives every individual a residual variance factor $w_i$ (one positive value
+per row, in the order of the phenotype file; `NA` leaves the individual out):
+$\mathrm{Var}(\mathbf{y}) = \tau^{-1}(\lambda \mathbf{K}+ \mathbf{D})$ with
+$\mathbf{D}= \mathrm{diag}(w_i)$, so a high weight means a noisy observation. A typical
+use is strain means of $r_i$ replicates, with $w_i = 1/r_i$. GEMMA whitens the model:
+$\mathbf{K}^* = \mathbf{D}^{-1/2}\mathbf{K}\mathbf{D}^{-1/2}$ is eigendecomposed,
+$\mathbf{K}^* = \mathbf{U}\mathbf{E}\mathbf{U}^T$, and the phenotypes, covariates and
+genotypes are rotated with $(\mathbf{D}^{-1/2}\mathbf{U})^T$. The log-likelihoods are
+those of the whitened data (they differ from the full-data ones by the constant
+$-\frac{1}{2}\sum_i \log w_i$, which cancels in the likelihood ratio test). The weights
+are used by `-lmm 1`--`5` and `9` with `-k` (univariate and multivariate LMM, `-gxe`,
+`-n-each`, `-loco` *chr*); `-gk`, `-eigen`, `-d`/`-u`, `-lm`, BSLMM, `-vc` and
+`-loco all` stop with an error instead of ignoring them.
+
+*Results changed in 1.0 (bug fix).* Up to 0.98.5 the rows of $\mathbf{U}$ were
+multiplied by $\sqrt{w_i}$ instead of divided, so the rotated data were not independent
+and every `-widv` result was wrong unless all weights were equal; a weight of 0 or below
+silently dropped the individual (now an error).
+
+## Many phenotypes (`-n-each`) {#sec-guide-neach}
+
+`-n-each` runs the univariate LMM (`-lmm 1, 2, 3` or `4`) for each listed phenotype
+column in one run. The genotypes are read and filtered once, the relatedness matrix is
+eigen-decomposed once, and the rotated genotypes UtX are computed once per block and
+shared by all phenotypes. Each phenotype has its own null model and tests and writes
+`prefix.p<col>.assoc.txt`, byte-identical to a separate run with `-n <col>`. The null
+models are in `prefix.pheno_null.txt`
+(Section [-@sec-ref-neach]). A
+phenotype whose null model cannot be fitted is skipped with a warning; the others go on.
+
+All listed phenotypes must have the same missing individuals (GEMMA stops with an error
+naming the first row that differs). Run phenotypes with different missing patterns in
+separate runs. `-n-each` cannot be combined with `-n`, `-gxe`, `-loco all` or gene
+expression files.
+
+{{< include _examples/neach.md >}}
+
+## VCF and BCF input (`-vcf`) {#sec-guide-vcf}
+
+GEMMA reads genotypes from VCF, bgzipped VCF and BCF files with `-vcf FILE` when it was
+built with htslib (`make WITH_HTSLIB=1`; `gemma --version` shows `htslib` and its
+version). A GEMMA built without htslib stops with an error that says so.
+
+- **Samples.** Phenotype, covariate, `-gxe` and weight files have no ID column: row $i$
+  is individual $i$. With `-vcf`, give `-ids FILE`: one VCF sample ID per line, in the
+  row order of the phenotype file. GEMMA reads each row's genotypes from that sample's
+  column. It stops with an error if the numbers of IDs and phenotype rows differ, if an
+  ID occurs twice, or if an ID with a non-missing phenotype is not in the VCF (a row
+  whose phenotypes are missing may be absent). VCF samples that are not listed are not
+  used. `-ids vcf` says that the phenotype rows are the VCF samples in header order (the
+  numbers must be equal). The log reports the counts and the first three matched rows.
+
+- **Values.** The counted allele (`allele1`) is ALT, so `beta` is the effect per ALT
+  allele. GEMMA uses `FORMAT/DS` (the expected ALT count) if the header defines it and
+  the record has it, else `FORMAT/GT` (the number of ALT alleles; phase is ignored).
+  `-vcf-field DS` or `GT` forces one (with `DS` forced, records without DS are skipped).
+  Missing and half-missing calls (`./.`, `0/.`) are missing values, replaced by the
+  SNP's mean as in BIMBAM files.
+
+- **Precision.** htslib stores `FORMAT/DS` as a 32-bit float (about 7 significant
+  digits). GT values and DS values that are whole numbers give exactly the results of
+  the same genotypes in PLINK or BIMBAM files; dosages with more digits agree to about 7
+  digits.
+
+- **Records.** Multi-allelic records are skipped and counted, with a warning (split them
+  first: `bcftools norm -m- in.vcf.gz -Oz -o split.vcf.gz`); so are records with a
+  symbolic ALT (`<DEL>`, `*`) and monomorphic records (ALT `.`). All records are used
+  whatever their FILTER value; `-vcf-pass` uses only those with FILTER `PASS` or `.`.
+  Filter on INFO fields such as an imputation $R^2$ with `bcftools view` first.
+
+- **Haploid calls** (for example male X): 0 or 1 ALT copies by default; `-vcf-haploid 2`
+  codes them 0/2. GEMMA has no sex information, so the coding applies to every haploid
+  call.
+
+- **SNP IDs and positions** come from the records: the ID column, or `CHROM:POS:REF:ALT`
+  if it is `.`; `-a` cannot be given with `-vcf`. POS 0 is an unknown position (`ps`
+  $-9$). `-loco` uses CHROM as written (`chr1` and `1` are different names).
+
+Every analysis that reads genotypes works with `-vcf`: GEMMA reads the VCF once with
+htslib, writes its genotypes as a temporary BIMBAM file in the output directory
+(`prefix.vcf_geno.tmp.txt`, removed when GEMMA exits) and then runs as with `-g`. The
+temporary file needs about three bytes per genotype call (15 GB for 5,000 individuals
+and 1,000,000 SNPs; more for dosages with many digits). For large data sets PLINK files
+are faster; Table [-@tbl-vcf-bench]
+compares the formats.
+
++---------------------+----------------------+----------------------+
+|                     | `-gk 1`              | `-lmm 4`             |
++:====================+=========:+==========:+=========:+==========:+
+|            input    | 1 thread | 8 threads | 1 thread | 8 threads |
++---------------------+----------+-----------+----------+-----------+
+| PLINK (`-bfile`)    | 61       | 18        | 397      | 59        |
++---------------------+----------+-----------+----------+-----------+
+| BIMBAM (`-g`)       | 86       | 39        | 414      | 66        |
++---------------------+----------+-----------+----------+-----------+
+| VCF.gz, GT (`-vcf`) | 145      | 98        | 468      | 125       |
++---------------------+----------+-----------+----------+-----------+
+| VCF.gz, DS (`-vcf`) | 144      | 97        | 469      | 123       |
++---------------------+----------+-----------+----------+-----------+
+| BCF, GT (`-vcf`)    | 138      | 90        | 464      | 117       |
++---------------------+----------+-----------+----------+-----------+
+
+: Wall-clock time in seconds of `-gk 1` and of `-lmm 4` (with a precomputed relatedness
+matrix and one covariate) for the same genotypes in each format, $n=5{,}000$
+individuals, $p=100{,}000$ SNPs, GEMMA 1.0 development build with htslib, one node with
+Intel Xeon Platinum 8562Y+ CPUs. `-threads `$T$ with `OPENBLAS_NUM_THREADS=`$T$. The VCF
+times include the conversion to the temporary BIMBAM file, which uses one thread. File
+sizes: VCF (GT) 150 MB, VCF (DS) 125 MB, BCF (GT) 128 MB. The association results from
+the four VCF/BCF inputs, BIMBAM and PLINK were identical, and so were the relatedness
+matrices. Peak memory was 1.0--1.9 GB in every run. {#tbl-vcf-bench}
+
+Example with the mouse data converted to a VCF (the script
+`doc/examples/make_example_vcf.py` writes the VCF and the `-ids` file from the PLINK
+files):
+
+    python3 make_example_vcf.py mouse_hs1940 mouse_hs1940.vcf.gz \
+        mouse_hs1940.ids.txt
+
+{{< include _examples/vcf.md >}}
+
+## PLINK 2 input (`-pfile`) {#sec-guide-pgen}
+
+GEMMA reads PLINK 2 filesets with `-pfile PREFIX` (the files `PREFIX.pgen`,
+`PREFIX.pvar` and `PREFIX.psam`) when it was built with pgenlib (`make WITH_PGEN=1`;
+pgenlib is included in the GEMMA source, so nothing else is installed; `gemma --version`
+shows `pgenlib` and its version). A GEMMA built without it stops with an error that says
+so and how to convert the files to PLINK 1 instead
+(`plink2 --pfile PREFIX --max-alleles 2 --make-bed --out NEW`, then `-bfile NEW`).
+
+- **Samples.** Row $i$ of the phenotype file (and of `-c`, `-gxe` and weight files) is
+  sample $i$ of the `.psam` file, as with `-bfile` and the `.fam` file; the numbers must
+  be equal. The log shows the first three samples. To use a subset or another order,
+  write a new fileset with `plink2 --keep` or `--indiv-sort`.
+
+- **Values.** The counted allele (`allele1`) is ALT. GEMMA uses the ALT dosage where the
+  `.pgen` stores one, else the hard call (the number of ALT alleles). Missing calls are
+  replaced by the SNP's mean as in BIMBAM files. PLINK 2 stores dosages in steps of
+  $1/16384$; GEMMA uses the stored value exactly, so the results are those of the same
+  values in a BIMBAM file.
+
+- **Records.** Multi-allelic records are skipped and counted, with a warning (split them
+  first: `plink2 --pfile PREFIX --make-pgen multiallelics=- --out NEW`); so are records
+  with ALT `.`.
+
+- **SNP IDs and positions** come from the `.pvar`: the ID column, or `CHROM:POS:REF:ALT`
+  if it is `.`; `-a` cannot be given with `-pfile`. A `.bim` file next to the `.pgen` is
+  used if there is no `.pvar`, and a `.fam` if there is no `.psam`. A compressed
+  `.pvar.zst` is not read: decompress it with
+  `plink2 --pfile PREFIX vzs --make-just-pvar --out PREFIX`.
+
+As with `-vcf`, GEMMA reads the `.pgen` once, writes a temporary BIMBAM file in the
+output directory (`prefix.pgen_geno.tmp.txt`, removed when GEMMA exits) and then runs as
+with `-g`, so every analysis that reads genotypes works with `-pfile`. Example:
+
+    gemma -pfile mydata -p pheno.txt -gk 1 -o mydata
+    gemma -pfile mydata -p pheno.txt -k output/mydata.cXX.txt -lmm 4 -o mydata
+
+## Output checks (`-checks`) {#sec-guide-checks}
+
+GEMMA 1.0 checks every result after it is computed and classifies it as **ok**,
+**flagged** (valid, but worth a look) or **failed** (not usable). The checks only read
+the results: the `.assoc.txt` files are the same with and without them. At the end of an
+`-lmm`, `-loco`, `-n-each` or multivariate `-lmm` run, and after `-gk` and `-eigen`,
+GEMMA prints the counts on the screen and in the log file (lines starting with
+`## checks:`). `-checks` also writes `prefix.checks.txt` with the status and the reasons
+of every SNP (Section [-@sec-ref-checks]).
+
+  Result                                  Rule
+  --------------------------------------- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  relatedness matrix                      every entry finite, else failed
+  eigenvalues of $\mathbf{K}$             finite, else failed; below $-10^{-6}$ times the largest eigenvalue: flagged (not positive semi-definite beyond round-off)
+  $\lambda$ (null model and per SNP)      finite and in \[`-lmin`, `-lmax`\], else failed; at `-lmin` or `-lmax` (relative tolerance $10^{-5}$, the optimiser's): flagged ("lambda at l_min" or "lambda at l_max")
+  `se`                                    finite and $\geq 0$, else failed
+  $p$ values                              in $[0, 1]$ or `nan`, else failed; exactly 0: flagged ("p = 0", the $p$ value is below the smallest double, about $10^{-308}$)
+  consistency                             `beta`, `se` or a $p$ value `nan` (or `beta` infinite): failed ("nan result")
+  mvLMM                                   null $\mathbf{V}_g$ and $\mathbf{V}_e$ finite and positive semi-definite, else flagged; per SNP the rules above, with the variances of `Vbeta` for `se`
+  numerical conditioning (once per fit)   GEMMA's projections lose more than 8 of the 16 digits of double precision: the covariates are nearly collinear (condition number of $\mathbf{W}^T\mathbf{W}$ with columns scaled to length 1 above $10^8$; "covariates nearly collinear") or the phenotype is nearly explained by them ($\mathbf{y}^T\mathbf{y}/ \mathbf{y}^T\mathbf{P}_W\mathbf{y}$ above $10^8$, for example a mean of $10^6$ with a spread of 1; "phenotype residual tiny"). Then the null-model $\lambda$ and every SNP result of that fit are flagged with this reason
+
+What to do:
+
+- *lambda at l_min* or *lambda at l_max*: the likelihood of that SNP's model is largest
+  at the edge of the search range. At `-lmin` there is little genetic variance in that
+  model (in the example below, $n = 67$, 3,001 of 7,317 SNPs); the tests are then those
+  of a linear model with these covariates. At `-lmax` it is in small samples usually the
+  ML fit, and the run ends with a note: use `-lmm 1` for small samples
+  (Section [-@sec-guide-ml-lmax]). See also the FAQ entry on $\lambda$ at $10^{-5}$ or
+  $10^5$ (Section [-@sec-faq]).
+
+- *p = 0*: the SNP is extremely significant; the $p$ value is smaller than a double can
+  hold. Report it as $< 10^{-300}$ and rank such SNPs by their test statistic or
+  `beta`/`se`.
+
+- *failed* (*nan result*): the fit or test of that SNP did not succeed and the row has
+  `nan` (a failed fit, #308, or a numerical error, #275; the warning summary at the end
+  of the run gives the counts). Typical causes are SNPs that are almost monomorphic
+  among the analysed individuals or collinear with a covariate.
+
+- *phenotype residual tiny* or *covariates nearly collinear*: the results can be
+  inaccurate in their leading digits (the high-precision tests of
+  Section [-@sec-testing] found errors
+  of $10^{-2}$ in $\lambda$ and $p$). Subtract the mean from the phenotype (or give it
+  in other units), drop or rescale a covariate that nearly repeats another (for example
+  year of birth next to age), and run again; the model is the same. Or add
+  `-precise-cov` (new in 1.0.1, opt-in): GEMMA then centres the phenotype and the
+  covariates (when the covariates include the intercept) and replaces the covariates by
+  an orthonormal basis of the same columns (QR decomposition) before the rotation. The
+  model, $\lambda$, the likelihoods and every SNP test are the same in exact arithmetic,
+  and the covariate effects in the log are those of the original covariates; in the two
+  high-precision test cases above every value is then accurate. On well-conditioned data
+  the results agree with the default run to about $10^{-12}$ (printed digits unchanged).
+
+- flagged *eigenvalues*: the relatedness matrix is not positive semi-definite; check how
+  it was made (for example a matrix read with `-k` that was computed for other
+  individuals).
+
+- flagged $\mathbf{V}_g$ or $\mathbf{V}_e$ (mvLMM): see the FAQ on "matrix is singular"
+  in the multivariate LMM.
+
+{{< include _examples/checks.md >}}
+
+## BSLMM: reproducible chains {#sec-guide-bslmm}
+
+MCMC results depend on the random seed and, through the accept/reject steps, on
+floating-point rounding. To repeat a BSLMM run exactly, use
+
+- the same `-seed` (without it a random seed is drawn; the log records it under
+  `random seed`);
+
+- the same number of BLAS threads, for example `-blas-threads 1`;
+
+- the same OpenBLAS build on the same CPU type (OpenBLAS chooses its kernels by CPU
+  model).
+
+`-threads` does not affect BSLMM. Different BLAS settings give a different but equally
+valid chain; compare such runs through their posterior summaries (for example the PVE
+and PGE means), not digit by digit.
+
+## Coding covariates {#sec-guide-covariates}
+
+- **Intercept.** Without `-c`, GEMMA fits an intercept. With `-c`, it uses exactly the
+  columns of the file and does not add an intercept, so the file should contain a column
+  of 1s (usually the first).
+
+- **Categorical covariates.** GEMMA treats every column as a number. Code a covariate
+  with $k$ levels as $k-1$ indicator (0/1) columns next to the intercept column. All $k$
+  indicators plus the intercept are collinear.
+
+- **Collinear covariates.** GEMMA 1.0 checks the rank of the covariates of the analysed
+  individuals and warns, naming each column that is a linear combination of others.
+  Remove those columns. Collinear covariates make the fit fail or unstable; when the
+  covariate matrix is singular the run stops after the warning with
+  `ERROR: the covariates are collinear ...`, naming the same columns. See the example in
+  Section [-@sec-faq].
+
+- **Environment in `-gxe`.** With `-gxe`, GEMMA adds the environmental variable and the
+  SNP as covariates itself; do not put the environmental variable in the `-c` file as
+  well.
+
+- Individuals with a missing value (`NA`) in any covariate are not analysed.
+
+## Binary traits {#sec-guide-binary}
+
+The LMM, the linear model and the linear BSLMM treat a 0/1 phenotype as a quantitative
+trait (a linear probability model). `beta` is then on the 0/1 scale, and PVE estimates
+are on the observed scale; they can be transformed to the liability scale with the usual
+scaling factor [@Zhou:2013]. Coding the trait as 1/2 instead of 0/1 changes only the
+intercept, not `beta`, `se` or the $p$ values.
+
+With PLINK `.fam` files, note that PLINK codes case/control status as 1 = control, 2 =
+case and 0 = missing, and `plink --make-bed` writes 0 as $-9$ (missing in GEMMA). A 0/1
+trait in a `.fam` file therefore loses its controls; GEMMA 1.0 warns when the phenotype
+is then constant. Code the trait as 1/2 or give it in a separate `-p` file.
+
+The probit BSLMM (`-bslmm 3`) models the liability directly and requires 0/1 phenotypes.
+Use `-predict 2` with its output to obtain predicted probabilities.

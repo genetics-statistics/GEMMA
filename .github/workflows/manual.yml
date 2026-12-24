@@ -1,0 +1,81 @@
+# User manual (Quarto book in doc/manual; v10b). On pull requests: render the HTML book
+# and the PDF (check "manual (quarto)"). On master: also publish GitHub Pages: the quick
+# start in docs/ (Jekyll, as before) at the site root and the manual under /manual/
+# (HTML, plus manual/GEMMA-manual.pdf). Pages setting needed once (Xiang): Settings ->
+# Pages -> Build and deployment -> Source: "GitHub Actions".
+name: manual
+
+on:
+  push:
+    branches: [master]
+    paths: ['doc/**', 'docs/**', '.github/workflows/manual.yml']
+  pull_request:
+    paths: ['doc/**', 'docs/**', '.github/workflows/manual.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: manual (quarto)
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: quarto-dev/quarto-actions/setup@v2
+      with:
+        version: 1.11.10
+        tinytex: true
+
+    - name: Example outputs -> doc/manual/_examples
+      run: python3 doc/manual/examples_md.py
+
+    - name: Render HTML and PDF
+      working-directory: doc/manual
+      run: |
+        quarto render --to html
+        quarto render --to pdf
+        ls -l _book/GEMMA-manual.pdf
+
+    - name: Quick start (Jekyll) + manual -> site
+      if: github.event_name != 'pull_request'
+      uses: actions/jekyll-build-pages@v1
+      with:
+        source: ./docs
+        destination: ./_site
+
+    - name: Add the manual to the site
+      if: github.event_name != 'pull_request'
+      run: |
+        sudo mkdir -p _site/manual
+        sudo cp -r doc/manual/_book/. _site/manual/
+
+    - uses: actions/upload-pages-artifact@v4
+      if: github.event_name != 'pull_request'
+      with:
+        path: ./_site
+
+    - name: Keep the rendered manual
+      uses: actions/upload-artifact@v7
+      with:
+        name: manual
+        path: doc/manual/_book
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - id: deployment
+      uses: actions/deploy-pages@v4

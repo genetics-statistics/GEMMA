@@ -1,0 +1,36 @@
+# Installing and Compiling GEMMA {#sec-install}
+
+## Packages
+
+GEMMA is packaged by several distributions. Packaged versions can lag behind the latest
+release; check the version with `gemma --version` (options new in 1.0 are listed in
+Section [-@sec-whatsnew]).
+
+- Bioconda (no root permissions needed): `conda install gemma` (from the `bioconda`
+  channel).
+
+- GNU Guix: `guix install gemma`.
+
+- Debian and FreeBSD (ports) also package GEMMA.
+
+If you have downloaded a binary executable, no installation is necessary; you may need
+`chmod a+x gemma` first.
+
+## Compiling from source
+
+GEMMA needs a C++ compiler (GCC or Clang), the GNU Scientific Library (GSL) 2.x,
+OpenBLAS (or another BLAS/LAPACK) and zlib. The continuous integration builds and tests
+GEMMA on Ubuntu (GCC and Clang) and macOS arm64; the packages it installs are listed in
+`.github/workflows/ci.yml`. To build and test:
+
+    make -j 4
+    make check
+
+`make check` runs the unit tests and the ruby integration tests and fails if any of them
+fails. The binary is written to `bin/gemma`. The `Makefile` uses OpenMP for `-threads`
+when the compiler supports it; `make WITH_OPENMP=0` builds without it (`-threads` then
+runs in one thread, with a warning). Other build options (static builds, other BLAS
+libraries, debug builds) are described in the `Makefile` and in `INSTALL.md`, which also
+lists known issues with particular OpenBLAS versions.
+
+GEMMA reads text files with Unix (LF) or Windows (CRLF) line endings.

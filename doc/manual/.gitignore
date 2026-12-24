@@ -1,0 +1,5 @@
+/_book/
+/_examples/
+/.quarto/
+
+**/*.quarto_ipynb

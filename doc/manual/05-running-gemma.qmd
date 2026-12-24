@@ -1,0 +1,701 @@
+# Running GEMMA
+
+## A Small GWAS Example Dataset
+
+If you downloaded the GEMMA source code recently, you will find an "example\" folder
+containing a small GWAS example dataset. This data set comes from the heterogeneous
+stock mice data, kindly provided by Wellcome Trust Centre for Human Genetics on the
+public domain `http://mus.well.ox.ac.uk/mouse/HS/`, with detailed described in
+[@Valdar:2006].
+
+The data set consists of 1904 individuals from 85 families, all descended from eight
+inbred progenitor strains. We selected two phenotypes from this data set: the percentage
+of CD8+ cells, with measurements in 1410 individuals; mean corpuscular hemoglobin (MCH),
+with measurements in 1580 individuals. A total of 1197 individuals have both phenotypes.
+The phenotypes were already corrected for sex, age, body weight, season and year effects
+by the original study, and we further quantile normalized the phenotypes to a standard
+normal distribution. In addition, we obtained a total of 12,226 autosomal SNPs, with
+missing genotypes replaced by the mean genotype of that SNP in the family. Genotype and
+phenotype files are in both BIMBAM and PLINK binary formats.
+
+For demonstration purpose, for CD8, we randomly divided the 85 families into two sets,
+where each set contained roughly half of the individuals (i.e. *inter-family* split) as
+in [@Zhou:2013]. We also created artificial binary phenotypes from the quantitative
+phenotypes CD8, by assigning the half individuals with higher quantitative values to 1
+and the other half to 0, as in [@Zhou:2013]. Therefore, the phenotype files contain six
+columns of phenotypes. The first column contains the quantitative phenotypes CD8 for all
+individuals. The second column contains quantitative phenotypes CD8 for individuals in
+the training set. The third column contains quantitative phenotypes CD8 for individuals
+in the test set. The fourth and fifth columns contain binary phenotypes CD8 for
+individuals in the training set and test set, respectively. The sixth column contains
+the quantitative phenotypes MCH for all individuals.
+
+A demo.txt file inside the same folder shows detailed steps on how to use GEMMA to
+estimate the relatedness matrix from genotypes, how to perform association tests using
+both the univariate linear mixed model and the multivariate linear mixed model, how to
+fit the Bayesian sparse linear mixed model and how to obtain predicted values using the
+output files from fitting BSLMM.
+
+The examples in this manual are run from the `example` folder with the command `gemma`,
+and their output is written to `output/`. The outputs shown are produced by the script
+`doc/examples/run_examples.sh` with the current build of GEMMA; run times and dates
+differ from run to run.
+
+## SNP filters
+
+The are a few SNP filters implemented in the software.
+
+- Polymorphism. Non-polymorphic SNPs will not be included in the analysis.
+
+- Missingness. By default, SNPs with missingness above 5% will not be included in the
+  analysis. Use "-miss \[num\]" to change. For example, "-miss 0.1" changes the
+  threshold to 10%. With "-miss 1.0" the filter is disabled.
+
+- Minor allele frequency. By default, SNPs with minor allele frequency below 1% will not
+  be included in the analysis. Use "-maf \[num\]\" to change. For example, "-maf 0.05"
+  changes the threshold to 5%. With "-notsnp" the filter is disabled.
+
+- Correlation with any covariate. By default, SNPs with $r^2$ correlation with any of
+  the covariates above 0.9999 will not be included in the analysis. Use "-r2 \[num\]" to
+  change. For example, "-r2 0.999999" changes the threshold to 0.999999. With "-r2 1.0"
+  the filter is disabled.
+
+- Hardy-Weinberg equilibrium. Use "-hwe \[num\]" to specify. For example, "-hwe 0.001"
+  will filter out SNPs with Hardy-Weinberg $p$ values below 0.001. With "-hwe 0" or
+  "--notsnp" the filter is disabled.
+
+- User-defined SNP list. Use "-snps \[filename\]" to specify a list of SNPs to be
+  included in the analysis.
+
+SNPs are removed in this order: not in the `-snps` list, missingness, minor allele
+frequency, monomorphic, Hardy-Weinberg equilibrium, $r^2$ with the covariates. GEMMA 1.0
+reports on screen and in the log file how many SNPs each filter removed, in total and
+per chromosome; each SNP is counted once, at the first filter it fails. An example is in
+Section [-@sec-faq].
+
+Calculations of the above filtering thresholds are based on analyzed individuals (i.e.
+individuals with no missing phenotypes and no missing covariates). Therefore, if all
+individuals have missing phenotypes, no SNP will be analyzed and the output matrix will
+be full of "nan\"s.
+
+## Association Tests with a Linear Model
+
+### Basic Usage
+
+The basic usages for linear model association analysis with either the PLINK binary ped
+format or the BIMBAM format are:
+
+    ./gemma -bfile [prefix] -lm [num] -o [prefix]
+    ./gemma -g [filename] -p [filename] -a [filename] -lm [num] -o [prefix]
+
+where the "-lm \[num\]\" option specifies which frequentist test to use, i.e. "-lm 1\"
+performs Wald test, "-lm 2\" performs likelihood ratio test, "-lm 3\" performs score
+test, and "-lm 4\" performs all the three tests; "-bfile \[prefix\]\" specifies PLINK
+binary ped file prefix; "-g \[filename\]\" specifies BIMBAM mean genotype file name; "-p
+\[filename\]\" specifies BIMBAM phenotype file name; "-a \[filename\]\" (optional)
+specifies BIMBAM SNP annotation file name; "-o \[prefix\]\" specifies output file
+prefix.
+
+Notice that different from a linear mixed model, this analysis does not require a
+relatedness matrix.
+
+### Detailed Information
+
+For binary traits, one can label controls as 0 and cases as 1, and follow our previous
+approaches to fit the data with a linear mixed model by treating the binary case control
+labels as quantitative traits [@Zhou:2012; @Zhou:2013]. This approach can be justified
+partly by recognizing the linear model as a first order Taylor approximation to a
+generalized linear model, and partly by the robustness of the linear model to model
+misspecification [@Zhou:2013].
+
+### Output Files
+
+There will be two output files, both inside an output folder in the current directory.
+The prefix.log.txt file contains some detailed information about the running parameters
+and computation time. In addition, prefix.log.txt contains PVE estimate and its standard
+error in the null linear mixed model.
+
+The prefix.assoc.txt contains the results. An example file with a few SNPs is shown
+below:
+
+    chr     rs      ps      n_mis   n_obs   allele1 allele0 af      beta    se      p_wald
+    1  rs3683945  3197400  0  1410  A  G  0.443  -1.586575e-01  3.854542e-02  4.076703e-05
+    1  rs3707673  3407393  0  1410  G  A  0.443  -1.563903e-01  3.855200e-02  5.252187e-05
+    1  rs6269442  3492195  0  1410  A  G  0.365  -2.349908e-01  3.905200e-02  2.256622e-09
+    1  rs6336442  3580634  0  1410  A  G  0.443  -1.566721e-01  3.857380e-02  5.141944e-05
+    1  rs13475700  4098402  0  1410  A  C  0.127  2.209575e-01  5.644804e-02  9.497902e-05
+
+The 11 columns are: chromosome numbers, snp ids, base pair positions on the chromosome,
+number of missing individuals for a given snp, number of non-missing individuals for a
+given snp, the counted (effect) allele `allele1`, the other allele `allele0`, the
+frequency of `allele1`, beta estimates (additive effect per copy of `allele1`), standard
+errors for beta, and $p$ values from the Wald test. The columns of every mode are listed
+in Section [-@sec-ref-assoc].
+
+## Estimate Relatedness Matrix from Genotypes
+
+### Basic Usage
+
+The basic usages to calculate an estimated relatedness matrix with either the PLINK
+binary ped format or the BIMBAM format are:
+
+    ./gemma -bfile [prefix] -gk [num] -o [prefix]
+    ./gemma -g [filename] -p [filename] -gk [num] -o [prefix]
+
+where the "-gk \[num\]\" option specifies which relatedness matrix to estimate, i.e.
+"-gk 1\" calculates the centered relatedness matrix while "-gk 2\" calculates the
+standardized relatedness matrix; "-bfile \[prefix\]\" specifies PLINK binary ped file
+prefix; "-g \[filename\]\" specifies BIMBAM mean genotype file name; "-p \[filename\]\"
+specifies BIMBAM phenotype file name; "-o \[prefix\]\" specifies output file prefix.
+
+Notice that the BIMBAM mean genotype file can be provided in a gzip compressed format.
+
+### Detailed Information
+
+GEMMA provides two ways to estimate the relatedness matrix from genotypes, using either
+the centered genotypes or the standardized genotypes. We denote $\mathbf X$ as the
+$n\times p$ matrix of genotypes, $\mathbf x_i$ as its $i$th column representing
+genotypes of $i$th SNP, $\bar{x_i}$ as the sample mean and $v_{x_i}$ as the sample
+variance of $i$th SNP, and $\mathbf 1_n$ as a $n\times 1$ vector of 1's. Then the two
+relatedness matrices GEMMA can calculate are as follows: $$\begin{align*}
+G_c&=\frac{1}{p}\sum_{i=1}^p
+(\mathbf x_i-\mathbf 1_n \bar{x_i})(\mathbf x_i-\mathbf 1_n \bar{x_i})^T, \\
+G_s&=\frac{1}{p}\sum_{i=1}^p
+\frac{1}{v_{x_i}}(\mathbf x_i-\mathbf 1_n \bar{x_i})
+(\mathbf x_i-\mathbf 1_n \bar{x_i})^T.
+\end{align*}$$ Which of the two relatedness matrix to choose will largely depend on the
+underlying genetic architecture of the given trait. Specifically, if SNPs with lower
+minor allele frequency tend to have larger effects (which is inversely proportional to
+its genotype variance), then the standardized genotype matrix is preferred. If the SNP
+effect size does not depend on its minor allele frequency, then the centered genotype
+matrix is preferred. In our previous experience based on a limited examples, we
+typically find the centered genotype matrix provides better control for population
+structure in other organisms, and the two matrices seem to perform similarly in humans.
+
+### Output Files
+
+There will be two output files, both inside an output folder in the current directory.
+The prefix.log.txt file contains some detailed information about the running parameters
+and computation time, while the prefix.cXX.txt or prefix.sXX.txt contains a $n\times n$
+matrix of estimated relatedness matrix. With `-kbin` the matrix is written as
+prefix.cXX.bin or prefix.sXX.bin instead
+(Section [-@sec-guide-kbin]). With
+`-loco [chr]` the matrix leaves out the SNPs of chromosome `[chr]`
+(Section [-@sec-guide-loco]).
+
+### Example
+
+The centred relatedness matrix of the mouse example data (the first 3 rows and columns
+of the $1940\times 1940$ matrix, then the screen output):
+
+{{< include _examples/kinship.md >}}
+
+## Perform Eigen-Decomposition of the Relatedness Matrix
+
+### Basic Usage
+
+The basic usages to perform an eigen-decomposition of the relatedness matrix with either
+the PLINK binary ped format or the BIMBAM format are:
+
+    ./gemma -bfile [prefix] -k [filename] -eigen -o [prefix]
+    ./gemma -g [filename] -p [filename] -k [filename] -eigen -o [prefix]
+
+where the "-bfile \[prefix\]\" specifies PLINK binary ped file prefix; "-g
+\[filename\]\" specifies BIMBAM mean genotype file name; "-p \[filename\]\" specifies
+BIMBAM phenotype file name; "-k \[filename\]\" specifies the relatedness matrix file
+name; "-o \[prefix\]\" specifies output file prefix.
+
+Notice that the BIMBAM mean genotype file and/or the relatedness matrix file can be
+provided in a gzip compressed format.
+
+### Detailed Information
+
+GEMMA extracts the matrix elements corresponding to the analyzed individuals (which may
+be smaller than the number of total individuals), center the matrix, and then perform an
+eigen-decomposition.
+
+### Output Files
+
+There will be three output files, all inside an output folder in the current directory.
+The prefix.log.txt file contains some detailed information about the running parameters
+and computation time, while the prefix.eigenD.txt and prefix.eigenU.txt contain the
+eigen values and eigen vectors of the estimated relatedness matrix, respectively.
+
+## Association Tests with Univariate Linear Mixed Models
+
+### Basic Usage
+
+The basic usages for association analysis with either the PLINK binary ped format or the
+BIMBAM format are:
+
+    ./gemma -bfile [prefix] -k [filename] -lmm [num] -o [prefix]
+    ./gemma -g [filename] -p [filename] -a [filename] -k [filename] -lmm [num] -o [prefix]
+
+where the "-lmm \[num\]\" option specifies which frequentist test to use, i.e. "-lmm 1\"
+performs Wald test, "-lmm 2\" performs likelihood ratio test, "-lmm 3\" performs score
+test, and "-lmm 4\" performs all the three tests; "-bfile \[prefix\]\" specifies PLINK
+binary ped file prefix; "-g \[filename\]\" specifies BIMBAM mean genotype file name; "-p
+\[filename\]\" specifies BIMBAM phenotype file name; "-a \[filename\]\" (optional)
+specifies BIMBAM SNP annotation file name; "-k \[filename\]\" specifies relatedness
+matrix file name; "-o \[prefix\]\" specifies output file prefix. "-lmm 9\" performs the
+likelihood ratio test and also reports `beta` and `se`; "-lmm 5\" only fits the null
+model and writes its estimated random effects and residuals
+(Section [-@sec-reference]).
+Section [-@sec-guide-lmm] discusses
+which test to choose.
+
+With "-threads \[num\]\" the SNPs are tested in parallel; the results do not depend on
+the number of threads (Section [-@sec-guide-threads]). "-loco all\" runs a leave-one-chromosome-out analysis
+without "-k\" (Section [-@sec-guide-loco]), and "-n-each \[cols\]\" runs the test for many phenotypes
+in one run (Section [-@sec-guide-neach]).
+
+To detect gene environmental interactions, you can add \"-gxe \[filename\]\". This gxe
+file contains a column of environmental variables. In this case, for each SNP in turn,
+GEMMA will fit a linear mixed model that controls both the SNP main effect and
+environmental main effect, while testing for the interaction effect. Do not include the
+environmental variable in the covariates file as well.
+
+Notice that "-k \[filename\]\" could be replaced by "-d \[filename\]\" and "-u
+\[filename\]\", where "-d \[filename\]\" specifies the eigen value file and "-u
+\[filename\]\" specifies the eigen vector file. The BIMBAM mean genotype file and/or the
+relatedness matrix file (or the eigen vector file) can be provided in a gzip compressed
+format.
+
+### Detailed Information
+
+The algorithm calculates either REML or MLE estimate of $\lambda$ in the evaluation
+interval from $1\times 10^{-5}$ (corresponding to almost pure environmental effect) to
+$1\times 10^5$ (corresponding to almost pure genetic effect). Although unnecessary in
+most cases, one can expand or reduce this evaluation interval by specifying "-lmin\" and
+"-lmax\" (e.g. "-lmin 0.01 -lmax 100\" specifies an interval from $0.01$ to $100$). The
+log-scale evaluation interval is further divided into 10 equally spaced regions, and
+optimization is carried out in each region where the first derivatives change sign.
+Although also unnecessary in most cases, one can increase or decrease the number of
+regions by using "-region\" (e.g. "-region 100\" uses 100 equally spaced regions on the
+log-scale), which may yield more stable or faster performance, respectively.
+
+For binary traits, one can label controls as 0 and cases as 1, and follow our previous
+approaches to fit the data with a linear mixed model by treating the binary case control
+labels as quantitative traits [@Zhou:2012; @Zhou:2013]. This approach can be justified
+partly by recognizing the linear model as a first order Taylor approximation to a
+generalized linear model, and partly by the robustness of the linear model to model
+misspecification [@Zhou:2013].
+
+### Output Files
+
+There will be two output files, both inside an output folder in the current directory.
+The prefix.log.txt file contains some detailed information about the running parameters
+and computation time. In addition, prefix.log.txt contains the estimates of the null
+linear mixed model (without SNPs): the REML and ML log-likelihoods, the PVE estimate and
+its standard error, the genetic (vg) and environmental (ve) variance components, and the
+regression coefficients of the covariates (beta) with their standard errors. The first
+coefficient is the intercept when the first column of the covariates file is a column of
+ones (or when no covariates file is given).
+
+The prefix.assoc.txt contains the results, one row per analysed SNP. With "-lmm 1\" the
+columns are: chromosome numbers, snp ids, base pair positions on the chromosome, number
+of missing values for a given snp, the counted (effect) allele `allele1`, the other
+allele `allele0`, the frequency of `allele1`, beta estimates (per copy of `allele1`),
+standard errors for beta, the log-likelihood of the model with the SNP (`logl_H1`),
+remle estimates for lambda, and $p$ values from Wald test. The columns of the other
+tests are listed in Section [-@sec-ref-assoc].
+
+### Example
+
+All three tests ("-lmm 4\") for the CD8 phenotype of the mouse example data, in 4
+threads: the first lines of prefix.assoc.txt, the SNP filter report and summary on
+screen, and the null-model lines of the log file.
+
+{{< include _examples/lmm4.md >}}
+
+## Association Tests with Multivariate Linear Mixed Models
+
+### Basic Usage
+
+The basic usages for association analysis with either the PLINK binary ped format or the
+BIMBAM format are:
+
+    ./gemma -bfile [prefix] -k [filename] -lmm [num] -n [num1] [num2] [num3] -o [prefix]
+    ./gemma -g [filename] -p [filename] -a [filename] -k [filename] -lmm [num]
+    -n [num1] [num2] [num3] -o [prefix]
+
+This is identical to the above univariate linear mixed model association test, except
+that an \"-n \" option is employed to specify which phenotypes in the phenotype file are
+used for association tests. (The values after the "-n \" option should be separated by a
+space.)
+
+To detect gene environmental interactions, you can add \"-gxe \[filename\]\". This gxe
+file contains a column of environmental variables. In this case, for each SNP in turn,
+GEMMA will fit a linear mixed model that controls both the SNP main effect and
+environmental main effect, while testing for the interaction effect.
+
+Notice that "-k \[filename\]\" could be replaced by "-d \[filename\]\" and "-u
+\[filename\]\", where "-d \[filename\]\" specifies the eigen value file and "-u
+\[filename\]\" specifies the eigen vector file. The BIMBAM mean genotype file and/or the
+relatedness matrix file (or the eigen vector file) can be provided in a gzip compressed
+format.
+
+### Detailed Information
+
+Although the number of phenotypes used for analysis can be arbitrary, it is highly
+recommended to restrict the number of phenotypes to be small, say, less than ten.
+
+In addition, when a small proportion of phenotypes are partially missing, one can impute
+these missing values before association tests:
+
+    ./gemma -bfile [prefix] -k [filename] -predict -n [num1] [num2] [num3] -o [prefix]
+    ./gemma -g [filename] -p [filename] -a [filename] -k [filename] -predict
+    -n [num1] [num2] [num3] -o [prefix]
+
+### Output Files
+
+There will be two output files, both inside an output folder in the current directory.
+The prefix.log.txt file contains some detailed information about the running parameters
+and computation time. In addition, prefix.log.txt contains genetic correlations
+estimates and their standard errors in the null multivariate linear mixed model.
+
+The prefix.assoc.txt contains the results, and is in a very similar format as the result
+file from the univariate association tests. The number of columns will depend on the
+number of phenotypes used for analysis. The first few columns are: chromosome numbers,
+snp ids, base pair positions on the chromosome, number of missing values for a given
+snp, `allele1`, `allele0` and the frequency of `allele1`. The middle columns contain the
+beta estimates (`beta_1`, ..., `beta_d`, one per phenotype, in the order given to "-n\")
+and the variance matrix for these estimates (`Vbeta_1_1`, `Vbeta_1_2`, ..., upper
+triangle row by row). The last column(s) contain $p$ values from the association tests
+(`p_wald`, `p_lrt`, `p_score`, or all three with "-lmm 4\"); see
+Section [-@sec-ref-assoc].
+
+The per-SNP tests run in parallel with "-threads \[num\]\". GEMMA 1.0 warns when two
+phenotypes are almost perfectly correlated, when the null estimate of $\mathbf{V}_g$ or
+$\mathbf{V}_e$ is nearly singular, and when there are not more analysed individuals than
+null-model parameters.
+
+### Example
+
+The Wald test for CD8 and MCH (phenotypes 1 and 6) of the mouse example data:
+
+{{< include _examples/mvlmm.md >}}
+
+## Fit a Bayesian Sparse Linear Mixed Model
+
+### Basic Usage
+
+The basic usages for fitting a BSLMM with either the PLINK binary ped format or the
+BIMBAM format are:
+
+    ./gemma -bfile [prefix] -bslmm [num] -o [prefix]
+    ./gemma -g [filename] -p [filename] -a [filename] -bslmm [num] -o [prefix]
+
+where the "-bslmm \[num\]\" option specifies which model to fit, i.e. "-bslmm 1\" fits a
+standard linear BSLMM, "-bslmm 2\" fits a ridge regression/GBLUP, and "-bslmm 3\" fits a
+probit BSLMM; "-bfile \[prefix\]\" specifies PLINK binary ped file prefix; "-g
+\[filename\]\" specifies BIMBAM mean genotype file name; "-p \[filename\]\" specifies
+BIMBAM phenotype file name; "-a \[filename\]\" (optional) specifies BIMBAM SNP
+annotation file name; "-o \[prefix\]\" specifies output file prefix.
+
+Notice that the BIMBAM mean genotype file can be provided in a gzip compressed format.
+
+### Detailed Information
+
+Notice that a large memory is needed to fit BSLMM (e.g. may need 20 GB for a data set
+with 4000 individuals and 400,000 SNPs), because the software has to store the whole
+genotype matrix in the physical memory.
+
+The MCMC results are reproducible with the same "-seed\", the same number of BLAS
+threads (for example "-blas-threads 1\") and the same OpenBLAS build on the same CPU
+type (Section [-@sec-guide-bslmm]).
+
+In default, GEMMA does not require the user to provide a relatedness matrix explicitly.
+It internally calculates and uses the centered relatedness matrix, which has the nice
+interpretation that each effect size $\beta_i$ follows a mixture of two normal
+distributions *a priori*. Of course, one can choose to supply a relatedness matrix by
+using the "-k \[filename\]\" option. In addition, GEMMA does not take covariates file
+when fitting BSLMM. However, one can use the BIMBAM mean genotype file to store these
+covariates and use "-notsnp\" option to use them.
+
+The option "-bslmm 1\" fits a linear BSLMM using MCMC, "-bslmm 2\" fits a ridge
+regression/GBLUP with standard non-MCMC method, and "-bslmm 3\" fits a probit BSLMM
+using MCMC. Therefore, option "-bslmm 2\" is much faster than the other two options, and
+option "-bslmm 1\" is faster than "-bslmm 3\". For MCMC based methods, one can use "-w
+\[num\]\" to choose the number of burn-in iterations that will be discarded, and "-s
+\[num\]\" to choose the number of sampling iterations that will be saved. In addition,
+one can use "-smax \[num\]\" to choose the number of maximum SNPs to include in the
+model (i.e. SNPs that have addition effects), which may also be needed for the probit
+BSLMM because of its heavier computationAL burden. It is up to the users to decide these
+values for their own data sets, in order to balance computation time and computation
+accuracy.
+
+For binary traits, one can label controls as 0 and cases as 1, and follow our previous
+approach to fit the data with a linear BSLMM by treating the binary case control labels
+as quantitative traits [@Zhou:2013]. This approach can be justified by recognizing the
+linear model as a first order Taylor approximation to a generalized linear model. One
+can of course choose to fit a probit BSLMM, but in our limited experience, we do not
+find appreciable prediction accuracy gains in using the probit BSLMM over the linear
+BSLMM for binary traits (see a briefly discussion in [@Zhou:2013]). This of course could
+be different for a different data set.
+
+The genotypes, phenotypes (except for the probit BSLMM), as well as the relatedness
+matrix will be centered when fitting the models. The estimated values in the output
+files are thus for these centered values. Therefore, proper prediction will require
+genotype means and phenotype means from the individuals in the training set, and one
+should always use the same phenotype file (and the same phenotype column) and the same
+genotype file, with individuals in the test set labeled as missing, to fit the BSLMM and
+to obtain predicted values described in the next section.
+
+### Output Files
+
+There will be five output files, all inside an output folder in the current directory.
+The prefix.log.txt file contains some detailed information about the running parameters
+and computation time. In addition, prefix.log.txt contains PVE estimate and its standard
+error in the null linear mixed model (not the BSLMM).
+
+The prefix.hyp.txt contains the posterior samples for the hyper-parameters ($h$, PVE,
+$\rho$, PGE, $\pi$ and $|\gamma|$), for every $10$th iteration. An example file with a
+few SNPs is shown below:
+
+    h    pve     rho     pge     pi      n_gamma
+    4.777635e-01    5.829042e-01    4.181280e-01    4.327976e-01    2.106763e-03    25
+    5.278073e-01    5.667885e-01    3.339020e-01    4.411859e-01    2.084355e-03    26
+    5.278073e-01    5.667885e-01    3.339020e-01    4.411859e-01    2.084355e-03    26
+    6.361674e-01    6.461678e-01    3.130355e-01    3.659850e-01    2.188401e-03    25
+    5.479237e-01    6.228036e-01    3.231856e-01    4.326231e-01    2.164183e-03    27
+
+The prefix.param.txt contains the posterior mean estimates for the effect size
+parameters ($\alpha$, $\beta | \gamma==1$ and $\gamma$). An example file with a few SNPs
+is shown below:
+
+    chr rs  ps  n_miss  alpha   beta    gamma
+    1   rs3683945   3197400 0   -7.314495e-05   0.000000e+00    0.000000e+00
+    1   rs3707673   3407393 0   -7.314495e-05   0.000000e+00    0.000000e+00
+    1   rs6269442   3492195 0   -3.412974e-04   0.000000e+00    0.000000e+00
+    1   rs6336442   3580634 0   -8.051198e-05   0.000000e+00    0.000000e+00
+    1   rs13475700  4098402 0   -1.200246e-03   0.000000e+00    0.000000e+00
+
+Notice that the beta column contains the posterior mean estimate for
+$\beta_i | \gamma_i==1$ rather than $\beta_i$. Therefore, the effect size estimate for
+the additional effect is $\beta_i\gamma_i$, and in the special case
+$\mathbf{K}=\mathbf{X}\mathbf{X}^T/p$, the total effect size estimate is
+$\alpha_i+\beta_i\gamma_i$.
+
+The prefix.bv.txt contains a column of breeding value estimates $\hat
+\mathbf{u}$. Individuals with missing phenotypes will have values of "NA\".
+
+The prefix.gamma.txt contains the posterior samples for the gamma, for every $10$th
+iteration. Each row lists the SNPs included in the model in that iteration, and those
+SNPs are represented by their row numbers (+1) in the prefix.param.txt file.
+
+### Example
+
+A short chain ("-w 1000 -s 10000\"; use longer chains for real analyses) for the CD8
+training phenotype (column 2) of the mouse example data: the first lines of
+prefix.hyp.txt and the chain summary of the log file.
+
+{{< include _examples/bslmm.md >}}
+
+## Predict Phenotypes Using Output from BSLMM
+
+### Basic Usage
+
+The basic usages for association analysis with either the PLINK binary ped format or the
+BIMBAM format are:
+
+    ./gemma -bfile [prefix] -epm [filename] -emu [filename] -ebv [filename] -k [filename]
+    -predict [num] -o [prefix]
+    ./gemma -g [filename] -p [filename] -epm [filename] -emu [filename] -ebv [filename]
+    -k [filename] -predict [num] -o [prefix]
+
+where the "-predict \[num\]\" option specifies where the predicted values need
+additional transformation with the normal cumulative distribution function (CDF), i.e.
+"-predict 1\" obtains predicted values, "-predict 2\" obtains predicted values and then
+transform them using the normal CDF to probability scale; "-bfile \[prefix\]\" specifies
+PLINK binary ped file prefix; "-g \[filename\]\" specifies BIMBAM mean genotype file
+name; "-p \[filename\]\" specifies BIMBAM phenotype file name; "-epm \[filename\]\"
+specifies the output estimated parameter file (i.e. prefix.param.txt file from BSLMM);
+"-emu \[filename\]\" specifies the output log file which contains the estimated mean
+(i.e. prefix.log.txt file from BSLMM); "-ebv \[filename\]\" specifies the output
+estimated breeding value file (i.e. prefix.bv.txt file from BSLMM); "-k \[filename\]\"
+specifies relatedness matrix file name; "-o \[prefix\]\" specifies output file prefix.
+
+### Detailed Information
+
+GEMMA will obtain predicted values for individuals with missing phenotype, and this
+process will require genotype means and phenotype means from the individuals in the
+training set. Therefore, use the same phenotype file (and the same phenotype column) and
+the same genotype file, as used in fitting BSLMM.
+
+There are two ways to obtain predicted values: use $\hat \mathbf{u}$ and
+$\hat\boldsymbol\beta$, or use $\hat\boldsymbol\alpha$ and $\hat\boldsymbol\beta$. We
+note that $\hat\mathbf{u}$ and $\hat\boldsymbol\alpha$ are estimated in slightly
+different ways, and so even in the special case $\mathbf{K}=\mathbf{X}\mathbf{X}^T/p$,
+$\hat\mathbf{u}$ may not equal to $\mathbf{X}\hat\boldsymbol\alpha$. However, in this
+special case, these two approaches typically give similar results based on our previous
+experience. Therefore, if one used the default matrix in fitting the BSLMM, then it may
+not be necessary to supply "-ebv \[filename\]\" and "-k \[filename\]\" options, and
+GEMMA can use only the estimated parameter file and log file to obtain predicted values
+by the second approach. But of course, one can choose to use the first approach which is
+more formal, and when do so, one needs to calculate the centered matrix based on the
+same phenotype column used in BSLMM (i.e. to use only SNPs that were used in the
+fitting). On the other hand, if one did not use the default matrix in fitting the BSLMM,
+then one needs to supply the same relatedness matrix here again.
+
+The option "-predict 2\" should only be used when a probit BSLMM was used to fit the
+data. In particular, for binary phenotypes, if one fitted the linear BSLMM then one
+should use the option"-predict 1\", and use option "-predict 2\" only if one fitted the
+data with the probit BSLMM.
+
+Here, unlike in previous sections, all SNPs that have estimated effect sizes will be
+used to obtain predicted values, regardless of their minor allele frequency and
+missingness. SNPs with missing values will be imputed by the mean genotype of that SNP
+in the training data set.
+
+### Output Files
+
+There will be two output files, both inside an output folder in the current directory.
+The prefix.log.txt file contains some detailed information about the running parameters
+and computation time, while the prefix.prdt.txt contains a column of predicted values
+for all individuals. In particular, individuals with missing phenotypes will have
+predicted values, while individuals with non-missing phenotypes will have "NA\"s.
+
+## Variance Component Estimation with Relatedness Matrices
+
+### Basic Usage
+
+The basic usages for variance component estimation with relatedness matrices are:
+
+    ./gemma -p [filename] -k [filename] -n [num] -vc [num] -o [prefix]
+    ./gemma -p [filename] -mk [filename] -n [num] -vc [num] -o [prefix]
+
+where the "-vc \[num\]\" option specifies which estimation to use, in particular, \"-vc
+1\" (default) uses HE regression and \"-vc 2\" uses REML AI algorithm; "-p
+\[filename\]\" specifies phenotype file name; "-n \[num\]\" (default 1) specifies which
+column of phenotype to use (e.g. one can use \"-n 6\" for a fam file); "-k
+\[filename\]\" specifies relatedness matrix file name; "-mk \[filename\]\" specifies the
+multiple relatedness matrix file name; the multiple relatedness matrix file is a text
+file where each row contains the full path to the relatedness matrices; "-o \[prefix\]\"
+specifies output file prefix.
+
+The relatedness matrix file can be provided in a gzip compressed format.
+
+### Detailed Information
+
+By default, the variance component estimates from the REML AI algorithm are constrained
+to be positive. To allow for unbiased estimates, one can use \"-noconstrain\" to pair
+with \"-vc 2\". The estimates from the HE regression are not constrained.
+
+For binary traits, one can label controls as 0 and cases as 1, and follow our previous
+approaches to fit the data with a linear mixed model by treating the binary case control
+labels as quantitative traits [@Zhou:2013]. A scaling factor can be used to transform
+variance component estimates from the observed scale back to liability scale
+[@Zhou:2013].
+
+### Output Files
+
+One output file will be generated inside an output folder in the current directory. This
+prefix.log.txt file contains detailed information about the running parameters,
+computation time, as well as the variance component/PVE estimates and their standard
+errors.
+
+## Variance Component Estimation with Summary Statistics
+
+### Basic Usage
+
+This analysis option requires marginal z-scores from the study and individual-level
+genotypes from a random subset of the study (or a separate reference panel). The
+marginal z-scores are provided in a beta file while the genotypes can be provided either
+in the PLINK binary ped format or the BIMBAM format. The basic usages for variance
+component estimation with summary statistics are:
+
+    ./gemma -beta [filename] -bfile [prefix] -vc 1 -o [prefix]
+    ./gemma -beta [filename] -g [filename] -p [filename] -a [filename] -vc 1 -o [prefix]
+
+where the "-vc 1\" option specifies to use MQS-HEW; "-beta \[filename\]\" specifies beta
+file name; "-bfile \[prefix\]\" specifies PLINK binary ped file prefix; "-g
+\[filename\]\" specifies BIMBAM mean genotype file name; "-p \[filename\]\" specifies
+BIMBAM phenotype file name; "-a \[filename\]\" (optional) specifies BIMBAM SNP
+annotation file name; "-o \[prefix\]\" specifies output file prefix. Note that the
+phenotypes in the phenotype file are not used in this analysis and are only for
+selecting individuals. The use of phenotypes is different from the CI1 method detailed
+in the next section.
+
+To fit a multiple variance component model, you will need to add \"-cat \[filename\]\"
+to provide the SNP category file that classifies SNPs into different non-overlapping
+categories.
+
+The beta file and genotype file can be provided in a gzip compressed format. In
+addition, to fit MQS-LDW, you will need to add \"-wcat \[filename\]\" together with
+\"-vc 2\". The \"-wcat \[filename\]\" option specifies the LD score file, which can be
+provided in a gzip compressed format.
+
+A feature of MQS based variance component estimation is that one only need to use a
+subset of samples to estimate certain quantities. Using a subset of samples dramatically
+improves computation speed while maintaining variance component estimation accuracy. To
+take this strategy, one can use "-sample \[num\]\" to use a fixed number of random
+samples to perform estimation.
+
+Instead of using the genotype data from the study, one can also use genotype data from a
+reference panel. For example, one can use the genotype data from the 1000 genomes
+project as the reference. However, any population stratification in the reference panel
+should be dealt with first. For example, the individuals with European ancestry in the
+1000 genomes project come from five subpopulations: CEU, FIN, GBR, IBS, and TSI. MQS
+computes SNP correlations across all SNP pairs as it should be under the LMM assumption.
+Therefore, any population stratification in the reference panel would increase the
+overall SNP correlation estimate, leading to down-ward bias in the final heritability
+estimate. To address the population stratification in the reference panel, one can
+include a few dummy variables in the model fitting step as covariates. These covariates
+represent, for example, the five subpopulations, and are used to effectively center the
+genotype mean in each subpopulation separately. To do this, one can create a covariate
+file containing five columns (no header): the first column is all 1 representing the
+intercept; the second column is 1 for CEU and 0 for others; the third column is 1 for
+FIN and 0 for others; \...; while the fifth column is 1 for IBS and 0 for others.
+Afterwards, one can add \"-c \[filename\]\" to include this covariate file in the
+command line.
+
+### Detailed Information
+
+MQS-LDW uses an iterative procedure to update the variance components. It will first
+compute the MQS-HEW estimates and then use these estimates to update and obtain the
+MQS-LDW estimates. Therefore, there will be two outputs in the terminal, but only the
+final results are saved in the output file.
+
+By default, the standard errors for the variance component estimates are computed with
+the approximate block-wise jackknife method. The jackknife method works well for
+unrelated individuals and quantitative traits. If you are interested in using the
+aymptotic method that is validated in all scenarios, you need to provide genotypes and
+phenotypes from the study, as well as the output files from the previous MQS run. The
+basic usages for using the asymptotic form to compute the confidence intervals are
+
+    ./gemma -beta [filename] -bfile [prefix] -ref [prefix] -pve [num] -ci 1 -o [prefix]
+    ./gemma -beta [filename] -g [filename] -p [filename] -ref [prefix] -pve [num] -ci 1 -o [prefix]
+
+In the above usages, "-ref \[prefix\]\" specifies the prefix of the output file
+(including full path) from the previous MQS fit (e.g. q and S estimates from the
+reference genotype files); and "-pve \[num\]\" specifies the pve estimates from the
+previous MQS fit. PLINK format files can be replaced with BIMBAM mean genotype files. In
+addition, to fit MQS-LDW, one can add \"-wcat \[filename\]\" together with \"-ci 2\".
+The \"-wcat \[filename\]\" option specifies the LD score file, which can be provided in
+a gzip compressed format.
+
+The asympototic method requires additional summary statistics besides marginal z-scores
+[@Zhou:2016]. In the current implementation of the asymptotic form, we use individual
+level data from the study to compute these extra summary statistics internally. Thus, at
+this stage, the asymptotic form requires the genotype and phenotype files for all
+individuals from the study. In the near future, we will output these extra summary
+statistics to facilitate consortium studies and meta-analysis. We are currently working
+with some consortium studies to figure out the best way to output these values and to
+make the asymptotic method easier to use.
+
+For binary traits, one can label controls as 0 and cases as 1, and follow our previous
+approaches to fit the data with a linear mixed model by treating the binary case control
+labels as quantitative traits [@Zhou:2013]. A scaling factor can be used to transform
+variance component estimates from the observed scale back to liability scale
+[@Zhou:2013].
+
+### Output Files
+
+Five output files will be generated inside an output folder in the current directory.
+The prefix.log.txt file contains detailed information about the running parameters,
+computation time, as well as the variance component/PVE estimates and their standard
+errors. This is the main file of interest. The prefix.S.txt file contains S estimates
+and their estimated errors. The prefix.q.txt file contains q estimates. The
+prefix.Vq.txt file contains the standard errors for q. The prefix.size.txt file contains
+the number of SNPs in each category and the number of individuals in the study.
