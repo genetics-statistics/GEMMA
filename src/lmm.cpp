@@ -71,6 +71,7 @@ using namespace std;
 void LMM::CopyFromParam(PARAM &cPar) {
   a_mode = cPar.a_mode;
   checks_file = cPar.checks_file;
+  precise_cov = cPar.precise_cov;
   d_pace = cPar.d_pace;
 
   file_bfile = cPar.file_bfile;
@@ -1354,6 +1355,14 @@ void LMM::CalcRLScore(const double l, const FUNC_PARAM &params, double &beta,
 
   p_score =
       gsl_cdf_fdist_Q((double)ni_test * P_xy * P_xy / (P_yy * P_xx), 1.0, df);
+  // -precise-cov: with orthonormal covariates P_xx of a SNP in col(W) is a rounding
+  // residue (> 0) instead of 0, so the score test of an undefined fit would print a
+  // number; such a SNP gets nan, as without the flag (x'Px <= 1e-12 x'H^-1 x)
+  if (precise_cov) {
+    const double xHix = gsl_matrix_safe_get(Pab, 0, index_xx);
+    if (!(P_xx > 1e-12 * xHix))
+      p_score = nan("");
+  }
 
   gsl_matrix_free(Pab);
   gsl_vector_safe_free(Hi_eval);

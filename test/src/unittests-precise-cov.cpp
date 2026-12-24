@@ -9,8 +9,13 @@
 
 #include "gsl/gsl_blas.h"
 #include "gsl/gsl_matrix.h"
+#include "gsl/gsl_permutation.h"
 #include "gsl/gsl_vector.h"
 
+#include <vector>
+using namespace std; // the GEMMA headers below use vector unqualified
+
+#include "debug.h"
 #include "lapack.h"
 #include "lmm.h"
 #include "mathfunc.h"

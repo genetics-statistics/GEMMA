@@ -15,7 +15,14 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
 
 ### New
 
-(none yet)
+* `-precise-cov` (opt-in; univariate `-lmm 1-4` and `9`, also with `-n-each` and
+  `-loco all`): centres the phenotype and the covariates when the covariates include the
+  intercept, and uses an orthonormal basis of the covariates (QR) before the rotation.
+  The same model and, in exact arithmetic, the same results; a phenotype with a large
+  mean (1e6 + spread) or nearly collinear covariates no longer lose digits (the two
+  oracle cases flagged in 1.0 are accurate with it). Without the flag nothing changes.
+  With the flag a SNP numerically in the column space of the covariates gets `nan` for
+  the score test, as without it. (v09 decision 8; needs-xiang)
 
 ### Fixes
 

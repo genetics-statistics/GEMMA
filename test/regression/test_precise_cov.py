@@ -93,7 +93,8 @@ class PreciseCov(GemmaTest):
                           1e-5, 'shift 1e6 with -precise-cov')
         b = float(self.log_value('q', 'beta estimate in the null model').split()[0])
         b0 = float(self.log_value('unshifted', 'beta estimate in the null model').split()[0])
-        self.assertAlmostEqual(b - b0, 1e6, delta=1e-3)  # the intercept carries the shift
+        # the intercept carries the shift (the log prints 6 significant digits)
+        self.assertAlmostEqual(b, b0 + 1e6, delta=1e6 * 1e-6)
 
     def test_n_each_same_as_separate_runs(self):
         base = self.fixture()

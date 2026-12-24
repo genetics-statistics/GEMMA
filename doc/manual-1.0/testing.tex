@@ -87,7 +87,9 @@ digits, and $\lambda$ and the $p$ values are wrong in the second or third
 digit. The output checks flag every result of such a fit
 (``numerical conditioning'', Section~\ref{sec:guide-checks}); with the mean
 subtracted from the phenotype, or with the covariate replaced by its
-difference from the other one (the same model), all values are accurate. The
+difference from the other one (the same model), all values are accurate, and
+so they are with \texttt{-precise-cov} (1.0.1), which does this inside GEMMA
+(\texttt{make oracle-check} runs every case with and without it). The
 tests also found two errors that are fixed in 1.0: a phenotype on a tiny
 scale ($10^{-8}$) gave $\lambda$ at its lower bound (the lower limit for
 $\by^T\bP\by$ was absolute; it is now relative), and a covariate file with

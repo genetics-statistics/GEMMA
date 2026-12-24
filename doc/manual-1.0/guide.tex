@@ -497,7 +497,15 @@ What to do:
   $10^{-2}$ in $\lambda$ and $p$). Subtract the mean from the phenotype (or
   give it in other units), drop or rescale a covariate that nearly repeats
   another (for example year of birth next to age), and run again; the
-  model is the same.
+  model is the same. Or add \texttt{-precise-cov} (new in 1.0.1, opt-in):
+  GEMMA then centres the phenotype and the covariates (when the covariates
+  include the intercept) and replaces the covariates by an orthonormal basis
+  of the same columns (QR decomposition) before the rotation. The model,
+  $\lambda$, the likelihoods and every SNP test are the same in exact
+  arithmetic, and the covariate effects in the log are those of the
+  original covariates; in the two high-precision test cases above every
+  value is then accurate. On well-conditioned data the results agree with
+  the default run to about $10^{-12}$ (printed digits unchanged).
 \item flagged \emph{eigenvalues}: the relatedness matrix is not positive
   semi-definite; check how it was made (for example a matrix read with
   \texttt{-k} that was computed for other individuals).

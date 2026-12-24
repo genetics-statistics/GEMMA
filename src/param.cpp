@@ -1056,6 +1056,20 @@ void PARAM::CheckParam(void) {
                   "eigendecomposition); give -k instead of -d/-u");
   }
 
+  // -precise-cov (v10b B5.2): the univariate LMM only (main track, -n-each, -loco all)
+  if (precise_cov) {
+    if (!((a_mode >= 1 && a_mode <= 4) || a_mode == 9))
+      gemma_fatal("-precise-cov works with the univariate LMM: -lmm 1, 2, 3, 4 and 9 "
+                  "(also with -n-each and -loco all); analysis mode " + to_string(a_mode) +
+                  " does not use it (remove -precise-cov)");
+    if (p_column.size() > 1 && !n_each)
+      gemma_fatal("-precise-cov is not available for the multivariate LMM (-n with " +
+                  to_string(p_column.size()) + " phenotype columns); use -n-each for "
+                  "univariate fits of each phenotype");
+    if (!file_gene.empty())
+      gemma_fatal("-precise-cov does not work with -gene (the gene expression track)");
+  }
+
   enforce_fexists(file_kin, "open file");
   enforce_fexists(file_mk, "open file");
   enforce_fexists(file_cvt, "open file");

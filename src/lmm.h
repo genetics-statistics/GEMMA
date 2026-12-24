@@ -63,6 +63,7 @@ public:
   size_t n_region;
   double l_mle_null;
   bool checks_file;     // -checks (v09): prefix.checks.txt
+  bool precise_cov = false; // -precise-cov (v10b B5.2): see precise_cov.h
   double logl_mle_H0;
 
   // Summary statistics
