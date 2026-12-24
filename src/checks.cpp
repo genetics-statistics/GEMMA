@@ -57,6 +57,8 @@ struct Tally {
   vector<RunItem> run;
   string context; // e.g. "chromosome 3" while -loco all fits chromosome 3
   vector<string> conditioning; // reasons of the last check_conditioning (flagged)
+  // ML lambda at l_max (v10a): per-SNP ML fits and null-model ML fits, and how many hit it
+  size_t ml_snps = 0, ml_snps_lmax = 0, null_ml = 0, null_ml_lmax = 0;
   void reason(CheckStatus s, const string &r) {
     for (auto &x : reasons[s])
       if (x.first == r) {
@@ -66,6 +68,13 @@ struct Tally {
     reasons[s].push_back(make_pair(r, (size_t)1));
   }
 };
+
+// Text after the counts of the l_max note (no "="; one line). Wording from the v10a study.
+const char *const ML_BOUND_NOTE_TEXT =
+    ". With a centred relatedness matrix and an intercept the ML likelihood can keep rising"
+    " up to -lmax, so the LRT and score p-values (and the -lmm 3/9 beta and se) then depend"
+    " on -lmax; the Wald test (-lmm 1, REML) is not affected. Use -lmm 1 for small samples"
+    " (manual: Small samples, ML lambda at -lmax).";
 
 Tally &tally() {
   static Tally t;
@@ -78,15 +87,22 @@ void note(CheckStatus &worst, CheckStatus s, vector<string> &reasons, const stri
   reasons.push_back(r);
 }
 
+bool at_lmax(double l, double l_max) {
+  return std::isfinite(l) && l >= l_max * (1.0 - LAMBDA_RTOL) && l <= l_max * (1.0 + LAMBDA_RTOL);
+}
+
 // lambda: finite and in [l_min, l_max] up to the optimiser's tolerance; at a bound: flagged
+// ("lambda at l_min" / "lambda at l_max"; one reason "lambda at bound" in v09)
 void check_lambda(double l, double l_min, double l_max, const char *name,
                   CheckStatus &worst, vector<string> &reasons) {
   if (!std::isfinite(l))
     note(worst, CHECK_FAILED, reasons, string(name) + " not finite");
   else if (l < l_min * (1.0 - LAMBDA_RTOL) || l > l_max * (1.0 + LAMBDA_RTOL))
     note(worst, CHECK_FAILED, reasons, string(name) + " outside [l_min, l_max]");
-  else if (l <= l_min * (1.0 + LAMBDA_RTOL) || l >= l_max * (1.0 - LAMBDA_RTOL))
-    note(worst, CHECK_FLAGGED, reasons, "lambda at bound");
+  else if (l <= l_min * (1.0 + LAMBDA_RTOL))
+    note(worst, CHECK_FLAGGED, reasons, "lambda at l_min");
+  else if (l >= l_max * (1.0 - LAMBDA_RTOL))
+    note(worst, CHECK_FLAGGED, reasons, "lambda at l_max");
 }
 
 // p-value: in [0, 1] or nan; 0 flagged (underflow); nan counted by the caller
@@ -129,7 +145,8 @@ void add_conditioning(CheckStatus &worst, vector<string> &reasons) {
 }
 
 bool is_flag_reason(const string &r) {
-  return r == "lambda at bound" || r == "p = 0" || r == "covariates nearly collinear" ||
+  return r == "lambda at l_min" || r == "lambda at l_max" || r == "p = 0" ||
+         r == "covariates nearly collinear" ||
          r == "phenotype residual tiny";
 }
 
@@ -152,8 +169,13 @@ CheckStatus check_lmm_snp(const SUMSTAT &st, int a_mode, double l_min, double l_
   }
   if (remle && !std::isnan(st.lambda_remle))
     check_lambda(st.lambda_remle, l_min, l_max, "lambda", worst, reasons);
-  if (mle && !std::isnan(st.lambda_mle))
+  if (mle && !std::isnan(st.lambda_mle)) {
     check_lambda(st.lambda_mle, l_min, l_max, "lambda", worst, reasons);
+    Tally &t = tally();
+    t.ml_snps++;
+    if (at_lmax(st.lambda_mle, l_max))
+      t.ml_snps_lmax++;
+  }
   if (remle) {
     any_nan = any_nan || std::isnan(st.lambda_remle) || std::isnan(st.p_wald);
     check_p(st.p_wald, worst, reasons);
@@ -327,8 +349,13 @@ CheckStatus check_psd(const vector<double> &upper, size_t d, const string &what)
 void check_lmm_null(int a_mode, double l_remle, double l_mle, double l_min, double l_max) {
   if (a_mode != 2 && a_mode != 3 && a_mode != 9)
     check_lambda_null(l_remle, l_min, l_max, "null model lambda (REML)");
-  if (a_mode != 1 && a_mode != 5)
+  if (a_mode != 1 && a_mode != 5) {
     check_lambda_null(l_mle, l_min, l_max, "null model lambda (ML)");
+    Tally &t = tally();
+    t.null_ml++;
+    if (at_lmax(l_mle, l_max))
+      t.null_ml_lmax++;
+  }
 }
 
 CheckStatus check_conditioning(const gsl_matrix *W, const gsl_matrix *Y) {
@@ -430,7 +457,7 @@ void CheckFile::add(const string &chr, const string &rs, long ps, CheckStatus s,
   t.n++;
   t.count[s]++;
   if (s != CHECK_OK) {
-    // the summary counts each reason under its own status ("lambda at bound" and "p = 0"
+    // the summary counts each reason under its own status ("lambda at l_min/l_max", "p = 0", ...)
     // are the flagged ones), so a failed SNP adds its failed reasons only
     for (auto &r : reasons) {
       if ((s == CHECK_FLAGGED) == is_flag_reason(r))
@@ -478,6 +505,29 @@ string checks_snp_summary() {
   return m.str();
 }
 
+// One line when an ML lambda is at l_max (v10a): with a centred relatedness matrix (K 1 = 0)
+// and an intercept, the ML log-likelihood grows like 1/2 log(lambda) for large lambda, so its
+// maximum over [l_min, l_max] can be the bound itself. No "=" in it (log readers).
+string checks_ml_bound_note() {
+  const Tally &t = tally();
+  if (t.null_ml_lmax == 0 && t.ml_snps_lmax == 0)
+    return "";
+  ostringstream m;
+  m << "checks: note: ML lambda at l_max (-lmax) for ";
+  if (t.null_ml_lmax > 0) {
+    m << "the null model";
+    if (t.null_ml > 1)
+      m << " in " << with_commas(t.null_ml_lmax) << " of " << with_commas(t.null_ml)
+        << " fits";
+    if (t.ml_snps_lmax > 0)
+      m << " and ";
+  }
+  if (t.ml_snps_lmax > 0)
+    m << with_commas(t.ml_snps_lmax) << " of " << with_commas(t.ml_snps) << " SNPs";
+  m << ML_BOUND_NOTE_TEXT;
+  return m.str();
+}
+
 void write_checks_summary(ostream &out) {
   const Tally &t = tally();
   for (auto &it : t.run) {
@@ -499,4 +549,7 @@ void write_checks_summary(ostream &out) {
   }
   if (t.files > 0)
     out << "## " << checks_snp_summary() << endl;
+  const string note = checks_ml_bound_note();
+  if (!note.empty())
+    out << "## " << note << endl;
 }
