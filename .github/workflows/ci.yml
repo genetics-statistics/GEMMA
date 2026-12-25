@@ -7,6 +7,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new push to a PR cancels that PR's runs still in progress (they test a superseded
+# head). Pushes to master each get their own group (github.sha), so no master run is
+# ever cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-test:
     name: ${{ matrix.name }}
