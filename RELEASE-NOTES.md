@@ -4,6 +4,23 @@ see
 and
 [commits](https://github.com/genetics-statistics/GEMMA/commits/master).
 
+## ChangeLog v1.0.1 (unreleased)
+
+Changes on master since v1.0.0. Result files are unchanged unless listed under
+"Deliberate changes to output files".
+
+### Deliberate changes to output files
+
+(none yet)
+
+### New
+
+(none yet)
+
+### Fixes
+
+(none yet)
+
 ## ChangeLog v1.0.0
 
 Everything since 0.98.5 (ce5e778). Issue numbers refer to
