@@ -11,6 +11,7 @@ Writes one directory per case with BIMBAM files and the GEMMA arguments:
   pheno.txt   one phenotype column (NA = missing)
   cov.txt     covariates, first column the intercept
   args.txt    extra arguments of the -lmm run (one line, may be empty)
+  widv.txt    residual weights, one per individual (-widv; weighted cases only, v10a)
   about.txt   one line: what the case tests
 
 The data are simulated (numpy RandomState, fixed seeds), so the cases are the same on
@@ -58,7 +59,7 @@ def phenotype(rs, W, g, h2, alpha=None):
 
 
 def write_case(out, name, about, X, Kg=None, K=None, y=None, W=None, args='',
-               fmt='%.6g', yfmt='%.10g', rs_prefix='rs'):
+               fmt='%.6g', yfmt='%.10g', rs_prefix='rs', wts=None):
     d = os.path.join(out, name)
     if os.path.exists(d):
         sys.exit(d + ' exists')
@@ -89,6 +90,10 @@ def write_case(out, name, about, X, Kg=None, K=None, y=None, W=None, args='',
     with open(os.path.join(d, 'cov.txt'), 'w') as f:
         for row in W:
             f.write('\t'.join('%.10g' % v for v in row) + '\n')
+    if wts is not None:
+        with open(os.path.join(d, 'widv.txt'), 'w') as f:
+            for v in wts:
+                f.write(('NA' if np.isnan(v) else '%.10g' % v) + '\n')
     with open(os.path.join(d, 'args.txt'), 'w') as f:
         f.write(args + '\n')
     with open(os.path.join(d, 'about.txt'), 'w') as f:
@@ -310,11 +315,54 @@ def tiny_maf_large_n(out):
                y=y, W=W, args='-maf 0')
 
 
+# Residual weights (-widv, v10a A5): Var(y) = tau^-1 (lambda K + diag(w)); the phenotypes
+# are simulated from that model, so the weighted fit is the right one.
+def weighted(rs, W, g, h2, w, alpha=None):
+    n = W.shape[0]
+    e = rs.normal(0, 1, n) * np.sqrt(w)
+    if alpha is None:
+        alpha = np.r_[0.5, 0.3 * np.ones(W.shape[1] - 1)]
+    return W @ alpha + np.sqrt(h2) * g + np.sqrt(1 - h2) * e
+
+
+@case
+def weighted_baseline(out):
+    rs, Kg, X, W, g = base(121, 100)
+    w = rs.uniform(0.5, 3.0, 100)
+    y = weighted(rs, W, g, 0.5, w)
+    write_case(out, 'weighted_baseline', 'n = 100, h2 = 0.5, residual weights in [0.5, 3] '
+               '(-widv)', X, Kg, y=y, W=W, wts=w)
+
+
+@case
+def weighted_strain_means(out):
+    # strain means of 1-10 replicates: residual variance 1 / replicates
+    rs, Kg, X, W, g = base(122, 60)
+    reps = rs.randint(1, 11, 60)
+    w = 1.0 / reps
+    y = weighted(rs, W, g, 0.6, w)
+    write_case(out, 'weighted_strain_means', 'n = 60 strain means of 1-10 replicates '
+               '(-widv 1/replicates), h2 = 0.6', X, Kg, y=y, W=W, wts=w)
+
+
+@case
+def weighted_two_cov(out):
+    rs, Kg, X, W, g = base(123, 150, ncov=2)
+    w = np.exp(rs.normal(0, 0.7, 150))
+    y = weighted(rs, W, g, 0.3, w)
+    y += 0.3 * (X[:, 4] - X[:, 4].mean())
+    w[7] = np.nan  # an individual without a weight is not analysed
+    write_case(out, 'weighted_two_cov', 'n = 150, two covariates, log-normal residual '
+               'weights, one missing weight, one causal SNP', X, Kg, y=y, W=W, wts=w)
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    only = sys.argv[2:]  # optional: names of the cases to write
     for f in CASES:
-        f(out)
+        if not only or f.__name__ in only:
+            f(out)
     print(len(CASES), 'cases in', out)
 
 

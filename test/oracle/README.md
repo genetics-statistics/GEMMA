@@ -9,7 +9,7 @@ with 50-digit arithmetic (Python `mpmath`). The definitions are in its docstring
 - `oracle.py CASE_DIR KINSHIP ASSOC OUT.tsv` writes the reference values (needs `mpmath`
   and `numpy`; seconds to 20 minutes per case on one core).
 - `compare.py CASE OUTDIR ORACLE.tsv` classifies every value GEMMA printed as accurate
-  (se and p within 2e-5 relative, beta within 1e-4, log-likelihoods within 1e-6, lambda in the interval
+  (se and p within 2e-5 relative, beta within 1e-4 relative plus 1e-5 of its se, log-likelihoods within 1e-6, lambda in the interval
   where the log-likelihood is within 1e-6 of its maximum; each plus one unit in the last
   printed digit), flagged (not accurate, but the output checks flagged the SNP) or failed.
 - `expected/CASE.tsv` are the stored reference values; `make oracle-check` (CI) runs GEMMA

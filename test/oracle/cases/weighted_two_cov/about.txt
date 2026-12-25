@@ -1,0 +1,1 @@
+n = 150, two covariates, log-normal residual weights, one missing weight, one causal SNP

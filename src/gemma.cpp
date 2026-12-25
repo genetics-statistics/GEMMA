@@ -62,6 +62,7 @@ extern "C" {
 #include "lmm.h"
 #include "loco.h"
 #include "lmm_each.h"
+#include "widv.h"
 #include "mathfunc.h"
 #include "mvlmm.h"
 #include "prdt.h"
@@ -399,11 +400,11 @@ void GEMMA::PrintHelp(size_t option) {
     cout << " to fit a univariate linear mixed model with different residual "
             "weights for different individuals: "
          << endl;
-    cout << "         ./gemma -bfile [prefix] -weight [filename] -k [filename] "
+    cout << "         ./gemma -bfile [prefix] -widv [filename] -k [filename] "
             "-lmm [num] -o [prefix]"
          << endl;
     cout << "         ./gemma -g [filename] -p [filename] -a [filename] "
-            "-weight [filename] -k [filename] -lmm [num] -o [prefix]"
+            "-widv [filename] -k [filename] -lmm [num] -o [prefix]"
          << endl;
     cout << " to fit a multivariate linear mixed model: " << endl;
     cout << "         ./gemma -bfile [prefix] -k [filename] -lmm [num] -n "
@@ -510,7 +511,9 @@ void GEMMA::PrintHelp(size_t option) {
          << "as weights for residuals---each weight corresponds to an "
          << "individual, in which a high weight corresponds to high "
          << "residual error variance for this individual (similar in "
-	 << "format to phenotype file)"
+         << "format to phenotype file): Var(e_i) proportional to w_i; NA leaves the "
+         << "individual out. Used by -lmm 1-5 and 9 with -k (univariate and "
+         << "multivariate LMM, -gxe, -n-each); other analyses stop with an error"
          << endl;
     cout << "          format: variable for individual 1" << endl;
     cout << "                  variable for individual 2" << endl;
@@ -3069,25 +3072,9 @@ void GEMMA::BatchRun(PARAM &cPar) {
       write(G, "G");
 
       // is residual weights are provided, then
-      if (!cPar.file_weight.empty()) {
+      if (!cPar.file_weight.empty()) { // residual weights (-widv): K* = D^-1/2 K D^-1/2
         cPar.CopyWeight(weight);
-        double d, wi, wj;
-        for (size_t i = 0; i < G->size1; i++) {
-          wi = gsl_vector_get(weight, i);
-          for (size_t j = i; j < G->size2; j++) {
-            wj = gsl_vector_get(weight, j);
-            d = gsl_matrix_get(G, i, j);
-            if (wi <= 0 || wj <= 0) {
-              d = 0;
-            } else {
-              d /= safe_sqrt(wi * wj);
-            }
-            gsl_matrix_set(G, i, j, d);
-            if (j != i) {
-              gsl_matrix_set(G, j, i, d);
-            }
-          }
-        }
+        widv_whiten_kinship(G, weight);
       }
 
       // eigen-decomposition and calculate trace_G - main track
@@ -3102,17 +3089,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       // write(eval,"eval");
 
       if (!cPar.file_weight.empty()) {
-        double wi;
-        for (size_t i = 0; i < U->size1; i++) {
-          wi = gsl_vector_get(weight, i);
-          if (wi <= 0) {
-            wi = 0;
-          } else {
-            wi = safe_sqrt(wi);
-          }
-          gsl_vector_view Urow = gsl_matrix_row(U, i);
-          gsl_vector_scale(&Urow.vector, wi);
-        }
+        widv_scale_eigenvectors(U, weight);
       }
 
       cPar.time_eigen =

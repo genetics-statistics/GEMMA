@@ -35,6 +35,13 @@ again in mpmath.
 The output also gives the number of local maxima and the "flat interval": the lambdas
 whose log-likelihood is within 1e-6 of the maximum (where any lambda is as good).
 
+Residual weights (-widv; v10a, cases with a widv.txt): Var(y) = tau^-1 (lambda K + D),
+D = diag(w) of the analysed individuals (a high weight = a high residual variance). The
+oracle whitens with D^-1/2 and then proceeds as above: K <- D^-1/2 K D^-1/2 (after the
+centring), y <- D^-1/2 y, every covariate column and every genotype column (after the mean
+imputation) <- D^-1/2 times itself. The log-likelihoods are those of the whitened data
+(the full-data ones differ by the constant -1/2 sum log w_i, which cancels in the LRT).
+
 GEMMA differs from these definitions on purpose in two places, which the oracle does not
 copy: eigenvalues below 1e-10 are set to 0, and y'Py is clamped at 1e-8 (P_YY_MIN).
 
@@ -43,6 +50,7 @@ lambdas lo/hi of the flat interval and the number of local maxima.
 """
 import argparse
 import math
+import os
 import sys
 
 import mpmath as mp
@@ -64,13 +72,15 @@ def read_table(path):
 def load_case(case, kinship):
     pheno = [r[0] for r in read_table(case + '/pheno.txt')]
     cov = read_table(case + '/cov.txt')
+    wfile = case + '/widv.txt'
+    wts = [r[0] for r in read_table(wfile)] if os.path.exists(wfile) else None
     keep = [i for i, v in enumerate(pheno)
-            if v != 'NA' and all(c != 'NA' for c in cov[i])]
+            if v != 'NA' and all(c != 'NA' for c in cov[i]) and (wts is None or wts[i] != 'NA')]
     K = read_table(kinship)
     geno = {}
     for r in read_table(case + '/geno.txt'):
         geno[r[0]] = r[3:]
-    return pheno, cov, keep, K, geno
+    return pheno, cov, keep, K, geno, wts
 
 
 class Model:
@@ -287,7 +297,7 @@ def main():
     a = ap.parse_args()
     mp.mp.dps = a.dps
     lmin, lmax = mp.mpf(a.lmin), mp.mpf(a.lmax)
-    pheno, cov, keep, K, geno = load_case(a.case, a.kinship)
+    pheno, cov, keep, K, geno, wts = load_case(a.case, a.kinship)
     n = len(keep)
     Kc = mp.matrix(n, n)
     for i, ii in enumerate(keep):
@@ -298,8 +308,14 @@ def main():
     for i in range(n):
         for j in range(n):
             Kc[i, j] = Kc[i, j] - rm[i] - rm[j] + gm
-    W = [[mp.mpf(cov[i][k]) for i in keep] for k in range(len(cov[0]))]
-    y = [mp.mpf(pheno[i]) for i in keep]
+    # whitening factors D^-1/2 (all 1 without -widv)
+    s = [1 / mp.sqrt(mp.mpf(wts[i])) if wts is not None else mp.mpf(1) for i in keep]
+    if wts is not None:
+        for i in range(n):
+            for j in range(n):
+                Kc[i, j] = Kc[i, j] * s[i] * s[j]
+    W = [[mp.mpf(cov[i][k]) * s[t] for t, i in enumerate(keep)] for k in range(len(cov[0]))]
+    y = [mp.mpf(pheno[i]) * s[t] for t, i in enumerate(keep)]
     model = Model(Kc, W, y)
     c = len(W)
     df = n - c - 1
@@ -329,7 +345,7 @@ def main():
         xs = [g[i] for i in keep]
         obs = [mp.mpf(v) for v in xs if v != 'NA']
         mean = mp.fsum(obs) / len(obs)
-        x = [mp.mpf(v) if v != 'NA' else mean for v in xs]
+        x = [(mp.mpf(v) if v != 'NA' else mean) * s[t] for t, v in enumerate(xs)]
         xt = model.rot(x)
         if model.collinear(xt):
             # x is a linear combination of the covariates: (W, x) is not of full rank, so

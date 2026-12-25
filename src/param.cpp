@@ -1039,6 +1039,23 @@ void PARAM::CheckParam(void) {
     enforce_msg(file_gwasnps.empty(), "LOCO does not allow -gwasnps switch");
   }
 
+  // residual weights (-widv, v10a A5): applied by the LMM / mvLMM with -k (whitening of K
+  // and of the rotation); every other mode stops instead of ignoring them
+  if (!file_weight.empty() && loco != "all") {
+    const bool lmm_mode = (a_mode >= 1 && a_mode <= 5) || a_mode == 9;
+    if (a_mode == 31)
+      gemma_fatal("-widv cannot be combined with -eigen: the weights whiten the relatedness "
+                  "matrix of the analysis; run -lmm with -k and -widv instead");
+    if (!lmm_mode)
+      gemma_fatal("-widv (residual weights) works with -lmm 1, 2, 3, 4, 5 and 9 and a "
+                  "relatedness matrix (-k): univariate and multivariate LMM, -gxe, -n-each; "
+                  "analysis mode " + to_string(a_mode) + " does not use the weights (remove -widv)");
+    if (file_kin.empty() || !file_ku.empty() || !file_kd.empty())
+      gemma_fatal("-widv needs the relatedness matrix (-k): with precomputed eigen files "
+                  "(-d/-u) the weights cannot be applied (they whiten K before its "
+                  "eigendecomposition); give -k instead of -d/-u");
+  }
+
   enforce_fexists(file_kin, "open file");
   enforce_fexists(file_mk, "open file");
   enforce_fexists(file_cvt, "open file");
@@ -2494,6 +2511,11 @@ void PARAM::CopyWeight(gsl_vector *w) {
     if (indicator_idv[i] == 0 || i >= indicator_weight.size() || indicator_weight[i] == 0) {
       continue;
     }
+    if (!(std::isfinite(weight[i]) && weight[i] > 0)) // v10a: was used as 0 (row dropped)
+      gemma_fatal("-widv: the weight in row " + to_string(i + 1) + " of " + file_weight +
+                  " is " + to_string(weight[i]) +
+                  "; weights must be positive (individual i has residual variance "
+                  "proportional to w_i; use NA to leave an individual out)");
     gsl_vector_set(w, ci_test, weight[i]);
     ci_test++;
   }
