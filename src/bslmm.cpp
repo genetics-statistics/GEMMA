@@ -518,7 +518,7 @@ double BSLMM::CalcPosterior(const gsl_matrix *UtXgamma, const gsl_vector *Uty,
                             const gsl_vector *K_eval, gsl_vector *UtXb,
                             gsl_vector *Utu, gsl_vector *alpha_prime,
                             gsl_vector *beta, class HYPBSLMM &cHyp) {
-  clock_t time_start;
+  gemma_clock_t time_start;
 
   double sigma_a2 = cHyp.h * cHyp.rho /
                     (trace_G * (1 - cHyp.h) * exp(cHyp.logp) * (double)ns_test);
@@ -557,10 +557,10 @@ double BSLMM::CalcPosterior(const gsl_matrix *UtXgamma, const gsl_vector *Uty,
   // Calculate Omega.
   gsl_matrix_set_identity(Omega);
 
-  time_start = clock();
+  time_start = gemma_clock();
   lapack_dgemm((char *)"T", (char *)"N", sigma_a2, UtXgamma_eval, UtXgamma, 1.0,
                Omega);
-  time_Omega += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_Omega += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   // Calculate beta_hat.
   gsl_blas_dgemv(CblasTrans, 1.0, UtXgamma_eval, Uty, 0.0, XtHiy);
@@ -884,7 +884,7 @@ bool comp_lr(pair<size_t, double> a, pair<size_t, double> b) {
 void BSLMM::MCMC(const gsl_matrix *U, const gsl_matrix *UtX,
                  const gsl_vector *Uty, const gsl_vector *K_eval,
                  const gsl_vector *y) {
-  clock_t time_start;
+  gemma_clock_t time_start;
 
   class HYPBSLMM cHyp_old, cHyp_new;
 
@@ -928,9 +928,9 @@ void BSLMM::MCMC(const gsl_matrix *U, const gsl_matrix *UtX,
 
   vector<pair<size_t, double>> pos_loglr;
 
-  time_start = clock();
+  time_start = gemma_clock();
   MatrixCalcLR(U, UtX, Utz, K_eval, l_min, l_max, n_region, pos_loglr);
-  time_Proposal = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_Proposal = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   stable_sort(pos_loglr.begin(), pos_loglr.end(), comp_lr);
   for (size_t i = 0; i < ns_test; ++i) {
@@ -974,13 +974,13 @@ void BSLMM::MCMC(const gsl_matrix *U, const gsl_matrix *UtX,
 
   // Calculate centered z_hat, and pve.
   if (a_mode == 13) {
-    time_start = clock();
+    time_start = gemma_clock();
     if (cHyp_old.n_gamma == 0 || cHyp_old.rho == 0) {
       CalcCC_PVEnZ(U, Utu_old, z_hat, cHyp_old);
     } else {
       CalcCC_PVEnZ(U, UtXb_old, Utu_old, z_hat, cHyp_old);
     }
-    time_UtZ += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+    time_UtZ += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   }
 
   // Start MCMC.
@@ -999,9 +999,9 @@ void BSLMM::MCMC(const gsl_matrix *U, const gsl_matrix *UtX,
       SampleZ(y, z_hat, z);
       mean_z = CenterVector(z);
 
-      time_start = clock();
+      time_start = gemma_clock();
       gsl_blas_dgemv(CblasTrans, 1.0, U, z, 0.0, Utz);
-      time_UtZ += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+      time_UtZ += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
       // First proposal.
       if (cHyp_old.n_gamma == 0 || cHyp_old.rho == 0) {
@@ -1090,7 +1090,7 @@ void BSLMM::MCMC(const gsl_matrix *U, const gsl_matrix *UtX,
 
     // Calculate z_hat, and pve.
     if (a_mode == 13) {
-      time_start = clock();
+      time_start = gemma_clock();
       if (cHyp_old.n_gamma == 0 || cHyp_old.rho == 0) {
         CalcCC_PVEnZ(U, Utu_old, z_hat, cHyp_old);
       } else {
@@ -1103,7 +1103,7 @@ void BSLMM::MCMC(const gsl_matrix *U, const gsl_matrix *UtX,
       mean_z += gsl_ran_gaussian(gsl_r, sqrt(1.0 / (double)ni_test));
       gsl_vector_add_constant(z_hat, mean_z);
 
-      time_UtZ += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+      time_UtZ += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
     }
 
     // Save data.
@@ -1223,7 +1223,7 @@ void BSLMM::RidgeR(const gsl_matrix *U, const gsl_matrix *UtX,
 // Below fits MCMC for rho=1.
 void BSLMM::CalcXtX(const gsl_matrix *X, const gsl_vector *y,
                     const size_t s_size, gsl_matrix *XtX, gsl_vector *Xty) {
-  time_t time_start = clock();
+  gemma_clock_t time_start = gemma_clock();
   gsl_matrix_const_view X_sub =
       gsl_matrix_const_submatrix(X, 0, 0, X->size1, s_size);
   gsl_matrix_view XtX_sub = gsl_matrix_submatrix(XtX, 0, 0, s_size, s_size);
@@ -1233,7 +1233,7 @@ void BSLMM::CalcXtX(const gsl_matrix *X, const gsl_vector *y,
                &XtX_sub.matrix);
   gsl_blas_dgemv(CblasTrans, 1.0, &X_sub.matrix, y, 0.0, &Xty_sub.vector);
 
-  time_Omega += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_Omega += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   return;
 }
@@ -1343,14 +1343,14 @@ void BSLMM::SetXgamma(const gsl_matrix *X, const gsl_matrix *X_old,
       SetXgamma(X_add, X, rank_add);
 
       // Get t(X_add)X_add and t(X_add)X_temp.
-      clock_t time_start = clock();
+      gemma_clock_t time_start = gemma_clock();
 
       // Somehow the lapack_dgemm does not work here.
       gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, X_add, X_add, 0.0, XtX_aa);
       gsl_blas_dgemm(CblasTrans, CblasNoTrans, 1.0, X_add, X_old, 0.0, XtX_ao);
       gsl_blas_dgemv(CblasTrans, 1.0, X_add, y, 0.0, Xty_add);
 
-      time_Omega += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+      time_Omega += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
       // Save to X_new, XtX_new and Xty_new.
       i_old = 0;
@@ -1574,8 +1574,8 @@ void BSLMM::CalcCC_PVEnZ(const gsl_vector *Xb, gsl_vector *z_hat,
 
 // If a_mode==13, then run probit model.
 void BSLMM::MCMC(const gsl_matrix *X, const gsl_vector *y) {
-  clock_t time_start;
-  double time_set = 0, time_post = 0;
+  gemma_clock_t time_start;
+  Minutes time_set, time_post;
 
   class HYPBSLMM cHyp_old, cHyp_new;
 
@@ -1621,9 +1621,9 @@ void BSLMM::MCMC(const gsl_matrix *X, const gsl_vector *y) {
   vector<size_t> rank_new, rank_old;
   vector<pair<size_t, double>> pos_loglr;
 
-  time_start = clock();
+  time_start = gemma_clock();
   MatrixCalcLmLR(X, z, pos_loglr);
-  time_Proposal = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_Proposal = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   stable_sort(pos_loglr.begin(), pos_loglr.end(), comp_lr);
   for (size_t i = 0; i < ns_test; ++i) {
@@ -1713,21 +1713,21 @@ void BSLMM::MCMC(const gsl_matrix *X, const gsl_vector *y) {
         // This makes sure that rank_old.size() ==
         // rank_remove.size() does not happen.
         if (cHyp_new.n_gamma <= 20 || cHyp_old.n_gamma <= 20) {
-          time_start = clock();
+          time_start = gemma_clock();
           SetXgamma(Xgamma_new, X, rank_new);
           CalcXtX(Xgamma_new, z, rank_new.size(), XtX_new, Xtz_new);
-          time_set += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+          time_set += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
         } else {
-          time_start = clock();
+          time_start = gemma_clock();
           SetXgamma(X, Xgamma_old, XtX_old, Xtz_old, z, rank_old, rank_new,
                     Xgamma_new, XtX_new, Xtz_new);
-          time_set += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+          time_set += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
         }
-        time_start = clock();
+        time_start = gemma_clock();
         logPost_new =
             CalcPosterior(Xgamma_new, XtX_new, Xtz_new, ztz, rank_new.size(),
                           Xb_new, beta_new, cHyp_new);
-        time_post += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+        time_post += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
       }
       logMHratio += logPost_new - logPost_old;
 

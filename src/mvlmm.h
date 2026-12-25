@@ -19,6 +19,7 @@
 #ifndef __MVLMM_H__
 #define __MVLMM_H__
 
+#include "timing.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
 #include "gemma_io.h"
@@ -60,8 +61,8 @@ public:
   size_t n_cvt;
   size_t n_ph;
   bool checks_file; // -checks (v09): prefix.checks.txt
-  double time_UtX; // Time spent on optimization iterations.
-  double time_opt; // Time spent on optimization iterations.
+  Minutes time_UtX; // Time spent on optimization iterations.
+  Minutes time_opt; // Time spent on optimization iterations.
   int n_threads;   // -threads: workers for the per-SNP tests (v05)
   size_t snp_block; // genotype block in SNPs (v08: -mem-limit; default LMM_BATCH_SIZE)
 

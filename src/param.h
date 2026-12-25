@@ -21,6 +21,7 @@
 #ifndef __PARAM_H__
 #define __PARAM_H__
 
+#include "timing.h"
 #include "debug.h"
 #include "gsl/gsl_matrix.h"
 #include <gsl/gsl_rng.h>
@@ -262,16 +263,16 @@ public:
   size_t n_ph;                // Number of phenotypes.
   size_t n_vc;                // Number of variance components
                               // (including the diagonal matrix).
-  double time_total;          // Record total time.
-  double time_G;              // Time spent on reading files the
+  Minutes time_total;         // Record total time.
+  Minutes time_G;             // Time spent on reading files the
                               // second time and calculate K.
-  double time_eigen;          // Time spent on eigen-decomposition.
-  double time_UtX;            // Time spent on calculating UX and Uy.
-  double time_UtZ;            // Time calculating UtZ for probit BSLMM.
-  double time_opt;            // Time on optimization iterations/MCMC.
-  double time_Omega;          // Time spent on calculating Omega.
-  double time_hyp;            // Time sampling hyperparameters in PMM.
-  double time_Proposal;       // Time spent on constructing the
+  Minutes time_eigen;         // Time spent on eigen-decomposition.
+  Minutes time_UtX;           // Time spent on calculating UX and Uy.
+  Minutes time_UtZ;           // Time calculating UtZ for probit BSLMM.
+  Minutes time_opt;           // Time on optimization iterations/MCMC.
+  Minutes time_Omega;         // Time spent on calculating Omega.
+  Minutes time_hyp;           // Time sampling hyperparameters in PMM.
+  Minutes time_Proposal;      // Time spent on constructing the
                               // proposal distribution (i.e. the
                               // initial LMM or LM analysis).
 

@@ -21,6 +21,7 @@
 #ifndef __LMM_H__
 #define __LMM_H__
 
+#include "timing.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
 #include "gemma_io.h"
@@ -76,8 +77,8 @@ public:
   std::vector<std::pair<LMM *, const gsl_vector *>> co_tests;
   // columns of the genotype blocks for `tested` SNPs: min(snp_block, tested), >= 1 (v08)
   size_t BlockColumns(size_t tested) const;
-  double time_UtX; // Time spent on optimization iterations.
-  double time_opt; // Time spent on optimization iterations.
+  Minutes time_UtX; // Time spent on optimization iterations.
+  Minutes time_opt; // Time spent on optimization iterations.
 
   // Indicator for individuals (phenotypes): 0 missing, 1
   // available for analysis.

@@ -19,6 +19,7 @@
 #ifndef __BSLMM_H__
 #define __BSLMM_H__
 
+#include "timing.h"
 #include <gsl/gsl_randist.h>
 // #include <gsl/gsl_rng.h>
 #include <map>
@@ -70,12 +71,12 @@ public:
   size_t ni_total, ns_total; // Number of total individuals and SNPs
   size_t ni_test, ns_test;   // Num. individuals & SNPs used in analysis.
   size_t n_cvt;              // Number of covariates.
-  double time_UtZ;
-  double time_Omega; // Time spent on optimization iterations.
+  Minutes time_UtZ;
+  Minutes time_Omega; // Time spent on optimization iterations.
 
   // Time spent on constructing the proposal distribution for
   // gamma (i.e. lmm or lm analysis).
-  double time_Proposal;
+  Minutes time_Proposal;
 
   // Indicator for individuals (phenotypes): 0 missing, 1
   // available for analysis.

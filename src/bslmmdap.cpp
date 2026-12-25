@@ -504,7 +504,7 @@ double BSLMMDAP::CalcMarginal(const gsl_vector *Uty, const gsl_vector *K_eval,
 double BSLMMDAP::CalcMarginal(const gsl_matrix *UtXgamma, const gsl_vector *Uty,
                               const gsl_vector *K_eval, const double sigma_a2,
                               const double sigma_b2, const double tau) {
-  clock_t time_start;
+  gemma_clock_t time_start;
   double logm = 0.0;
   double d, uy, P_yy = 0, logdet_O = 0.0, logdet_H = 0.0;
 
@@ -534,10 +534,10 @@ double BSLMMDAP::CalcMarginal(const gsl_matrix *UtXgamma, const gsl_vector *Uty,
   // Calculate Omega.
   gsl_matrix_set_identity(Omega);
 
-  time_start = clock();
+  time_start = gemma_clock();
   lapack_dgemm((char *)"T", (char *)"N", sigma_a2, UtXgamma_eval, UtXgamma, 1.0,
                Omega);
-  time_Omega += (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_Omega += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   // Calculate beta_hat.
   gsl_blas_dgemv(CblasTrans, 1.0, UtXgamma_eval, Uty, 0.0, XtHiy);
@@ -573,7 +573,7 @@ double BSLMMDAP::CalcPrior(class HYPBSLMM &cHyp) {
 void BSLMMDAP::DAP_CalcBF(const gsl_matrix *U, const gsl_matrix *UtX,
                           const gsl_vector *Uty, const gsl_vector *K_eval,
                           const gsl_vector *y) {
-  clock_t time_start;
+  gemma_clock_t time_start;
 
   // Set up BF.
   double tau, h, rho, sigma_a2, sigma_b2, d;
@@ -615,7 +615,7 @@ void BSLMMDAP::DAP_CalcBF(const gsl_matrix *U, const gsl_matrix *UtX,
   }
 
   // Compute BF factors.
-  time_start = clock();
+  time_start = gemma_clock();
   cout << "Calculating BF..." << endl;
   for (size_t t = 0; t < ns_test; t++) {
     gsl_vector_view Xgamma_col = gsl_matrix_column(Xgamma, 0);
@@ -633,7 +633,7 @@ void BSLMMDAP::DAP_CalcBF(const gsl_matrix *U, const gsl_matrix *UtX,
       gsl_matrix_set(BF, t, ij, d);
     }
   }
-  time_Proposal = (clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
+  time_Proposal = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
   // Save results.
   WriteResult(Hyper, BF);
@@ -684,7 +684,7 @@ void BSLMMDAP::DAP_EstimateHyper(
     const vector<double> &vec_sa2, const vector<double> &vec_sb2,
     const vector<double> &wab, const vector<vector<vector<double>>> &BF,
     gsl_matrix *Ac, gsl_matrix_int *Ad, gsl_vector_int *dlevel) {
-  // clock_t time_start;
+  // gemma_clock_t time_start;
 
   // Set up BF.
   double h, rho, sigma_a2, sigma_b2, d, s, logm, logm_save = nan("");
