@@ -1,0 +1,189 @@
+# Introduction
+
+## What is GEMMA
+
+GEMMA is the software implementing the Genome-wide Efficient Mixed Model Association
+algorithm [@Zhou:2012] for a standard linear mixed model and some of its close relatives
+for genome-wide association studies (GWAS). It fits a univariate linear mixed model
+(LMM) for marker association tests with a single phenotype to account for population
+stratification and sample structure, and for estimating the proportion of variance in
+phenotypes explained (PVE) by typed genotypes (i.e. "chip heritability" or "SNP
+heritability") [@Zhou:2012]. It fits a multivariate linear mixed model (mvLMM) for
+testing marker associations with multiple phenotypes simultaneously while controlling
+for population stratification, and for estimating genetic correlations among complex
+phenotypes [@Zhou:2014]. It fits a Bayesian sparse linear mixed model (BSLMM) using
+Markov chain Monte Carlo (MCMC) for estimating PVE by typed genotypes, predicting
+phenotypes, and identifying associated markers by jointly modeling all markers while
+controlling for population structure [@Zhou:2013]. It fits HE, REML and MQS for variance
+component estimation using either individual-level data or summary statistics
+[@Zhou:2016]. It is computationally efficient for large scale GWAS and uses freely
+available open-source numerical libraries.
+
+## How to Cite GEMMA
+
+- Software tool and univariate linear mixed models\
+  Xiang Zhou and Matthew Stephens (2012). Genome-wide efficient mixed-model analysis for
+  association studies. Nature Genetics. 44: 821-824.
+
+- Multivariate linear mixed models\
+  Xiang Zhou and Matthew Stephens (2014). Efficient multivariate linear mixed model
+  algorithms for genome-wide association studies. Nature Methods. 11: 407-409.
+
+- Bayesian sparse linear mixed models\
+  Xiang Zhou, Peter Carbonetto and Matthew Stephens (2013). Polygenic modeling with
+  Bayesian sparse linear mixed models. PLoS Genetics. 9(2): e1003264.
+
+- Variance component estimation with individual-level or summary data\
+  Xiang Zhou (2017). A unified framework for variance component estimation with summary
+  statistics in genome-wide association studies. Annals of Applied Statistics. 11(4):
+  2027-2051.
+
+## Models
+
+### Univariate Linear Mixed Model
+
+GEMMA can fit a univariate linear mixed model in the following form: $$\begin{equation*}
+\mathbf{y}=\mathbf{W}\boldsymbol\alpha+\mathbf{x}\beta+\mathbf{u}+\boldsymbol\epsilon;   \quad \mathbf{u}\sim \mbox{MVN}_n(0, \lambda \tau^{-1} \mathbf{K}), \quad \boldsymbol\epsilon\sim \mbox{MVN}_n(0, \tau^{-1} \mathbf{I}_n),
+\end{equation*}$$ where $\mathbf{y}$ is an $n$-vector of quantitative traits (or binary
+disease labels) for $n$ individuals; $\mathbf{W}=(\mathbf{w}_1, \cdots, \mathbf{w}_c)$
+is an $n\times c$ matrix of covariates (fixed effects) including a column of 1s;
+$\boldsymbol \alpha$ is a $c$-vector of the corresponding coefficients including the
+intercept; $\mathbf{x}$ is an $n$-vector of marker genotypes; $\beta$ is the effect size
+of the marker and is an estimate of the marker/SNP additive effect; $\mathbf{u}$ is an
+$n$-vector of random effects; $\boldsymbol\epsilon$ is an $n$-vector of errors;
+$\tau^{-1}$ is the variance of the residual errors; $\lambda$ is the ratio between the
+two variance components; $\mathbf{K}$ is a known $n\times
+n$ relatedness matrix and $\mathbf{I}_n$ is an $n\times n$ identity matrix.
+$\mbox{MVN}_n$ denotes the $n$-dimensional multivariate normal distribution.
+
+GEMMA tests the alternative hypothesis $H_1: \beta\neq 0$ against the null hypothesis
+$H_0: \beta=0$ for each SNP in turn, using one of the three commonly used test
+statistics (Wald, likelihood ratio or score). GEMMA obtains either the maximum
+likelihood estimate (MLE) or the restricted maximum likelihood estimate (REML) of
+$\lambda$ and $\beta$, and outputs the corresponding $p$ value.
+
+In addition, GEMMA estimates the PVE by typed genotypes or "chip or SNP heritability".
+
+### Multivariate Linear Mixed Model
+
+GEMMA can fit a multivariate linear mixed model in the following form:
+$$\begin{equation*}
+\mathbf{Y}= \mathbf{W}\mathbf{A}+\mathbf{x}\boldsymbol\beta^T+\mathbf{U}+\mathbf{E};  \quad
+\mathbf{G}\sim \mbox{MN}_{n \times d}(\mathbf{0}, \mathbf{K}, \mathbf{V}_g),
+\quad \mathbf{E}\sim \mbox{MN}_{n \times d}(\mathbf{0}, \mathbf{I}_{n\times n}, \mathbf{V}_e),
+\end{equation*}$$ where $\mathbf{Y}$ is an $n$ by $d$ matrix of $d$ phenotypes for $n$
+individuals; $\mathbf{W}=(\mathbf{w}_1, \cdots, \mathbf{w}_c)$ is an $n\times c$ matrix
+of covariates (fixed effects) including a column of 1s; $\mathbf{A}$ is a $c$ by $d$
+matrix of the corresponding coefficients including the intercept; $\mathbf{x}$ is an
+$n$-vector of marker genotypes; $\boldsymbol\beta$ is a $d$ vector of marker effect
+sizes for the $d$ phenotypes; $\mathbf{U}$ is an $n$ by $d$ matrix of random effects;
+$\mathbf{E}$ is an $n$ by $d$ matrix of errors; $\mathbf{K}$ is a known $n$ by $n$
+relatedness matrix, $\mathbf{I}_{n\times n}$ is a $n$ by $n$ identity matrix,
+$\mathbf{V}_g$ is a $d$ by $d$ symmetric matrix of genetic variance component,
+$\mathbf{V}_e$ is a $d$ by $d$ symmetric matrix of environmental variance component and
+$\mbox{MN}_{n \times
+  d}(\mathbf{0}, \mathbf{V}_1, \mathbf{V}_2)$ denotes the $n \times d$ matrix normal
+distribution with mean 0, row covariance matrix $\mathbf{V}_1$ ($n$ by $n$), and column
+covariance matrix $\mathbf{V}_2$ ($d$ by $d$).
+
+GEMMA performs tests comparing the null hypothesis that the marker effect sizes for all
+phenotypes are zero, $H_0: \boldsymbol\beta= \mathbf{0}$, where $\mathbf{0}$ is a $d$-vector
+of zeros, against the general alternative $H_1: \boldsymbol\beta\neq \mathbf{0}$. For each
+SNP in turn, GEMMA obtains either the maximum likelihood estimate (MLE) or the
+restricted maximum likelihood estimate (REML) of $\mathbf{V}_g$ and $\mathbf{V}_e$, and
+outputs the corresponding $p$ value.
+
+In addition, GEMMA estimates the genetic and environmental correlations among
+phenotypes.
+
+### Bayesian Sparse Linear Mixed Model
+
+GEMMA can fit a Bayesian sparse linear mixed model in the following form as well as a
+corresponding probit counterpart: $$\begin{equation*}
+\mathbf y=\mathbf 1_n\mu+\mathbf{X}\boldsymbol\beta+\mathbf{u}+\boldsymbol\epsilon;
+\quad \beta_i \sim \pi \mbox{N}(0, \sigma_a^2\tau^{-1})+(1-\pi)\delta_0,
+\quad \mathbf{u}\sim \mbox{MVN}_n(0, \sigma_b^2 \tau^{-1} \mathbf{K}), \quad
+\boldsymbol\epsilon\sim \mbox{MVN}_n(0, \tau^{-1} \mathbf{I}_n),
+\end{equation*}$$ where $\mathbf 1_n$ is an $n$-vector of 1s, $\mu$ is a scalar
+representing the phenotype mean, $\mathbf X$ is an $n \times p$ matrix of genotypes
+measured on $n$ individuals at $p$ genetic markers, $\boldsymbol\beta$ is the
+corresponding $p$-vector of the genetic marker effects, and other parameters are the
+same as defined in the standard linear mixed model in the previous section.
+
+In the special case $\mathbf{K}=\mathbf{X}\mathbf{X}^T/p$ (default in GEMMA), the SNP
+effect sizes can be decomposed into two parts: $\boldsymbol\alpha$ that captures the
+small effects that all SNPs have, and $\boldsymbol\beta$ that captures the additional
+effects of some large effect SNPs. In this case,
+$\mathbf{u}=\mathbf{X}\boldsymbol\alpha$ can be viewed as the combined effect of all
+small effects, and the total effect size for a given SNP is $\alpha_i+\beta_i$.
+
+There are two important hyper-parameters in the model: PVE, being the proportion of
+variance in phenotypes explained by the sparse effects ($\mathbf{X}\boldsymbol\beta$)
+and random effects terms ($\mathbf{u}$) together, and PGE, being the proportion of
+genetic variance explained by the sparse effects terms ($\mathbf X\boldsymbol\beta$).
+These two parameters are defined as follows: $$\begin{align*}
+\mbox{PVE}(\boldsymbol\beta, \mathbf{u}, \tau) &
+  :=\frac{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})}{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})+\tau^{-1}}, \\
+\mbox{PGE}(\boldsymbol\beta, \mathbf{u})
+  & :=\frac{\mbox{V}(\mathbf{X}\boldsymbol\beta)}{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})}, \\
+\intertext{where}
+\mbox{V}(\mathbf{x}) &:=\frac{1}{n}\sum_{i=1}^n (x_i-\overline {x})^2.
+\end{align*}$$
+
+GEMMA uses MCMC to estimate $\boldsymbol\beta$, $\mathbf u$ and all other
+hyper-parameters including PVE, PGE and $\pi$.
+
+### Variance Component Models
+
+GEMMA can be used to estimate variance components from a multiple-component linear mixed
+model in the following form: $$\begin{equation*}
+\mathbf{y}=\sum_{i=1}^k \mathbf{X}_i\boldsymbol\beta_i+\boldsymbol\epsilon;
+\quad \beta_{il} \sim \mbox{N}(0, \sigma_i^2/p_i),
+\quad \boldsymbol\epsilon\sim \mbox{MVN}_n(0, \sigma_e^2 \mathbf{I}_n),
+\end{equation*}$$ which is equivalent to $$\begin{equation*}
+\mathbf{y}=\sum_{i=1}^k \mathbf{u}_i +\boldsymbol\epsilon;
+\quad \mathbf{u}_i \sim \mbox{MVN}_n(0, \sigma_i^2 \mathbf{K}_i),
+\quad \boldsymbol\epsilon\sim \mbox{MVN}_n(0, \sigma_e^2 \mathbf{I}_n),
+\end{equation*}$$ where genetic markers are classified into $k$ non-overlapping
+categories; $\mathbf{X}_i$ is an $n \times p_i$ matrix of genotypes measured on $n$
+individuals at $p_i$ genetic markers in $i$'th category; $\boldsymbol\beta_i$ is the
+corresponding $p_i$-vector of the genetic marker effects, where each element follows a
+normal distribution with variance $\sigma_i^2/p_i$; $u_i$ is the combined genetic
+effects from $i$'th category; $\mathbf{K}_i=\mathbf{X}_i\mathbf{X}_i^T/p_i$ is the
+category specific genetic relatedness matrix; and other parameters are the same as
+defined in the standard linear mixed model in the previous section.
+
+GEMMA estimates the variance components $\sigma_i^2$. When individual-level data are
+available, GEMMA uses the HE regression method or the REML average information (AI)
+algorithm for estimation. When summary-level data are available, GEMMA uses MQS (MINQUE
+for Summary Statistics) for estimation.
+
+## Missing Data
+
+### Missing Genotypes
+
+As mentioned before [@Zhou:2012], the tricks used in the GEMMA algorithm rely on having
+complete or imputed genotype data at each SNP. That is, GEMMA requires the user to
+impute all missing genotypes before association testing. This imputation step is
+arguably preferable than simply dropping individuals with missing genotypes, since it
+can improve power to detect associations [@Guan:2008]. Therefore, for fitting both LMM
+or BSLMM, missing genotypes are recommended to be imputed first. Otherwise, any SNPs
+with missingness above a certain threshold (default $5\%$) will not be analyzed, and
+missing genotypes for SNPs that do not pass this threshold will be simply replaced with
+the estimated mean genotype of that SNP. For predictions, though, all SNPs will be used
+regardless of their missingness. Missing genotypes in the test set will be replaced by
+the mean genotype in the training set.
+
+### Missing Phenotypes
+
+Individuals with missing phenotypes will not be included in the LMM or BSLMM analysis.
+However, all individuals will be used for calculating the relatedness matrix, so that
+the resulting relatedness matrix is still an $n\times n$ matrix regardless of how many
+individuals have missing phenotypes. In addition, predicted values will be calculated
+for individuals with missing values, based on individuals with non-missing values.
+
+For relatedness matrix calculation, because missingness and minor allele frequency for a
+given SNP are calculated based on analyzed individuals (i.e. individuals with no missing
+phenotypes and no missing covariates), if all individuals have missing phenotypes, then
+no SNP and no individuals will be included in the analysis and the estimated relatedness
+matrix will be full of "nan"s.

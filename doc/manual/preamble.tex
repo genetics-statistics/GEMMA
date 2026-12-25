@@ -1,0 +1,8 @@
+% PDF only: example outputs (code blocks) small and with long lines broken, as the
+\usepackage{etoolbox}
+% LaTeX manual's \scriptsize verbatim; tables in small type
+\usepackage{fvextra}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\},fontsize=\scriptsize}
+\fvset{fontsize=\scriptsize,breaklines}
+\AtBeginEnvironment{longtable}{\small}
+\setlength{\emergencystretch}{3em}

@@ -1,0 +1,143 @@
+# What is New in GEMMA 1.0 {#sec-whatsnew}
+
+GEMMA 1.0 is the first release since 0.98.5. Existing command lines, input files, output
+file names and output columns keep working. New behaviour is switched on by new options.
+The full list of changes is in the file `RELEASE-NOTES.md`; this section summarises what
+users see.
+
+## New options
+
+- `-threads N`: run the per-SNP tests of `-lmm`, `-loco`, `-gxe` and the multivariate
+  `-lmm` in `N` OpenMP threads. The default is the value of `OMP_NUM_THREADS` if it is
+  set, else 1. Any `N` above 1 gives the same output; `-threads 1` uses the BLAS threads
+  inside the per-SNP tests too (as 0.98.5), so with one BLAS thread every `N` gives the
+  same output (Section [-@sec-guide-threads]). With `-threads`, the genotype lines (BIMBAM) or
+  `.bed` rows (PLINK) of each block of SNPs are also converted to numbers in parallel;
+  gzip decompression stays serial.
+
+- `-blas-threads N`: the number of OpenBLAS threads for the work outside the per-SNP
+  tests (relatedness matrix, eigendecomposition, UtX, BSLMM). Without it GEMMA keeps the
+  environment's setting (`OPENBLAS_NUM_THREADS`, else OpenBLAS's own default). Inside
+  the per-SNP tests BLAS runs in one thread when `-threads` is above 1. GEMMA prints
+  both counts at the start of a run, for example
+  `## threads: per-SNP tests 8 (-threads), BLAS 2 (-blas-threads)`.
+  Section [-@sec-guide-threads]
+  explains how to choose them.
+
+- `-loco all`: leave-one-chromosome-out (LOCO) association for every chromosome in one
+  run, with BIMBAM (with `-a`) or PLINK input. GEMMA computes each chromosome's
+  relatedness matrix from the SNPs on the other chromosomes, fits one null model per
+  chromosome and writes one `.assoc.txt` file and the per-chromosome null models in
+  `prefix.loco.txt`. `-loco-gk 2` uses standardised instead of centred relatedness
+  matrices (as `-gk 2`; `-loco-gk 1`, as `-gk 1`, is the default). See
+  Section [-@sec-guide-loco].
+
+- `-n-each COLS`: univariate `-lmm 1/2/3/4` for many phenotypes in one run, for example
+  `-n-each 1-100` (lists and ranges). The genotypes are read, the relatedness matrix is
+  eigen-decomposed and UtX is computed once. Each phenotype gets its own null model, its
+  own tests and its own `prefix.p<col>.assoc.txt`, which is byte-identical to a run with
+  `-n <col>`. The null models are in `prefix.pheno_null.txt`. The phenotypes must have
+  the same missing individuals. `-n 1 2` remains the multivariate LMM. See
+  Section [-@sec-guide-neach].
+
+- `-mem-limit SIZE`: memory budget for the genotype blocks of `-lmm`, multivariate
+  `-lmm` and `-loco all`, for example `8G` or `512M` (a plain number is GB). Results do
+  not depend on it. See Section [-@sec-guide-memory].
+
+- `-kbin`: with `-gk`, write the relatedness matrix as a binary file (`prefix.cXX.bin`
+  or `prefix.sXX.bin`) with exact doubles. `-k` reads text and binary files. Text stays
+  the default. See Section [-@sec-guide-kbin].
+
+- `-vcf FILE`: genotypes from VCF, bgzipped VCF or BCF files (with a GEMMA built with
+  htslib, `make WITH_HTSLIB=1`), with `-ids` to match the VCF samples to the phenotype
+  rows, and `-vcf-field`, `-vcf-haploid` and `-vcf-pass`. See
+  Section [-@sec-guide-vcf].
+
+- `-checks`: every result is checked and classified as ok, flagged or failed; the counts
+  are printed at the end of the run and in the log (`## checks: ...`), and `-checks`
+  also writes `prefix.checks.txt` with the status of each SNP. Results do not change.
+  See Section [-@sec-guide-checks].
+
+- `--help [topic]` and `--version`. `--help` is the same as `-h`: without a number it
+  lists the help topics, with a number (for example `gemma -h 8`) it prints the options
+  of that topic. `--version` (or `-version`) prints the GEMMA version and the compiler,
+  GSL and OpenBLAS versions it was built with.
+
+The help text of the new thread, memory and `-n-each` options (`gemma -h 8`):
+
+{{< include _examples/help.md >}}
+
+## Clearer reports, warnings and errors
+
+- **SNP filter report.** After "number of analyzed SNPs", the screen output and the log
+  file report how many SNPs each filter removed (`-snps`, `-miss`, `-maf`, monomorphic,
+  `-hwe`, `-r2`), and the same counts per chromosome. A SNP is counted once, at the
+  first filter it fails. On screen the per-chromosome lines are shown for up to 30
+  chromosomes; the log always has them.
+
+- **allele1 is the counted (effect) allele.** `beta` and `af` in the output refer to
+  `allele1`: column 2 of a BIMBAM mean genotype file, column 5 of a PLINK `.bim` file
+  (PLINK's A1). GEMMA never recodes it, even when it is the major allele. The log
+  reports the number of analysed SNPs whose allele1 has frequency above 0.5, and a note
+  on screen says so when there are any (issue #240). See
+  Section [-@sec-guide-alleles].
+
+- **Warnings.** New pre-flight checks warn about collinear covariates (naming the
+  redundant columns), constant phenotypes (with a hint about PLINK case/control coding
+  for `.fam` files), phenotype variance below $10^{-6}$, covariate, `-gxe` or weight
+  files with fewer rows than the phenotype file, strongly correlated phenotypes in the
+  multivariate LMM, near-identical individuals in the relatedness matrix, and rare SNPs
+  in the standardised relatedness matrix. The multivariate LMM also warns when the null
+  estimate of $\mathbf{V}_g$ or $\mathbf{V}_e$ is nearly singular and when there are not
+  more analysed individuals than null-model parameters. Warnings do not stop a run: a
+  run that succeeded with 0.98.5 still succeeds.
+
+- **Warning summary.** Every warning is repeated, with the number of times it occurred,
+  at the end of the run and in the log file (`## WARNING (N times): ...`).
+
+- **Errors.** Inputs that used to crash GEMMA or give silent garbage now stop it with a
+  message that starts with `ERROR:`, names the file, line and field where possible, and
+  exits with status 1. This covers NaN, non-numeric or missing BIMBAM genotypes, short
+  genotype lines, a `.fam` or phenotype file without the column requested by `-n`, no
+  analysable individual, missing input files, `-predict` without individuals to predict,
+  collinear covariates (naming the redundant columns), and `-lmm 9` with more than one
+  phenotype. A null model that cannot be fitted stops the run with a message, unless the
+  requested test does not use it. GSL errors in single-SNP tests are counted and
+  reported.
+
+- **Input files.** Windows (CRLF) line endings and a last line without a newline are
+  read correctly in every text input. Annotation files (`-a`) may be gzipped and may
+  contain blank lines.
+
+## Speed and memory
+
+The per-SNP tests of the univariate and multivariate LMM run in parallel with
+`-threads`. Genotype text and `.bed` rows are converted in parallel. The relatedness
+matrix (`-gk`) with BIMBAM input no longer leaks memory (about 30 bytes per genotype in
+0.98.5); its memory is now the $n\times n$ matrix plus one block of 20,000 SNPs, and
+PLINK `.bed` rows are decoded with a lookup table. In the multivariate LMM the
+expectation maximisation step no longer serialises the threads: in the 1.0 benchmark it
+ran 4.0 times faster at 4 threads and 10% faster at 1 thread ($n=5{,}000$). `-lmm` and
+the multivariate `-lmm` free the relatedness matrix after its eigendecomposition.
+Measured run times are in Table [-@tbl-timings] (Section [-@sec-guide-lmm]).
+
+## Results compared with 0.98.5
+
+On the default paths the result files are the same as those of 0.98.5. The golden tests
+compare every result file of each test case with the 0.98.5 output, to a relative
+tolerance of $10^{-6}$ or one unit in the last printed digit. The only differences are
+deliberate bug fixes, listed in Section [-@sec-migration]. The new options do not change results: `-threads`,
+`-mem-limit` and `-n-each` give the same output as a single-threaded run, a run with the
+default block and separate `-n` runs. The number of BLAS threads can change the last
+printed digits, because it changes the order of floating-point operations (with
+`-threads 1` this includes the per-SNP tests).
+
+## Reproducibility of MCMC results
+
+The BSLMM (`-bslmm 1` and `-bslmm 3`) uses MCMC, and its accept/reject steps depend on
+floating-point results. BSLMM output is therefore reproducible with the same `-seed`,
+the same number of BLAS threads and the same OpenBLAS build on the same CPU type. With a
+different BLAS thread count, OpenBLAS version or CPU model, the chain can take a
+different path, and the samples and posterior summaries then differ by Monte Carlo
+error. Use `-blas-threads 1` when exact repeats matter
+(Section [-@sec-guide-bslmm]).

@@ -39,5 +39,7 @@ capacity constraints"); requiring them would block merges for reasons unrelated 
 change. The merge scripts accept PRs whose only non-passing checks are macOS checks that
 GitHub cancelled.
 
-When the Quarto manual workflow lands (B1), its build job (`manual (quarto)`) can be
-added too; it does not need to be required for code PRs.
+The manual workflow (`.github/workflows/manual.yml`, v10b) runs on pull requests that change
+`doc/` or `docs/` (check `manual (quarto)`: HTML and PDF render) and publishes GitHub Pages
+from master. It can be required too; as it runs only when the docs change, a required
+check would then wait on code-only PRs, so leave it optional or use a ruleset path filter.

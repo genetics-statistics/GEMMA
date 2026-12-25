@@ -1,0 +1,52 @@
+# GEMMA user manual (Quarto book). One source for the website (GitHub Pages, built by
+# .github/workflows/manual.yml) and the release PDF (doc/manual.pdf):
+#   make -C doc manual        (= python3 manual/examples_md.py; quarto render: HTML, PDF;
+#                              PDF_ENGINE=tectonic for another TeX engine)
+# The example outputs come from doc/examples/out/*.txt (written by
+# doc/examples/run_examples.sh); examples_md.py turns them into _examples/*.md, which the
+# chapters include. Run it before quarto render (Quarto resolves includes before any
+# pre-render step).
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "GEMMA User Manual"
+  subtitle: "Version 1.0"
+  author: "Xiang Zhou"
+  date: today
+  output-file: GEMMA-manual
+  repo-url: https://github.com/genetics-statistics/GEMMA
+  repo-subdir: doc/manual
+  chapters:
+    - index.qmd
+    - 02-what-is-new-in.qmd
+    - 03-installing-and-compiling-gemma.qmd
+    - 04-input-file-formats.qmd
+    - 05-running-gemma.qmd
+    - 06-practical-guide.qmd
+    - 07-reference-output-files.qmd
+    - 08-correctness-testing.qmd
+    - 09-questions-and-answers.qmd
+    - 10-migrating-from-gemma-098.qmd
+    - 11-options.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+crossref:
+  chapters: true
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    number-sections: true
+    code-overflow: scroll
+  pdf:
+    documentclass: scrreprt
+    papersize: letter
+    geometry: margin=1in
+    number-sections: true
+    toc: true
+    include-in-header: preamble.tex

@@ -81,7 +81,8 @@ lambda at a bound) or failed (nan); add `-checks` for the status of each SNP
 
 ## Documentation and help
 
-- [User manual (PDF)](https://github.com/genetics-statistics/GEMMA/blob/master/doc/manual.pdf):
+- User manual: [online](manual/) and [PDF](manual/GEMMA-manual.pdf)
+  ([release PDF](https://github.com/genetics-statistics/GEMMA/blob/master/doc/manual.pdf)):
   models, input formats, every option, output columns and log keys, a
   practical guide (choice of test, threads and memory, LOCO, VCF input,
   output checks, covariates), how GEMMA is tested, and migration notes from

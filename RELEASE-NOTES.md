@@ -40,6 +40,12 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   `se`, `l_remle` and `p_wald` are unchanged. It does not fix the liberal small-sample LRT
   (A1 study), so `-lmm 1` remains the advice for small samples. (needs-xiang)
 
+* The user manual is a Quarto book (`doc/manual/*.qmd`, converted from the LaTeX
+  `doc/manual.tex`, which is retired): one source for the website (GitHub Pages,
+  `/manual/`, published by `.github/workflows/manual.yml`) and the release PDF
+  (`doc/manual.pdf`); same sections and example outputs as the LaTeX manual.
+  `make -C doc html|pdf|release`.
+
 ### Fixes
 
 (none yet)

@@ -1,0 +1,429 @@
+# Reference: Output Files {#sec-reference}
+
+All output files are written to the output directory (`-outdir`, default `./output/`)
+with the prefix given by `-o` (default `result`). Text files are tab-separated. Every
+run also writes `prefix.log.txt` (Section [-@sec-ref-log]).
+
+## Association files (`prefix.assoc.txt`) {#sec-ref-assoc}
+
+Each row is one analysed SNP, in the order of the genotype file. Every association file
+starts with the SNP columns of Table [-@tbl-assoc-snp], followed by the test columns of
+Table [-@tbl-assoc-test].
+
+  Column      Meaning
+  ----------- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Column      Meaning
+  `chr`       Chromosome (`.bim` column 1, or annotation file `-a`; $-9$ without annotation).
+  `rs`        SNP id.
+  `ps`        Base-pair position (`.bim` column 4, or annotation file; $-9$ without annotation).
+  `n_miss`    Number of analysed individuals with a missing genotype at this SNP (replaced by the SNP's mean genotype). Named `n_mis` in `-lm` output.
+  `n_obs`     `-lm` only: number of analysed individuals with a genotype ($n -$`n_mis`).
+  `allele1`   The counted (effect) allele: `.bim` column 5 or BIMBAM column 2. `beta` is per copy of this allele (Section [-@sec-guide-alleles]).
+  `allele0`   The other allele: `.bim` column 6 or BIMBAM column 3.
+  `af`        Frequency of `allele1` in the analysed individuals (3 decimals). It can be above 0.5.
+
+  : SNP columns of `prefix.assoc.txt`. {#tbl-assoc-snp}
+
+  Mode                             Columns
+  -------------------------------- -------------------------------------------------------------------------------------------------------------
+  Mode                             Columns
+  `-lm 1`                          `beta se p_wald`
+  `-lm 2`                          `p_lrt`
+  `-lm 3`                          `beta se p_score`
+  `-lm 4`                          `beta se p_wald p_lrt p_score`
+  `-lmm 1`                         `beta se logl_H1 l_remle p_wald`
+  `-lmm 2`                         `logl_H1 l_mle p_lrt`
+  `-lmm 3`                         `beta se p_score`
+  `-lmm 4`                         `beta se logl_H1 l_remle l_mle p_wald p_lrt p_score`
+  `-lmm 9`                         `beta se l_mle p_lrt`
+  `-lmm 1-4` with `-gxe`           As `-lmm` without `-gxe`; `beta`, `se` and the $p$ values are for the SNP $\times$ environment interaction.
+  `-lmm 1-4, 9` with `-loco all`   As `-lmm`; only SNPs of the tested chromosomes.
+  `-lmm 1-4` with `-n-each`        As `-lmm`, one file `prefix.p<col>.assoc.txt` per phenotype column (also for one column).
+  mvLMM `-lmm 1`                   `beta_1 … beta_d`, `Vbeta_i_j` for $1 \le i \le j \le d$, `p_wald`
+  mvLMM `-lmm 2`                   `beta_1 … beta_d`, `Vbeta_i_j`, `p_lrt`
+  mvLMM `-lmm 3`                   `beta_1 … beta_d`, `Vbeta_i_j`, `p_score`
+  mvLMM `-lmm 4`                   `beta_1 … beta_d`, `Vbeta_i_j`, `p_wald p_lrt p_score`
+
+  : Test columns of `prefix.assoc.txt`, after the SNP columns, by mode. $d$ is the
+  number of phenotypes of a multivariate LMM. {#tbl-assoc-test}
+
+Meaning of the test columns:
+
+`beta`, `se`
+
+: Estimated effect per copy of `allele1` and its standard error. With `-lmm 1` and
+  `-lmm 4` they come from the REML fit of the SNP's model (the Wald test); with `-lmm 3`
+  and `-lmm 9` they are computed at the null-model ML estimate of $\lambda$. A standard
+  error whose variance estimate is negative beyond round-off is `nan`.
+
+`logl_H1`
+
+: Log-likelihood of the model with the SNP: REML for `-lmm 1`, ML for `-lmm 2` and
+  `-lmm 4`.
+
+`l_remle`, `l_mle`
+
+: REML and ML estimates of $\lambda$ (ratio of genetic to residual variance) in the
+  model with the SNP. They are searched between `-lmin` and `-lmax` (defaults $10^{-5}$
+  and $10^5$). `l_mle` is often exactly `-lmax` in small samples: with a centred
+  relatedness matrix and an intercept the ML likelihood can keep rising as $\lambda$
+  grows, so its maximum over the range is the upper bound, and `p_lrt` (and the
+  `-lmm 3`/`9` `beta`, `se` and `p_score`, computed at the null-model ML $\lambda$) are
+  then those at `-lmax`. The REML likelihood is bounded, although `l_remle` can also be
+  `-lmax` in small samples; the Wald test kept its nominal level in the simulations of
+  Section [-@sec-guide-ml-lmax].
+
+`p_wald`, `p_score`
+
+: Wald and score test $p$ values; univariate LMM: $F(1, n-c-1)$ distribution;
+  multivariate LMM: $\chi^2_d$.
+
+`p_lrt`
+
+: Likelihood ratio test $p$ value, $\chi^2$ with 1 ($d$ for the multivariate LMM) degree
+  of freedom.
+
+`beta_k`
+
+: Multivariate LMM: estimated effect of `allele1` on phenotype $k$ (the $k$-th column
+  given to `-n`).
+
+`Vbeta_i_j`
+
+: Multivariate LMM: the $(i,j)$ entry of the variance--covariance matrix of the
+  estimated effects, in the order `Vbeta_1_1`, `Vbeta_1_2`, ..., `Vbeta_1_d`,
+  `Vbeta_2_2`, ..., `Vbeta_d_d`. The standard error of `beta_k` is
+  $\sqrt{\mathtt{Vbeta\_k\_k}}$.
+
+If the fit of a SNP fails, the values of that fit are `nan` (they are not carried over
+from another SNP), and the log reports the number of such SNPs. With gene expression
+input (`-ge`), the SNP columns are replaced by one column `geneID`.
+
+## LOCO null models (`prefix.loco.txt`) {#sec-ref-loco}
+
+Written by `-loco all`: one row per chromosome, in the order in which the chromosomes
+first appear in the genotype file.
+
+  Column                           Meaning
+  -------------------------------- ------------------------------------------------------------------------------------------------------------------
+  `chr`                            Chromosome.
+  `n_test`                         Number of tested SNPs on this chromosome.
+  `n_kin`                          Number of SNPs (on the other chromosomes) in this chromosome's relatedness matrix.
+  `status`                         `ok`; or `skipped: no other chromosomes`; or `skipped: null model failed`. Skipped rows have no further columns.
+  `l_remle`, `l_mle`               REML and ML estimates of $\lambda$ in the null model.
+  `logl_remle_H0`, `logl_mle_H0`   REML and ML log-likelihoods of the null model.
+  `vg_remle`, `ve_remle`           REML estimates of the genetic and residual variance components.
+  `pve`, `se_pve`                  PVE estimate and its standard error (REML).
+
+## Per-phenotype null models (`prefix.pheno_null.txt`) {#sec-ref-neach}
+
+Written by `-n-each`: one row per listed phenotype column. Columns: `pheno` (phenotype
+column), `status` (`ok` or `skipped: null model failed`; skipped rows have no further
+columns and no `.assoc.txt` file), `l_remle`, `l_mle`, `logl_remle_H0`, `logl_mle_H0`,
+`vg_remle`, `ve_remle`, `vg_mle`, `ve_mle`, `pve`, `se_pve`, with the meanings of
+Section [-@sec-ref-loco] (the `_mle`
+variance components are the ML estimates).
+
+## Output checks (`prefix.checks.txt`) {#sec-ref-checks}
+
+Written with `-checks` next to each `.assoc.txt` file (for `-n-each` one per phenotype,
+`prefix.p<col>.checks.txt`), one row per association row and in the same order. Columns:
+`chr`, `rs`, `ps` (as in the association file), `status` (`ok`, `flagged` or `failed`)
+and `reasons` (`-` if none, else the rules not met, separated by `;`: `lambda at l_min`,
+`lambda at l_max`, `p = 0`, `nan result`, `lambda outside [l_min, l_max]`,
+`lambda not finite`, `se negative or infinite`, `p outside [0, 1]`, `beta not finite`,
+`covariates nearly collinear`, `phenotype residual tiny`). The rules are in
+Section [-@sec-guide-checks].
+
+## BSLMM files {#sec-ref-bslmm}
+
+  File                 Contents
+  -------------------- -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  `prefix.hyp.txt`     `-bslmm 1, 3`. Header `h pve rho pge pi n_gamma`; one row per recorded MCMC iteration after burn-in (every `-rpace` iterations, default 10): the sampled $h$, PVE, $\rho$, PGE, $\pi$ and $|\gamma|$.
+  `prefix.gamma.txt`   `-bslmm 1, 3`. Header `s0 s1 …` (`-smax` columns); for each recorded iteration the SNPs in the model, as their row numbers (+1) in `prefix.param.txt`; 0 fills unused columns.
+  `prefix.param.txt`   Columns `chr rs ps n_miss alpha beta gamma`, one row per analysed SNP. `alpha`: posterior mean of the small effect; `beta`: posterior mean of the large effect given that the SNP is in the model ($\beta_i \mid \gamma_i = 1$); `gamma`: posterior inclusion probability. With `-bslmm 2` (ridge regression/GBLUP) `beta` and `gamma` are 0.
+  `prefix.bv.txt`      `-bslmm 1, 2`. One value per individual of the input files: the estimated breeding value $\hat u_i$; `NA` for individuals that were not analysed (missing phenotype).
+  `prefix.log.txt`     As every log, plus `estimated mean` and, for `-bslmm 1, 3`, the MCMC block (Table [-@tbl-log]).
+
+## Prediction (`prefix.prdt.txt`) {#sec-ref-predict}
+
+`-predict 1` and `-predict 2` (with `-epm`) write one line per individual of the input
+files: `NA` for individuals with a phenotype (the training set) and the predicted value
+for individuals whose phenotype is `NA`. With `-predict 2` the predicted values are
+transformed with the normal CDF to the probability scale. Without `-epm` and with
+several phenotypes (`-n`), `-predict` imputes missing phenotypes with the multivariate
+LMM: each line has one value per phenotype for the analysed individuals, and `NA` for
+the others.
+
+## Relatedness matrices and eigendecomposition {#sec-ref-kinship}
+
+`-gk 1` writes `prefix.cXX.txt`, `-gk 2` writes `prefix.sXX.txt`: an $n\times n$ matrix
+for all $n$ individuals of the input files, in their order, tab-separated, with 10
+significant digits.
+
+With `-kbin`, `-gk` writes `prefix.cXX.bin` or `prefix.sXX.bin` instead, little-endian:
+
+  Offset   Type                 Contents
+  -------- -------------------- -----------------------------------------------------------------------------------------------
+  0        8 bytes              The characters `GEMMAKIN`
+  8        uint32               Format version, 1
+  12       uint32               Flags, 1 (lower triangle)
+  16       uint64               $n$, the number of individuals
+  24       $n(n+1)/2$ float64   $K_{ij}$ for $j \le i$, row by row: $K_{11}$, $K_{21}, K_{22}$, $K_{31}, K_{32}, K_{33}$, ...
+
+The file size is $24 + 8\,n(n+1)/2$ bytes. GEMMA checks the header, $n$ and the size
+when it reads the file with `-k`.
+
+`-eigen` writes `prefix.eigenU.txt`, an $n_a\times n_a$ matrix whose columns are the
+eigenvectors, and `prefix.eigenD.txt`, one column of the $n_a$ eigenvalues in the same
+order ($n_a$: analysed individuals), both with 10 significant digits. They are read back
+with `-u` and `-d`.
+
+## Other files
+
+- `-lmm 5`: fits the null model only and writes `prefix.residU.txt` and
+  `prefix.residE.txt`, one value per analysed individual: the estimated random effect
+  $\hat{\mathbf{u}}$ and the residual $\hat{\boldsymbol{\epsilon}}$ at the REML estimates.
+
+- `-gs`: `prefix.S.txt`, `prefix.size.txt`; `-gq`: `prefix.q.txt`, `prefix.Vq.txt`,
+  `prefix.size.txt`; `-vc` with `-beta` (MQS): `prefix.S.txt`, `prefix.q.txt`,
+  `prefix.Vq.txt`, `prefix.size.txt` (Section on variance component estimation with
+  summary statistics). `-vc` with `-k` or `-mk` writes the log file only.
+
+- `-calccor`: `prefix.cor.txt`.
+
+## Log file (`prefix.log.txt`) {#sec-ref-log}
+
+The log file is written at the end of a successful run. Most lines have the form
+`## key = value`; Table [-@tbl-log] lists
+them in the order in which they appear. Lines without "`=`" are headings (for example
+`## Summary Statistics:`) or matrices. "LMM" means `-lmm 1-5` and `9`, univariate or
+multivariate; "BSLMM" means `-bslmm`.
+
++----------------------------------------------------+--------------------------------------+----------------------------+
+| Key                                                | Meaning                              | Written by                 |
++:===================================================+:=====================================+:===========================+
+| Key                                                | Meaning                              | Written by                 |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *Build and run*                                                                                                        |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `GEMMA Version`                                    | Version and release date             | all runs                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `Build profile`                                    | Build profile of the binary          | all runs                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `GCC version`                                      | Compiler version                     | GCC-compatible builds      |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `GSL Version`                                      | GSL version                          | all runs                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `OpenBlas`                                         | OpenBLAS version and configuration   | OpenBLAS builds            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  arch`                                           | OpenBLAS kernel (CPU type)           | OpenBLAS builds            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  threads`                                        | OpenBLAS threads (`-blas-threads`)   | OpenBLAS builds            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  SNP threads`                                    | Threads of the per-SNP tests         | OpenBLAS builds            |
+|                                                    | (`-threads`)                         |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  parallel type`                                  | OpenBLAS threading model             | OpenBLAS builds            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `genotype block`                                   | SNPs per genotype block              | LMM, `-loco all`           |
+|                                                    | (`-mem-limit`)                       |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `Command Line Input`                               | The command line                     | all runs                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `Date`                                             | Date and time                        | all runs                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `htslib`                                           | htslib version                       | builds with htslib         |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *VCF input (Section [-@sec-guide-vcf])*                           |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `VCF samples`                                      | Samples in the VCF, matched to       | `-vcf`                     |
+|                                                    | phenotype rows, not used; `-ids`     |                            |
+|                                                    | rows absent from the VCF             |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `VCF sample matching (first rows)`                 | The first three phenotype rows and   | `-vcf`                     |
+|                                                    | their VCF samples                    |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `VCF value`                                        | FORMAT/DS or FORMAT/GT; haploid      | `-vcf`                     |
+|                                                    | coding                               |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `VCF records`                                      | Records read, used and skipped       | `-vcf`                     |
+|                                                    | (multi-allelic, symbolic,            |                            |
+|                                                    | monomorphic; FILTER)                 |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `VCF haploid calls`                                | Haploid calls and their chromosomes  | `-vcf`, if any             |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `VCF duplicate SNP IDs`                            | Records whose ID occurred before     | `-vcf`, if any             |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *Output checks (Section [-@sec-guide-checks]; lines without    |
+| "=")*                                                                                                                  |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `checks:` *item*                                   | Status of the relatedness matrix,    | LMM, mvLMM, `-gk`,         |
+|                                                    | its eigenvalues, the null model; SNP | `-eigen`                   |
+|                                                    | counts by status and reason          |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *Summary statistics (individual-level runs)*                                                                           |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of total individuals`                      | Individuals in the input files       | all except MQS             |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of analyzed individuals`                   | Individuals with phenotypes and      | all except MQS, `-gq`      |
+|                                                    | covariates                           |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of individuals with full phenotypes`       | Individuals with all phenotypes      | `-predict` without `-epm`  |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of covariates`                             | Columns of `-c` (1 without `-c`)     | all except MQS             |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of phenotypes`                             | Phenotypes analysed                  | all except MQS             |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of observed data`,                         | Observed and missing phenotype       | `-predict` without `-epm`  |
+| `number of missing data`                           | values                               |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of variance components`                    | Number of relatedness matrices or    | `-vc`, `-ci`, `-gs`, `-gq` |
+|                                                    | SNP categories                       |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of total genes`,                           | Genes read and analysed              | gene expression input      |
+| `number of analyzed genes`                         |                                      |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of total SNPs/var`                         | SNPs in the genotype file            | runs that read genotypes   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of analyzed SNPs/var`                      | SNPs that passed the filters         | runs that read genotypes   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  not in the -snps list`                          | SNPs removed by `-snps`              | filter report$^a$          |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  missingness above -miss X`                      | SNPs removed by `-miss`              | filter report              |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  minor allele frequency below -maf X`            | SNPs removed by `-maf`               | filter report, without     |
+|                                                    |                                      | `-notsnp`                  |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  monomorphic`                                    | Monomorphic SNPs removed             | filter report              |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  HWE p-value below -hwe X`                       | SNPs removed by `-hwe`               | filter report, with `-hwe` |
+|                                                    |                                      | $\neq 0$                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  r2 with the covariates above -r2 X`             | SNPs removed by `-r2`                | filter report, with        |
+|                                                    |                                      | covariates or removals     |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  analyzed after filtering`                       | SNPs left                            | filter report              |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `analyzed SNPs with allele1 frequency above 0.5`   | Analysed SNPs whose `allele1` is the | filter report              |
+|                                                    | major allele                         |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `  chr <name>`                                     | Per chromosome: total, then removed  | filter report              |
+|                                                    | by `-snps`, `-miss`, `-maf`,         |                            |
+|                                                    | monomorphic, `-hwe`, `-r2`, then     |                            |
+|                                                    | analysed                             |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of cases`, `number of controls`            | Cases and controls                   | `-bslmm 3`                 |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *Summary statistics (MQS, `-beta` or `-cor`)*                                                                          |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of total individuals in the sample`        | Study sample size                    | MQS                        |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of total individuals in the reference`     | Reference sample size                | MQS                        |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of total SNPs/var in the sample`           | SNPs in the summary statistics       | `-beta` with `-vc`, `-ci`  |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `number of total SNPs/var in the reference panel`  | SNPs in the reference genotypes      | `-beta` with `-vc`         |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *Variance components*                                                                                                  |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `pve estimates`, `se(pve)`                         | PVE of each component and its        | `-vc`, `-ci`               |
+|                                                    | standard error                       |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `total pve`, `se(total pve)`                       | Sum over components                  | as above, with more than   |
+|                                                    |                                      | one component              |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `sigma2 estimates`, `se(sigma2)`                   | Variance components                  | `-vc` with                 |
+|                                                    |                                      | `-k`/`-mk`/`-beta`         |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `sigma2 per snp`, `se(sigma2 per snp)`             | Per-SNP variance components          | `-vc` with `-cor`, `-ci`   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `enrichment`, `se(enrichment)`                     | Enrichment of each category          | runs with `-beta` or       |
+|                                                    |                                      | `-cor`                     |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *Null model*                                                                                                           |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `REMLE log-likelihood in the null model`           | REML log-likelihood without SNPs     | LMM, BSLMM                 |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `MLE log-likelihood in the null model`             | ML log-likelihood without SNPs       | LMM, BSLMM                 |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `pve estimate in the null model`,                  | PVE (REML) and its standard error    | univariate LMM, BSLMM      |
+| `se(pve) in the null model`                        |                                      |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `vg estimate in the null model`,                   | Genetic and residual variance (REML) | univariate LMM; `nan` for  |
+| `ve estimate in the null model`                    |                                      | BSLMM                      |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `beta estimate in the null model`, `se(beta)`      | Covariate coefficients (REML) and    | univariate LMM, BSLMM      |
+|                                                    | standard errors, in the order of the |                            |
+|                                                    | `-c` columns                         |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `REMLE/MLE estimate for Vg/Ve in the null model:`, | $d\times d$ matrices, on the         | multivariate LMM           |
+| `se(Vg):`, `se(Ve):`                               | following lines                      |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `estimate for B (d by c) in the null model`,       | Covariate coefficients per phenotype | multivariate LMM           |
+| `se(B):`                                           |                                      |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `-n-each: null models per phenotype in` ...        | Points to `prefix.pheno_null.txt`    | `-n-each`                  |
+|                                                    | (no "=")                             |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `estimated mean`                                   | Phenotype mean used for prediction   | BSLMM                      |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *MCMC (`-bslmm 1, 3`)*                                                                                                 |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `initial value of h`, `rho`, `pi`, `|gamma|`       | Starting values of the chain         | `-bslmm 1, 3`              |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `random seed`                                      | Seed (`-seed` or drawn)              | `-bslmm 1, 3`              |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `acceptance ratio`                                 | Accepted proposals per MH step       | `-bslmm 1, 3`              |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| *Warnings and time*                                                                                                    |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `WARNING (N times): …`                             | Each distinct warning of the run (no | runs with warnings         |
+|                                                    | "=")                                 |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `total computation time`                           | Minutes of processor time            | all runs                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `total wall-clock time`                            | Elapsed minutes (1.0)                | all runs                   |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `wall-clock time, …`                               | Elapsed minutes of the step on the   | as that line               |
+|                                                    | line before (1.0),                   |                            |
+|                                                    | e.g. `wall-clock time, optimization` |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `time on calculating relatedness matrix`           | Minutes                              | `-gk`, `-bslmm 1, 3`       |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `time on eigen-decomposition`                      | Minutes                              | `-eigen`, `-lmm 1-5`,      |
+|                                                    |                                      | BSLMM, `-predict`          |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `time on calculating UtX`                          | Minutes                              | `-lmm 1-5`, BSLMM          |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `time on optimization`                             | Minutes                              | `-lmm 1-4, 9`, `-lm`       |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `time on proposal`, `time on mcmc`,                | Minutes                              | `-bslmm 1, 3`              |
+| `time on Omega`                                    |                                      |                            |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| `time on predicting phenotypes`                    | Minutes                              | `-predict` without `-epm`  |
++----------------------------------------------------+--------------------------------------+----------------------------+
+| $^a$ The filter report is written by runs that read and filter genotypes; it follows `number of analyzed SNPs/var` and |
+| starts with the heading `SNPs removed by each filter`. Each SNP is counted once, at the first filter it fails.         |
++------------------------------------------------------------------------------------------------------------------------+
+
+: Keys of the log file. {#tbl-log}
+
+With `-loco all` and `-n-each` the null model differs per chromosome or phenotype, so
+the univariate null-model lines are `nan` (and the covariate coefficients are empty);
+the per-chromosome and per-phenotype values are in `prefix.loco.txt` and
+`prefix.pheno_null.txt`. With `-n-each` the `pve`/`vg`/`ve`/`beta` lines are replaced by
+the pointer line.
+
+The `time on …` lines and `total computation time` are processor time (C `clock()`),
+summed over all threads of the process, as in earlier versions (log parsers read them,
+so they are unchanged). With several threads they are larger than the elapsed time, by
+up to the number of threads: in the S2 test (64 threads) a 45-minute `-eigen` run logged
+1,375 minutes of eigen-decomposition. Since 1.0 each of these lines is followed by the
+elapsed (wall-clock) time of the same step, and the total by the total elapsed time:
+
+    ## total computation time = 0.0213 min
+    ## total wall-clock time = 0.00412 min
+    ## computation time break down:
+    ##      time on eigen-decomposition = 0.00105 min
+    ##      wall-clock time, eigen-decomposition = 0.00031 min

@@ -1,0 +1,297 @@
+# Input File Formats
+
+GEMMA requires four main input files containing genotypes, phenotypes, relatedness
+matrix and (optionally) covariates. Genotype and phenotype files can be in two formats,
+either both in the PLINK binary ped format or both in the BIMBAM format. Mixing genotype
+and phenotype files from the two formats (for example, using PLINK files for genotypes
+and using BIMBAM files for phenotypes) will result in unwanted errors. BIMBAM format is
+particularly useful for imputed genotypes, as PLINK codes genotypes using 0/1/2, while
+BIMBAM can accommodate any real values between 0 and 2 (and any real values if paired
+with "-notsnp" option). In addition, to estimate variance components using summary
+statistics, GEMMA requires two other input files: one contains marginal z-scores and the
+other contains SNP category.
+
+Notice that the BIMBAM mean genotype file, the relatedness matrix file, the BIMBAM
+annotation file, the marginal z-score file and the category file can be provided in
+compressed gzip format, while other files should be provided in uncompressed format.
+Text files may have Unix (LF) or Windows (CRLF) line endings.
+
+## PLINK Binary PED File Format
+
+GEMMA recognizes the PLINK binary ped file format
+(`http://pngu.mgh.harvard.edu/ purcell/plink/`) [@Purcell:2007] for both genotypes and
+phenotypes. This format requires three files: \*.bed, \*.bim and \*.fam, all with the
+same prefix. The \*.bed file should be in the default SNP-major mode (beginning with
+three bytes). One can use the PLINK software to generate binary ped files from standard
+ped files using the following command:
+
+    plink --file [file_prefix] --make-bed --out [bedfile_prefix]
+
+For the \*.fam file, GEMMA only reads the second column (individual id) and the sixth
+column (phenotype). One can specify a different column as the phenotype column by using
+"-n \[num\]", where "-n 1" uses the original sixth column as phenotypes, and "-n 2"
+uses the seventh column, and so on and so forth.
+
+GEMMA counts the copies of the allele in column 5 of the \*.bim file (PLINK's A1
+allele), which is reported as `allele1` in the output and is the effect allele: `beta`
+is the effect per copy of this allele. Column 6 is reported as `allele0`. PLINK usually
+writes the minor allele in column 5, but not always, and GEMMA does not recode it, so
+`allele1` can be the major allele
+(Section [-@sec-guide-alleles]).
+(GEMMA version 0.92 and before treated the allele in column 6 as the effect allele.)
+
+GEMMA will read the phenotypes as provided and will recognize either "-9" or "NA" as
+missing phenotypes. If the phenotypes in the \*.fam file are disease status, one is
+recommended to label controls as 0 and cases as 1, as the results will have better
+interpretation. For example, the predicted values from a linear BSLMM can be directly
+interpreted as the probability of being a case. In addition, the probit BSLMM will only
+recognize 0/1 as control/case labels.
+
+For prediction problems, one is recommended to list all individuals in the file, but
+label those individuals in the test set as missing. This will facilitate the use of the
+prediction function implemented in GEMMA.
+
+## BIMBAM File Format
+
+GEMMA also recognizes BIMBAM file format
+(`http://stephenslab.uchicago.edu/software.html`) [@Guan:2008], which is particularly
+useful for imputed genotypes as well as for general covariates other than SNPs. BIMBAM
+format consists of three files, a mean genotype file, a phenotype file, and an optional
+SNP annotation file. We explain these files in detail below.
+
+### Mean Genotype File
+
+This file contains genotype information. The first column is SNP id, the second and
+third columns are allele types (`allele1`, then `allele0`; usually the minor allele
+first), and the remaining columns are the posterior/imputed mean genotypes of different
+individuals numbered between 0 and 2: the expected number of copies of `allele1`. An
+example mean genotype file with two SNPs and three individuals is as follows:
+
+    rs1, A, T, 0.02, 0.80, 1.50
+    rs2, G, C, 0.98, 0.04, 1.00
+
+GEMMA codes alleles exactly as provided in the BIMBAM mean genotype file: it uses the
+numbers as given and does not check them against the allele types in the second and
+third columns. `allele1` (column 2) is the effect allele: `beta` is the effect per copy
+of the allele that the genotype values count. GEMMA does not recode it when it is the
+major allele; the log file counts such SNPs
+(Section [-@sec-guide-alleles]).
+
+Missing genotypes are represented as "NA" values.
+
+One can use the following bash command (in one line) to generate BIMBAM mean genotype
+file from IMPUTE genotype files\
+(`http://www.stats.ox.ac.uk/ marchini/software/gwas/file_format.html`)[@Howie:2009]:
+
+    cat [impute filename] | awk -v s=[number of samples/individuals]
+    '{ printf $2 "," $4 "," $5; for(i=1; i<=s; i++) \
+        printf "," $(i*3+3)*2+$(i*3+4); printf "\n" }'
+    > [bimbam filename]
+
+Notice that one may need to manually input the two quote symbols ' . Depending on the
+terminal, a direct copy/paste of the above line may result in "-bash: syntax error near
+unexpected token '('" errors.
+
+Finally, the mean genotype file can accommodate values other than SNP genotypes. One can
+use the "-notsnp" option to disable the minor allele frequency cutoff and to use any
+numerical values as covariates.
+
+### Phenotype File
+
+This file contains phenotype information. Each line is a number indicating the phenotype
+value for each individual in turn, in the same order as in the mean genotype file.
+Notice that only numeric values are allowed and characters will not be recognized by the
+software. Missing phenotype information is denoted as NA. The number of rows should be
+equal to the number of individuals in the mean genotype file. An example phenotype file
+with five individuals and one phenotype is as follows:
+
+    1.2
+    NA
+    2.7
+    -0.2
+    3.3
+
+One can include multiple phenotypes as multiple columns in the phenotype file, and
+specify a different column for association tests by using "-n \[num\]", where "-n 1"
+uses the original first column as phenotypes, and "-n 2" uses the second column, and so
+on and so forth. An example phenotype file with five individuals and three phenotypes is
+as follows:
+
+    1.2  -0.3  -1.5
+    NA    1.5   0.3
+    2.7   1.1   NA
+    -0.2 -0.7   0.8
+    3.3   2.4   2.1
+
+For binary traits, one is recommended to label controls as 0 and cases as 1, as the
+results will have better interpretation. For example, the predicted values from a linear
+BSLMM can be directly interpreted as the probability of being a case. In addition, the
+probit BSLMM will only recognize 0/1 as control/case labels.
+
+For prediction problems, one is recommended to list all individuals in the file, but
+label those individuals in the test set as missing. This will facilitate the use of the
+prediction function implemented in GEMMA.
+
+### SNP Annotation File (optional)
+
+This file contains SNP information. The first column is SNP id, the second column is its
+base-pair position, and the third column is its chromosome number. The rows are not
+required to be in the same order of the mean genotype file, but must contain all SNPs in
+that file. The file can be gzipped, and blank lines are skipped. An example annotation
+file with four SNPs is as follows:
+
+    rs1, 1200, 1
+    rs2, 1000, 1
+    rs3, 3320, 1
+    rs4, 5430, 1
+
+If an annotation file is not provided, the SNP information columns in the output file
+for association tests will have "-9" as missing values.
+
+## Relatedness Matrix File Format
+
+GEMMA, as a linear mixed model software, requires a relatedness matrix file in addition
+to both genotype and phenotype files. The relatedness matrix can be supplied in two
+different ways: either use the original relatedness matrix, or use the eigen values and
+eigen vectors of the original relatedness matrix.
+
+### Original Matrix Format
+
+GEMMA takes the original relatedness matrix file in two formats. The first format is a
+$n\times n$ matrix, where each row and each column corresponds to individuals in the
+same order as in the \*.fam file or in the mean genotype file, and $i$th row and $j$th
+column is a number indicating the relatedness value between $i$th and $j$th individuals.
+An example relatedness matrix file with three individuals is as follows:
+
+    0.3345  -0.0227   0.0103
+    -0.0227  0.3032  -0.0253
+    0.0103  -0.0253   0.3531
+
+The second relatedness matrix format is a three column "id id value" format, where the
+first two columns show two individual id numbers, and the third column shows the
+relatedness value between these two individuals. Individual ids are not required to be
+in the same order as in the \*.fam file, and relatedness values not listed in the
+relatedness matrix file will be considered as 0. An example relatedness matrix file with
+the same three individuals above is shown below:
+
+    id1  id1  0.3345
+    id1  id2  -0.0227
+    id1  id3  0.0103
+    id2  id2  0.3032
+    id2  id3  -0.0253
+    id3  id3  0.3531
+
+As BIMBAM mean genotype files do not provide individual id, the second format only works
+with the PLINK binary ped format. One can use "-km \[num\]" to choose which format to
+use, i.e. use "-km 1" or "-km 2" to accompany PLINK binary ped format, and use "-km
+1" to accompany BIMBAM format.
+
+GEMMA 1.0 can also write and read the relatedness matrix as a binary file (option
+`-kbin`; Section [-@sec-guide-kbin]), which holds the lower triangle of the $n\times n$ matrix
+in exact double precision (layout in
+Section [-@sec-ref-kinship]). `-k`
+recognises such a file automatically.
+
+### Eigen Value and Eigen Vector Format
+
+GEMMA can also read the relatedness matrix in its decomposed forms. To do this, one
+should supply two files instead of one: one file containing the eigen values and the
+other file containing the corresponding eigen vectors. The eigen value file contains one
+column of $n_{a}$ elements, with each element corresponds to an eigen value. The eigen
+vector file contains a $n_a\times n_a$ matrix, with each column corresponds to an eigen
+vector. The eigen vector in the $i$th column of the eigen vector file should correspond
+to the eigen value in the $i$th row of the eigen value file. Both files can be generated
+from the original relatedness matrix file by using the "-eigen " option in GEMMA.
+Notice that $n_a$ represents the number of analyzed individuals, which may be smaller
+than the number of total individuals $n$.
+
+## Covariates File Format (optional)
+
+One can provide a covariates file if needed for fitting LMM if necessary. GEMMA fits a
+linear mixed model with an intercept term if no covariates file is provided, but does
+not internally provide an intercept term if a covariates file is available. Therefore,
+if one has covariates other than the intercept and wants to adjust for those covariates
+($\mathbf W$) simultaneously, one should provide GEMMA with a covariates file containing
+an intercept term explicitly. The covariates file is similar to the above BIMBAM
+multiple phenotype file, and must contain a column of $1$'s if one wants to include an
+intercept. An example covariates file with five individuals and three covariates (the
+first column is the intercept) is as follows:
+
+    1  1  -1.5
+    1  2   0.3
+    1  2   0.6
+    1  1  -0.8
+    1  1   2.0
+
+GEMMA treats every covariate as a number. A categorical covariate with $k$ levels is
+coded as $k-1$ indicator (0/1) columns next to the intercept column; all $k$ indicators
+plus the intercept are collinear. GEMMA 1.0 checks the rank of the covariates and warns,
+naming the redundant columns (Section [-@sec-guide-covariates]).
+
+It can happen, especially in a small GWAS data set, that some of the covariates will be
+identical to some of the genotypes (up to a scaling factor). This can cause problems in
+the optimization algorithm and evoke GSL errors. To avoid this, one can either regress
+the phenotypes on the covariates and use the residuals as new phenotypes, or use only
+SNPs that are not identical to any of the covariates for the analysis. The later can be
+achieved, for example, by performing a standard linear regression in the genotype data,
+but with covariates as phenotypes.
+
+## Beta/Z File
+
+This file contains marginal z-scores from the study. The first row is a header line. The
+first column is the SNP id, the second column is number of total SNPs, the third column
+is the marginal z-score, the fourth and fifth columns are the SNP alleles. The SNPs are
+not required to be in the same order of the other files. An example category file with
+four SNPs is as follows:
+
+    SNP N Z INC_ALLELE DEC_ALLELE
+    rs1 1200 -0.322165 A T
+    rs2 1000 -0.343634 G T
+    rs3 3320 -0.338341 A T
+    rs4 5430 -0.322820 T C
+
+This file is flexible. You can use beta and se_beta columns instead of marginal
+z-scores. You can directly use the output \*.assoc.txt file from the a linear model
+analysis as the input beta/z file.
+
+## Category File
+
+This file contains SNP category information. The first row is a header line. The first
+column is chromosome number (optional), the second column is base pair position
+(optional), the third column is SNP id, the fourth column is its genetic distance on the
+chromosome (optional), and the following columns list non-overlapping categories. A
+vector of indicators is provided for each SNP. The SNPs are not required to be in the
+same order of the other files. An example category file with four SNPs is as follows:
+
+    CHR  BP  SNP  CM  CODING  UTR  PROMOTER  DHS  INTRON  ELSE
+    1  1200  rs1  0.428408  1  0  0  0  0  0
+    1  1000  rs2  0.743268  0  0  0  0  0  1
+    1  3320  rs3  0.744197  0  0  1  1  0  0
+    1  5430  rs4  0.766409  0  0  0  0  0  0
+
+In the above file, rs1 belongs to a coding region; rs2 belongs does not belong to any of
+the first five categories; rs3 belongs to both promoter and DHS regions but will be
+treated as an DHS snp in the analysis; rs4 does not belong to any category and will be
+ignored in the analysis. Note that if a SNP is labeled with more than one category, then
+it will be treated as the last category label.
+
+This file is also flexible, as long as it contains the SNP id and the category
+information.
+
+## LD Score File
+
+This file contains the LD scores for all SNPs. The first row is a header line. The first
+column is chromosome number (optional), the second column is SNP id, the third column is
+base pair position (optional), the fourth column is the LD score of the SNP. An example
+LD score file with four SNPs is as follows:
+
+    CHR SNP BP  L2
+    1   rs1 1200    1.004
+    1   rs2 1000    1.052
+    1   rs3 3320    0.974
+    1   rs4 5430    0.986
+
+In the above file, the LD score for rs1 is 1.004 and the LD score for rs4 is 0.986.
+
+This file is also flexible, as long as it contains the SNP id and the LD score
+information.

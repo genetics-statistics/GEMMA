@@ -1,19 +1,30 @@
-# A Makefile for generating the PDF from Latex. Simply type 'make' in
-# this directory to compile the Latex into a single PDF. Type 'make
-# clean' to discard the output files except for the generated PDF.
+# The user manual is a Quarto book in doc/manual (v10b; the LaTeX manual.tex was retired).
+#   make manual    HTML book (manual/_book/) and PDF (manual/_book/GEMMA-manual.pdf)
+#   make html | pdf
+#   make release   the PDF copied to doc/manual.pdf (the release PDF)
+# Needs quarto (https://quarto.org) and, for the PDF, a TeX engine (quarto install tinytex,
+# or PDF_ENGINE=tectonic). The example outputs come from examples/out/*.txt, written by
+# examples/run_examples.sh with a built bin/gemma.
+QUARTO ?= quarto
+PDF_ENGINE ?= xelatex
 
-# RULES
-# -----
-all: manual.pdf
+all: manual
 
-# Create the PDF file.
-manual.pdf : manual.tex manual.bib
-	pdflatex manual
-	bibtex manual
-	pdflatex manual
-	pdflatex manual
+manual: html pdf
+
+examples:
+	python3 manual/examples_md.py
+
+html: examples
+	cd manual && $(QUARTO) render --to html
+
+pdf: examples
+	cd manual && $(QUARTO) render --to pdf -M pdf-engine:$(PDF_ENGINE)
+
+release: pdf
+	cp manual/_book/GEMMA-manual.pdf manual.pdf
 
 clean:
-	rm -f manual.aux manual.bbl manual.blg
-	rm -f manual.log manual.out manual.toc
+	rm -rf manual/_book manual/_examples manual/.quarto
 
+.PHONY: all manual examples html pdf release clean

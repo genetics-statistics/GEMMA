@@ -1,0 +1,96 @@
+# Migrating from GEMMA 0.98 to 1.0 {#sec-migration}
+
+Scripts written for 0.98 run unchanged. All options, input formats, output file names
+and output columns are kept; no option was removed or renamed, and no statistical
+default changed. This section lists what can differ.
+
+## Changes in output files
+
+Result files are the same as with 0.98.5 except for these bug fixes:
+
+- **Failed fits** (`-lmm`): a SNP whose likelihood fit fails now has `nan` for the
+  values of the failed fit, instead of numbers carried over from the previous SNP (#308,
+  #280).
+
+- **Newton's method near the lower bound of $\lambda$** (`-lmm`): when Newton's method
+  does not converge next to `-lmin`, the fit is refined from Brent's bracketed root
+  instead of being discarded, so such SNPs get a fit instead of `nan` (#273; 2 SNPs in
+  the BXD example with covariates).
+
+- **Negative variance estimates**: a standard error whose variance estimate is below
+  $-10^{-12}$ is written as `nan` instead of the square root of the absolute value
+  (#309).
+
+- **`-gxe` with BIMBAM input** now reads the genotype file and gives results; it failed
+  in 0.98.5 (#241, #261).
+
+- **`-loco <chr>` with PLINK input** (`-bfile`) now leaves chromosome `<chr>` out of the
+  relatedness matrix (`-gk`) and tests only its SNPs (`-lmm`), as with BIMBAM input. In
+  0.98.5 the matrix used all SNPs and the association file paired chromosome `<chr>`'s
+  rows with the results of other SNPs. Chromosomes come from the `.bim` file; `-a` is
+  not needed with `-bfile`. Results of 0.98.5 runs of this kind should be recomputed.
+
+- **Log files**: values that were printed from uninitialised memory now print 0 or
+  `nan`: the SNP counts and "number of total individuals in the reference" in `-vc` runs
+  without genotypes or with summary statistics, and the null-model `vg`/`ve` lines of
+  BSLMM (`nan`; BSLMM does not fit that null model).
+
+- **Log files, additive lines**: the SNP filter report after
+  `number of analyzed SNPs/var`, the count of analysed SNPs whose `allele1` has
+  frequency above 0.5, the end-of-run warning list (`## WARNING (N times): ...`), the
+  OpenBLAS `SNP threads` line and, for LMM runs, `genotype block`. No existing log line
+  changed. Scripts that parse `## key = value` lines keep working if they match keys
+  exactly: the text of a warning line can itself contain "`=`".
+
+Each change is recorded with the affected test cases in `test/golden/CHANGES.md`.
+
+## New errors that can stop a run
+
+Warnings never stop a run. These situations stop GEMMA 1.0 with a message (most start
+with `ERROR:`; the exit status is 1), where 0.98.5 crashed, continued with wrong values
+or wrote empty results:
+
+- `-loco <chr>` for a chromosome without tested SNPs (absent from the annotation or
+  `.bim` file, or all its SNPs filtered out). In 0.98.5 the empty SNP set meant "every
+  SNP" (#145).
+
+- NaN, non-numeric or missing values in a BIMBAM genotype file (#141), short genotype
+  lines (#282).
+
+- A `.fam` or phenotype file without the column requested by `-n` (#279).
+
+- No analysable individual (#262).
+
+- Missing input files.
+
+- `-predict` when no individual has a missing phenotype (#254).
+
+- `-lmm 9` with more than one phenotype (#255).
+
+- A null model that cannot be fitted, when the requested test uses it (#275).
+
+- A covariate, `-gxe` or weight file with fewer rows than the phenotype file, when an
+  analysed individual has no row. (With fewer rows but no analysed individual affected,
+  GEMMA warns.)
+
+## Other behaviour to be aware of
+
+- `-nind` (a testing option that keeps the first $N$ individuals) applies to BIMBAM
+  input only, as in 0.98.5. With `-bfile` it is ignored, and GEMMA 1.0 now warns.
+
+- Windows (CRLF) line endings and a missing final newline no longer need `dos2unix`.
+  Annotation files may be gzipped and may contain blank lines.
+
+- Threads: `-threads` defaults to `OMP_NUM_THREADS` if it is set. If your job scripts
+  set `OMP_NUM_THREADS` for other programs, GEMMA's per-SNP tests will use that many
+  threads; results do not change.
+
+## OpenBLAS
+
+GEMMA uses OpenBLAS for its matrix operations. The number of BLAS threads can change the
+last printed digits of results, and the BSLMM chain
+(Section [-@sec-guide-bslmm]).
+With OpenBLAS 0.3.34 on AMD CPUs with AVX-512 (Zen 4/5), setting `OPENBLAS_CORETYPE` to
+a kernel without AVX-512 crashes OpenBLAS; GEMMA warns, and the workarounds are in
+Section [-@sec-faq] and in `INSTALL.md`
+(Known issues).
