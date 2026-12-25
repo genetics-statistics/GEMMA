@@ -470,6 +470,57 @@ python3 make_example_vcf.py mouse_hs1940 mouse_hs1940.vcf.gz \
 \end{verbatim}
 {\scriptsize\verbatiminput{examples/out/vcf.txt}}
 
+\subsection{PLINK 2 input (\texttt{-pfile})}
+\label{sec:guide-pgen}
+% pgen input: pending Xiang's approval (needs-xiang, v10b B4).
+
+GEMMA reads PLINK 2 filesets with \texttt{-pfile PREFIX} (the files
+\texttt{PREFIX.pgen}, \texttt{PREFIX.pvar} and \texttt{PREFIX.psam}) when it
+was built with pgenlib (\texttt{make WITH\_PGEN=1}; pgenlib is included in
+the GEMMA source, so nothing else is installed; \texttt{gemma --version} shows
+\texttt{pgenlib} and its version). A GEMMA built without it stops with an
+error that says so and how to convert the files to PLINK 1 instead
+(\texttt{plink2 --pfile PREFIX --max-alleles 2 --make-bed --out NEW}, then
+\texttt{-bfile NEW}).
+
+\begin{itemize}
+\item \textbf{Samples.} Row $i$ of the phenotype file (and of \texttt{-c},
+  \texttt{-gxe} and weight files) is sample $i$ of the \texttt{.psam} file,
+  as with \texttt{-bfile} and the \texttt{.fam} file; the numbers must be
+  equal. The log shows the first three samples. To use a subset or another
+  order, write a new fileset with \texttt{plink2 --keep} or
+  \texttt{--indiv-sort}.
+\item \textbf{Values.} The counted allele (\texttt{allele1}) is ALT. GEMMA
+  uses the ALT dosage where the \texttt{.pgen} stores one, else the hard call
+  (the number of ALT alleles). Missing calls are replaced by the SNP's mean
+  as in BIMBAM files. PLINK 2 stores dosages in steps of $1/16384$; GEMMA
+  uses the stored value exactly, so the results are those of the same values
+  in a BIMBAM file.
+\item \textbf{Records.} Multi-allelic records are skipped and counted, with a
+  warning (split them first: \texttt{plink2 --pfile PREFIX --make-pgen
+  multiallelics=- --out NEW}); so are records with ALT \texttt{.}.
+  Skipped records are counted only in the log line \texttt{pgen records};
+  GEMMA never sees them, so the log's \texttt{number of total SNPs/var}
+  excludes them (with \texttt{-bfile}, monomorphic SNPs are counted there and
+  then filtered).
+\item \textbf{SNP IDs and positions} come from the \texttt{.pvar}: the ID
+  column, or \texttt{CHROM:POS:REF:ALT} if it is \texttt{.}; \texttt{-a}
+  cannot be given with \texttt{-pfile}. A \texttt{.bim} file next to the
+  \texttt{.pgen} is used if there is no \texttt{.pvar}, and a \texttt{.fam} if
+  there is no \texttt{.psam}. A compressed \texttt{.pvar.zst} is not read:
+  decompress it with \texttt{plink2 --pfile PREFIX vzs --make-just-pvar --out
+  PREFIX}.
+\end{itemize}
+
+As with \texttt{-vcf}, GEMMA reads the \texttt{.pgen} once, writes a temporary
+BIMBAM file in the output directory (\texttt{prefix.pgen\_geno.tmp.txt},
+removed when GEMMA exits) and then runs as with \texttt{-g}, so every
+analysis that reads genotypes works with \texttt{-pfile}. Example:
+\begin{verbatim}
+gemma -pfile mydata -p pheno.txt -gk 1 -o mydata
+gemma -pfile mydata -p pheno.txt -k output/mydata.cXX.txt -lmm 4 -o mydata
+\end{verbatim}
+
 \subsection{Output checks (\texttt{-checks})}
 \label{sec:guide-checks}
 % output checks: design pending Xiang's approval (needs-xiang, v09 task 2).

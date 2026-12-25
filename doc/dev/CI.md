@@ -31,6 +31,7 @@ The names are the job names GitHub shows on a PR (check context = job `name:`):
 | `golden-4threads (ubuntu-gcc)` | golden-check at 4 BLAS threads |
 | `golden-4threads (ubuntu-clang)` | the same with Clang |
 | `vcf-htslib (ubuntu-gcc)` | `make WITH_HTSLIB=1`, VCF tests and VCF golden cases |
+| `pgen (ubuntu-gcc)` | `make WITH_PGEN=1`, pgen tests and pgen golden cases (from v10b; require it once the job has run on master) |
 
 Optional (not required): `macos-arm64-clang` and `golden-4threads (macos-arm64-clang)`.
 GitHub's macOS runners are often unavailable ("The job was not acquired by Runner ...

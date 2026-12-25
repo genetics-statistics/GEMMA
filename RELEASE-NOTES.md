@@ -23,6 +23,14 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   oracle cases flagged in 1.0 are accurate with it). Without the flag nothing changes.
   With the flag a SNP numerically in the column space of the covariates gets `nan` for
   the score test, as without it. (v09 decision 8; needs-xiang)
+* `-pfile PREFIX` reads PLINK 2 genotypes (`PREFIX.pgen` with `.pvar` or `.bim`, `.psam`
+  or `.fam`) with the vendored pgenlib (`contrib/pgenlib/`, LGPL-3+; optional at build
+  time: `make WITH_PGEN=1`; `--version` and the log report it; without it `-pfile` stops
+  with an error). allele1 = ALT; the ALT dosage where stored, else the hard call;
+  multi-allelic records and ALT `.` skipped and counted; rows of `-p` are the `.psam`
+  samples in order; CHROM/POS from the `.pvar` (`-a` is an error); ID `.` becomes
+  CHROM:POS:REF:ALT. Results are identical to the same values in a BIMBAM file; the
+  golden PLINK cases pass with `-pfile` (`test/golden/pgen_golden.py`). (needs-xiang)
 
 ### Fixes
 

@@ -226,6 +226,12 @@ single-header unit testing framework (`contrib/catch2-2.13.10/`) is
 distributed under the
 [Boost Software Licence version 1.0](contrib/catch2-2.13.10/LICENSE.txt).
 
+The included [pgenlib](https://github.com/chrchang/plink-ng) sources
+(`contrib/pgenlib/`, PLINK 2 file reader, used only by `make WITH_PGEN=1`;
+version and origin in `contrib/pgenlib/SOURCE.txt`) are distributed under the
+[GNU Lesser General Public License version 3](contrib/pgenlib/COPYING.LESSER)
+or later.
+
 ## Optimizing performance
 
 Precompiled binaries and libraries may not be optimal for your particular

@@ -148,6 +148,17 @@ ifeq ($(WITH_HTSLIB),1)
   LIBS += $(HTSLIB_LIBS)
 endif
 
+# PLINK 2 .pgen input (-pfile, v10b): optional, make WITH_PGEN=1. Compiles the vendored
+# pgenlib (contrib/pgenlib, LGPL-3+, SOURCE.txt); no library to install. On 64-bit
+# non-x86 CPUs (Apple arm64) pgenlib needs the system's SIMDe headers (Homebrew simde,
+# Debian libsimde-dev). Without it -pfile stops with an error.
+WITH_PGEN ?=
+PGEN_DIR = ./contrib/pgenlib
+ifeq ($(WITH_PGEN),1)
+  CPPFLAGS += -DWITH_PGEN -I$(PGEN_DIR) -DIGNORE_BUNDLED_SIMDE
+  PGEN_OBJS = $(patsubst %.cc,%.o,$(sort $(wildcard $(PGEN_DIR)/*.cc)))
+endif
+
 ifdef WITH_OPENBLAS
   OPENBLAS=1
   # WITH_LAPACK =  # OPENBLAS usually includes LAPACK
@@ -238,7 +249,7 @@ HDR          = $(sort $(wildcard src/*.h)) ./src/version.h
 SOURCES      = $(sort $(wildcard src/*.cpp))
 
 # all
-OBJS = $(SOURCES:.cpp=.o)
+OBJS = $(SOURCES:.cpp=.o) $(PGEN_OBJS)
 
 all: release
 
@@ -256,6 +267,10 @@ $(OUTPUT): $(OBJS)
 	$(CPP) $(CPPFLAGS) $(OBJS) $(LIBS) -o $(OUTPUT)
 
 $(OBJS): $(HDR)
+
+# pgenlib (WITH_PGEN=1): its own headers only
+$(PGEN_DIR)/%.o: $(PGEN_DIR)/%.cc $(wildcard $(PGEN_DIR)/*.h)
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 .SUFFIXES : .cpp .c .o $(SUFFIXES)
 
@@ -332,6 +347,7 @@ clean:
 	rm -vf $(SRC_DIR)/*.o
 	rm -vf $(SRC_DIR)/*~
 	rm -vf $(TEST_SRC_DIR)/*.o
+	rm -vf $(PGEN_DIR)/*.o
 	rm -vf $(OUTPUT)
 	rm -vf ./src/version.h
 	rm -vf ./bin/unittests-gemma

@@ -1689,6 +1689,7 @@ compiler, GSL and OpenBLAS that GEMMA was built with.
 \item  \textcolor{red}{-vcf-field [DS|GT]}     \quad           with -vcf: read FORMAT/DS or FORMAT/GT (default: DS if defined, else GT)
 \item  \textcolor{red}{-vcf-haploid [1|2]}     \quad           with -vcf: haploid calls as 0/1 ALT copies (default) or 0/2
 \item  \textcolor{red}{-vcf-pass}     \quad           with -vcf: use only records with FILTER PASS or . (default: all records)
+\item  \textcolor{red}{-pfile [prefix]}     \quad           PLINK 2 genotypes PREFIX.pgen with PREFIX.pvar (or .bim) and PREFIX.psam (or .fam); needs a GEMMA built with pgenlib (make WITH\_PGEN=1); allele1 is ALT; the value is the ALT dosage where stored, else the hard call; multi-allelic records are skipped; the rows of -p are the .psam samples in file order; chromosomes and positions come from the .pvar (-a is an error) (Section~\ref{sec:guide-pgen})
 \end{itemize}
 %
 \textcolor{blue}{Threads and Memory Options (new in 1.0)}

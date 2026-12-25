@@ -154,7 +154,7 @@ Goal: substantially faster on realistic data, with identical results.
       hard-call handling).
 - [ ] **VCF/BCF** via htslib (optional build flag); uses DS if present, else GT.
 - [ ] **BGEN** v1.2/1.3 (vendored reader with a GPL-compatible licence).
-- [ ] **PLINK 2 pgen** via pgenlib (LGPL-3, GPL-compatible).
+- [x] **PLINK 2 pgen** via pgenlib (LGPL-3, GPL-compatible).
 - [x] **[X]** **Built-in LOCO** for all formats in one run: per-chromosome partial
       kinship sums give K₋c = (S − S_c)/(p − p_c), consistent with the `-gk` definitions;
       eigendecompose per chromosome; one output file. Fixes #145. Xiang approves the
