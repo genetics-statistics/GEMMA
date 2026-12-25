@@ -226,7 +226,9 @@ bug fixes listed here; every change is recorded with its cases in
   in one run (`-n-each 1-100`; lists and ranges). The genotypes are read, K eigen-decomposed
   and UtX computed once; each phenotype gets its own null model and tests and its own
   `prefix.p<col>.assoc.txt`, byte-identical to a run with `-n <col>`; `prefix.pheno_null.txt`
-  has the null models. The phenotypes must have the same missing individuals. `-n 1 2`
+  has the null models. The names are the same for one listed column (`-n-each 3` writes
+  `prefix.p3.assoc.txt` and `prefix.pheno_null.txt`; fixed in v10c, earlier 1.0 development
+  builds wrote `prefix.assoc.txt`). The phenotypes must have the same missing individuals. `-n 1 2`
   stays the multivariate LMM.
 * `--help [topic]` and `--version`.
 
@@ -248,7 +250,8 @@ bug fixes listed here; every change is recorded with its cases in
   cases with references from the fixed build), tolerance
   1e-10 + 1e-6 |ref| or one unit in the last printed digit; thread rules for BSLMM, mvLMM
   and the lambda columns (`test/golden/README.md`).
-* Regression tests for every fixed issue (`make regression-check`; 46 test files).
+* Regression tests for every fixed issue (`make regression-check`; 47 test files, including
+  `test_doc_paths.py`: every repository path the manual and the docs site name exists).
 * High-precision reference (`test/oracle`, `make oracle-check`, v09/v10a): the univariate
   LMM recomputed in 50-digit arithmetic (mpmath) for 24 small cases, including
   ill-conditioned, tiny-sample, weighted (`-widv`) and two-maxima cases. GEMMA's lambda must
@@ -277,7 +280,14 @@ bug fixes listed here; every change is recorded with its cases in
   reproducibility), a complete options and output reference checked against the help
   text, an FAQ, a migration guide from 0.98.5, and the testing chapter. Example outputs
   are produced by `doc/examples/run_examples.sh` on the release build.
-* Developer documents in `doc/dev/` (roadmap, issue triage, environment, Slurm scripts).
+* Manual and FAQ: the multivariate LMM in small samples (failed fits below about 200
+  individuals, a liberal LRT among the finished runs; use the Wald test), and the GSL
+  messages "output range error" / "input domain error" in `LUDecomp` that such runs end with.
+* The simulation studies behind the small-sample advice, with their scripts, in
+  `doc/dev/studies/` (`ml_bound_v10a.csv`, `ml_contrast_v10b.csv`, `conditioning_v10b.csv`;
+  simulated data only).
+* Developer documents in `doc/dev/` (roadmap, issue triage, environment, Slurm scripts,
+  simulation studies).
 
 ## ChangeLog v0.98.6 (2021/--/--)
 

@@ -98,6 +98,26 @@ and that the relatedness matrix belongs to the same individuals, in the same
 order. If the requested test does not use the failed fit (for example the ML
 fit with `-lmm 1`), GEMMA warns and continues.
 
+## A multivariate LMM run stops with "output range error" or "input domain error" (LUDecomp)
+
+A multivariate LMM run (`-lmm` with `-n 1 2`) on a small sample that ends, after
+the progress bar reaches 100%, with
+
+```
+ERROR: output range error
+       (GEMMA source src/lapack.cpp line 309, LUDecomp)
+```
+
+or "input domain error" at the same place (GEMMA 0.98.5: "Enforce failed for
+input domain error in src/lapack.cpp ... in LUDecomp"), has a degenerate
+variance-matrix fit: the null-model Vg or Ve printed as 0 and an ML
+log-likelihood of order ±1e9 or larger. This is common below about 200
+individuals, especially at high heritability: in the v10 simulations 32–40 of 50
+runs failed for unrelated individuals at n = 30 to 100. It is not a problem with
+the input files. Use the Wald test (`-lmm 1`), expect some trait pairs to fail,
+and analyse the traits one at a time with the univariate LMM (`-n-each`) when
+they do. See "Small samples: multivariate LMM" in the manual.
+
 ## My case/control phenotype in a `.fam` file loses most individuals
 
 PLINK codes case/control status as 1 = control, 2 = case and 0 = missing, and
@@ -113,7 +133,9 @@ Use `-lmm 1` (Wald) or `-lmm 3` (score). Their p values use an F(1, n−c−1)
 distribution (n analysed individuals, c covariates including the intercept),
 which accounts for the sample size. The likelihood ratio test (`-lmm 2`)
 relies on a large-sample χ² approximation. Variance component estimates (PVE)
-will be imprecise; check `se(pve)`. [#296]
+will be imprecise; check `se(pve)`. [#296] For two or more traits (multivariate
+LMM) see "Small samples: multivariate LMM" in the manual: use the Wald test and
+expect failed fits below about 200 individuals.
 
 ## Which allele does `beta` refer to?
 
