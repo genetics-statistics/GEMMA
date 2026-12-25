@@ -63,7 +63,7 @@ class OutputChecks(GemmaTest):
                     if abs(float(a[h.index('l_remle')]) - 1e-5) <= 1e-10 or
                     abs(float(a[h.index('l_remle')]) - 1e5) <= 1e-0}
         rows = [ln.split('\t') for ln in self.output('b', '.checks.txt').splitlines()[1:]]
-        flagged = {r[1] for r in rows if 'lambda at bound' in r[4]}
+        flagged = {r[1] for r in rows if 'lambda at l_min' in r[4] or 'lambda at l_max' in r[4]}
         self.assertEqual(flagged, at_bound)
         self.assertTrue(at_bound, 'fixture should put some lambdas at a bound')
 

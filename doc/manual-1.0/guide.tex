@@ -38,14 +38,103 @@ with \verb| \| continues on the next line.
 
 \end{itemize}
 
-For small samples (for example, fewer than 100 individuals) prefer
-\texttt{-lmm 1} or \texttt{-lmm 3}. For a quick genome-wide scan use
+For small samples (fewer than about 200 individuals) prefer \texttt{-lmm 1}:
+in the simulations of Section~\ref{sec:guide-ml-lmax} its type I error stayed
+closest to nominal, the likelihood ratio test was somewhat liberal and the
+score test conservative, with clearly less power. For a quick genome-wide scan use
 \texttt{-lmm 3}, and re-test the top SNPs with \texttt{-lmm 1} or \texttt{-lmm
   4} if you need \texttt{beta} and \texttt{se} from the REML fit (with
 \texttt{-lmm 3}, \texttt{beta} and \texttt{se} are computed at the null
 $\lambda$). Table~\ref{tab:timings} gives measured run times.
 
 \input{manual-1.0/timings.tex}
+
+\subsection{Small samples: ML $\lambda$ at \texttt{-lmax}}
+\label{sec:guide-ml-lmax}
+
+GEMMA's relatedness matrices are centred (\texttt{-gk 1}; \texttt{-gk 2}
+standardises and also centres) and every model has an intercept. Then the
+maximum-likelihood (ML) log-likelihood can keep rising as $\lambda$ grows, so
+its largest value over [\texttt{-lmin}, \texttt{-lmax}] is at \texttt{-lmax}
+itself (\texttt{l\_mle} = $10^5$). The tests that use the ML $\lambda$ are
+the likelihood ratio test (\texttt{-lmm 2}, \texttt{p\_lrt}), the score test
+(\texttt{-lmm 3}, at the null-model ML $\lambda$, which also gives
+\texttt{beta} and \texttt{se} of \texttt{-lmm 3}) and \texttt{-lmm 9}
+(\texttt{beta}, \texttt{se} and \texttt{p\_lrt} at the ML fits);
+\texttt{-lmm 4} writes them all. The REML likelihood used by the Wald test
+(\texttt{-lmm 1}) is bounded, although \texttt{l\_remle} can also be
+\texttt{-lmax} in small samples. With \texttt{-checks} GEMMA flags such SNPs
+(\emph{lambda at l\_max}) and prints one note at the end of the run.
+
+How much this matters was measured by simulation (v10; 500,000 null tests per
+setting and design: 250 phenotypes $\times$ 2,000 SNPs). Settings: simulated
+unrelated humans (\texttt{simulate\_human.py}, $n$ = 30 to 1,000), random
+subsets of the mouse HS example ($n$ = 50 to 1,000) and the BXD example
+($n = 198$, \texttt{-gk 1} and \texttt{-gk 2}); heritability 0, 0.2, 0.5 and
+0.8 through the relatedness matrix; an intercept only or an intercept and
+two covariates. Table~\ref{tab:ml-lmax} gives, for each setting, the share of
+null-model ML fits at \texttt{-lmax} and the largest type I error over the
+eight phenotype designs.
+
+\begin{table}[ht]
+\centering\small
+\caption{Null-model ML $\lambda$ at \texttt{-lmax} and type I error (largest
+  over heritability and covariates) at $\alpha = 0.05$ and $10^{-4}$.}
+\label{tab:ml-lmax}
+\begin{tabular}{lrrrrrrrr}
+\hline
+ & & ML fits at & \multicolumn{3}{c}{$\alpha = 0.05$} & \multicolumn{3}{c}{$\alpha = 10^{-4}$ ($\times 10^{-4}$)} \\
+setting & $n$ & \texttt{-lmax} (\%) & Wald & LRT & score & Wald & LRT & score \\
+\hline
+human & 30 & 100 & 0.051 & 0.071 & 0.049 & 1.2 & 3.4 & 0.0 \\
+human & 60 & 100 & 0.051 & 0.060 & 0.050 & 1.3 & 1.9 & 0.2 \\
+human & 100 & 100 & 0.051 & 0.056 & 0.051 & 1.4 & 1.6 & 0.4 \\
+human & 200 & 99--100 & 0.051 & 0.053 & 0.051 & 1.5 & 1.3 & 0.8 \\
+human & 500 & 22--100 & 0.051 & 0.052 & 0.050 & 1.3 & 1.4 & 1.2 \\
+human & 1,000 & 0--91 & 0.051 & 0.051 & 0.051 & 1.3 & 1.3 & 1.2 \\
+mouse HS & 50 & 72--100 & 0.059 & 0.063 & 0.050 & 1.9 & 2.3 & 0.1 \\
+mouse HS & 100 & 4--96 & 0.057 & 0.059 & 0.050 & 2.7 & 2.2 & 0.4 \\
+mouse HS & 200 & 0--62 & 0.056 & 0.055 & 0.050 & 2.2 & 1.6 & 0.8 \\
+mouse HS & 500 & 0 & 0.053 & 0.052 & 0.050 & 1.3 & 1.1 & 0.7 \\
+mouse HS & 1,000 & 0 & 0.052 & 0.051 & 0.050 & 1.9 & 1.7 & 1.2 \\
+BXD (\texttt{-gk 1}) & 198 & 0--2 & 0.055 & 0.054 & 0.049 & 2.3 & 1.5 & 0.6 \\
+\hline
+\end{tabular}
+\end{table}
+
+What the simulations show:
+\begin{itemize}
+\item ML $\lambda$ at \texttt{-lmax} is the rule, not the exception, in small
+  samples of unrelated individuals (99--100\% of null fits up to $n = 200$, even with
+  no heritability), and common in small samples of related ones; it becomes
+  rare as $n$ grows and as relatedness increases.
+\item The Wald test (\texttt{-lmm 1}) stayed closest to nominal at
+  $\alpha = 0.05$ (at most 0.059). The likelihood ratio test was liberal in
+  small samples (0.071 at $n = 30$, 0.060 at $n = 60$; $\lambda_{GC}$ up to
+  1.18) and the score test conservative, with clearly less power: at
+  $n = 100$ unrelated individuals and a SNP explaining 10\% of the variance,
+  power at $10^{-4}$ was 0.19--0.28 (Wald), 0.19--0.29 (LRT) and 0.09--0.18
+  (score).
+\item The bound itself is not the main cause: an ML fit without the bound
+  (``ML on contrasts'', which removes the directions of the data that make the
+  likelihood unbounded) gave nearly the same likelihood ratio test (0.067
+  instead of 0.071 at $n = 30$). The excess is the small-sample $\chi^2$
+  approximation, which the Wald test avoids with its $F$ distribution.
+\item At $\alpha = 10^{-4}$ all tests were above nominal in some designs
+  (up to $2.7 \times 10^{-4}$ for the Wald test in the mouse HS subsets,
+  also at $n = 1,000$); in the unrelated samples the Wald test stayed at
+  $1.2$--$1.5 \times 10^{-4}$.
+\end{itemize}
+
+What to do: for fewer than about 200 individuals use \texttt{-lmm 1}
+(\texttt{p\_wald}). The note and the \emph{lambda at l\_max} flags do not mean
+that a result is wrong; they say that its ML $\lambda$ is the bound, so
+\texttt{p\_lrt} and \texttt{p\_score} (and \texttt{beta}, \texttt{se} of
+\texttt{-lmm 3}/\texttt{9}) are those at \texttt{-lmax}. Raising
+\texttt{-lmax} does not help: the ML likelihood keeps rising. The full
+results, including the multivariate LMM (\texttt{-lmm 2}/\texttt{4} with two
+phenotypes, where small samples often end in a failed fit), are in the v10
+study tables (\texttt{ml\_bound\_v10a.csv}).
 
 \subsection{Threads}
 \label{sec:guide-threads}
@@ -342,7 +431,7 @@ eigenvalues of $\bK$ & finite, else failed; below $-10^{-6}$ times the
 $\lambda$ (null model and per SNP) & finite and in
   [\texttt{-lmin}, \texttt{-lmax}], else failed; at \texttt{-lmin} or
   \texttt{-lmax} (relative tolerance $10^{-5}$, the optimiser's): flagged
-  (``lambda at bound'') \\
+  (``lambda at l\_min'' or ``lambda at l\_max'') \\
 \texttt{se} & finite and $\geq 0$, else failed \\
 $p$ values & in $[0, 1]$ or \texttt{nan}, else failed; exactly 0: flagged
   (``p = 0'', the $p$ value is below the smallest double, about $10^{-308}$) \\
@@ -364,11 +453,12 @@ numerical conditioning (once per fit) & GEMMA's projections lose more than
 
 What to do:
 \begin{itemize}
-\item \emph{lambda at bound}: the likelihood of that SNP's model is largest
-  at the edge of the search range. This is common in small samples or for
-  traits with little genetic variance (in the example below, $n = 67$,
-  3,001 of 7,317 SNPs). The tests remain valid at the bound; see the FAQ
-  entry on $\lambda$ at $10^{-5}$ or $10^5$ (Section~\ref{sec:faq}).
+\item \emph{lambda at l\_min} or \emph{lambda at l\_max}: the likelihood of
+  that SNP's model is largest at the edge of the search range (\texttt{-lmin}:
+  little genetic variance; \texttt{-lmax}: in small samples usually the ML
+  fit, as in the example below with $n = 67$). Use \texttt{-lmm 1} for small
+  samples (Section~\ref{sec:guide-ml-lmax}); see also the FAQ entry on
+  $\lambda$ at $10^{-5}$ or $10^5$ (Section~\ref{sec:faq}).
 \item \emph{p = 0}: the SNP is extremely significant; the $p$ value is
   smaller than a double can hold. Report it as $< 10^{-300}$ and rank such
   SNPs by their test statistic or \texttt{beta}/\texttt{se}.

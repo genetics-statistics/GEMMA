@@ -106,7 +106,15 @@ Meaning of the test columns:
 \item[\texttt{l\_remle}, \texttt{l\_mle}] REML and ML estimates of $\lambda$
   (ratio of genetic to residual variance) in the model with the SNP. They are
   searched between \texttt{-lmin} and \texttt{-lmax} (defaults $10^{-5}$ and
-  $10^5$).
+  $10^5$). \texttt{l\_mle} is often exactly \texttt{-lmax} in small samples:
+  with a centred relatedness matrix and an intercept the ML likelihood can
+  keep rising as $\lambda$ grows, so its maximum over the range is the upper
+  bound, and \texttt{p\_lrt} (and the \texttt{-lmm 3}/\texttt{9} \texttt{beta},
+  \texttt{se} and \texttt{p\_score}, computed at the null-model ML
+  $\lambda$) are then those at \texttt{-lmax}. The REML likelihood is
+  bounded, although \texttt{l\_remle} can also be \texttt{-lmax} in small
+  samples; the Wald test kept its nominal level in the simulations of
+  Section~\ref{sec:guide-ml-lmax}.
 \item[\texttt{p\_wald}, \texttt{p\_score}] Wald and score test $p$ values;
   univariate LMM: $F(1, n-c-1)$ distribution; multivariate LMM: $\chi^2_d$.
 \item[\texttt{p\_lrt}] Likelihood ratio test $p$ value, $\chi^2$ with 1
@@ -174,7 +182,7 @@ row per association row and in the same order. Columns: \texttt{chr},
 \texttt{rs}, \texttt{ps} (as in the association file), \texttt{status}
 (\texttt{ok}, \texttt{flagged} or \texttt{failed}) and \texttt{reasons}
 (\texttt{-} if none, else the rules not met, separated by \texttt{;}:
-\texttt{lambda at bound}, \texttt{p = 0}, \texttt{nan result},
+\texttt{lambda at l\_min}, \texttt{lambda at l\_max}, \texttt{p = 0}, \texttt{nan result},
 \texttt{lambda outside [l\_min, l\_max]}, \texttt{lambda not finite},
 \texttt{se negative or infinite}, \texttt{p outside [0, 1]},
 \texttt{beta not finite}, \texttt{covariates nearly collinear},

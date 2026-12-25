@@ -48,12 +48,13 @@ TEST_CASE("checks: lambda at a bound is flagged, outside or not finite failed", 
   SUMSTAT s = good();
   s.lambda_remle = L_MIN;
   REQUIRE(lmm(s, 1, r) == CHECK_FLAGGED);
-  REQUIRE(has(r, "lambda at bound"));
+  REQUIRE(has(r, "lambda at l_min"));
   REQUIRE(lmm(s, 2, r) == CHECK_OK); // -lmm 2 uses lambda_mle only
   s = good();
   s.lambda_mle = L_MAX * (1 - 1e-7); // within the optimiser's tolerance
   REQUIRE(lmm(s, 2, r) == CHECK_FLAGGED);
-  s.lambda_remle = L_MIN; // both at a bound: one reason
+  s.lambda_remle = L_MIN; // both at l_min: one reason
+  s.lambda_mle = L_MIN;
   REQUIRE(lmm(s, 4, r) == CHECK_FLAGGED);
   REQUIRE(r.size() == 1);
   s = good();
@@ -192,7 +193,7 @@ TEST_CASE("checks: summary line counts SNPs by status and reason", "[checks]") {
     s.p_wald = NaN; // failed, and p = 0 is not counted under flagged
     f.add("1", "rs", 3, lmm(s, 4, r), r);
   }
-  REQUIRE(checks_snp_summary() == "checks: 1,000 SNPs; ok 997; flagged 2 (lambda at bound: "
+  REQUIRE(checks_snp_summary() == "checks: 1,000 SNPs; ok 997; flagged 2 (lambda at l_min: "
                                   "1, p = 0: 1); failed 1 (nan result: 1)");
   checks_reset();
 }
