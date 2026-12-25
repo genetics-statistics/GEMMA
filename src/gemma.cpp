@@ -54,6 +54,7 @@ extern "C" {
 #include <csignal> // for gsl_error_handler
 #include "vcf.h"
 #include "checks.h"
+#include "precise_cov.h"
 #include "gemma.h"
 #include "gemma_io.h"
 #include "lapack.h"
@@ -837,6 +838,18 @@ void GEMMA::PrintHelp(size_t option) {
          << endl;
     cout << "                          "
          << " of -lmm, -loco, -n-each and multivariate -lmm runs (## checks: ...)" << endl;
+    cout << " -precise-cov             "
+         << " univariate -lmm 1-4 and 9 (also -n-each, -loco all): centre the phenotype"
+         << endl;
+    cout << "                          "
+         << " and covariates (when -c has an intercept) and use an orthonormal basis of"
+         << endl;
+    cout << "                          "
+         << " the covariates (QR); same results in exact arithmetic, fewer digits lost"
+         << endl;
+    cout << "                          "
+         << " for a shifted phenotype or nearly collinear covariates (opt-in, new in 1.0.1)"
+         << endl;
     cout << endl;
   }
 
@@ -1978,6 +1991,8 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       cPar.vcf_pass = true;
     } else if (strcmp(argv[i], "-checks") == 0) {
       cPar.checks_file = true; // v09: prefix.checks.txt (output checks per SNP)
+    } else if (strcmp(argv[i], "-precise-cov") == 0) {
+      cPar.precise_cov = true; // v10b B5.2 (opt-in): see precise_cov.h
     } else if (strcmp(argv[i], "-kbin") == 0) {
       cPar.kbin = true; // v08: -gk writes prefix.cXX.bin / .sXX.bin
     } else if (strcmp(argv[i], "-debug") == 0) {
@@ -3019,6 +3034,11 @@ void GEMMA::BatchRun(PARAM &cPar) {
     gsl_matrix *Y = gsl_matrix_safe_alloc(cPar.ni_test, cPar.n_ph);
     gsl_matrix *W = gsl_matrix_safe_alloc(Y->size1, cPar.n_cvt);
     cPar.CopyCvtPhen(W, Y, 0);
+    PreciseCov pcov; // -precise-cov (v10b B5.2): before every rotation of W and y
+    if (cPar.precise_cov) {
+      precise_cov_transform(W, Y, pcov);
+      cPar.precise_cov_centred = pcov.centred;
+    }
     cPar.SetSnpBlock();
     cout << "## genotype block = " << cPar.snp_block << " SNPs" << endl;
     LocoAll(cPar, Y, W);
@@ -3053,6 +3073,13 @@ void GEMMA::BatchRun(PARAM &cPar) {
     cPar.CopyCvtPhen(W, Y, 0);
     if (!cPar.file_gxe.empty()) {
       cPar.CopyGxe(env);
+    }
+    // -precise-cov (v10b B5.2): centre y and W (intercept), W -> Q, before the rotation;
+    // the null-model covariate effects are mapped back below (precise_cov.h)
+    PreciseCov pcov;
+    if (cPar.precise_cov) {
+      precise_cov_transform(W, Y, pcov);
+      cPar.precise_cov_centred = pcov.centred;
     }
 
     // read relatedness matrix G
@@ -3173,6 +3200,9 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
         assert(!isnan(UtY->data[0]));
 
+        if (cPar.precise_cov) // effects of the original covariates
+          precise_cov_null_beta(pcov, 0, eval, UtW, &UtY_col.vector, cPar.l_mle_null,
+                                cPar.ve_mle_null, &beta.vector, &se_beta.vector);
         cPar.beta_mle_null.clear();
         cPar.se_beta_mle_null.clear();
         assert(!isnan(B->data[0]));
@@ -3192,6 +3222,9 @@ void GEMMA::BatchRun(PARAM &cPar) {
                         cPar.vg_remle_null, cPar.ve_remle_null, &beta.vector,
                         &se_beta.vector);
 
+        if (cPar.precise_cov) // effects of the original covariates
+          precise_cov_null_beta(pcov, 0, eval, UtW, &UtY_col.vector, cPar.l_remle_null,
+                                cPar.ve_remle_null, &beta.vector, &se_beta.vector);
         cPar.beta_remle_null.clear();
         cPar.se_beta_remle_null.clear();
         assert(!isnan(B->data[0]));
@@ -3799,6 +3832,15 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
     }
 
     outfile << "## number of covariates = " << cPar.n_cvt << endl;
+    if (cPar.precise_cov) {
+      outfile << "## precise covariates (-precise-cov): "
+              << (cPar.precise_cov_centred
+                      ? "y and covariates centred, covariates replaced by an orthonormal "
+                        "basis (QR)"
+                      : "covariates replaced by an orthonormal basis (QR); no intercept, "
+                        "nothing centred")
+              << endl;
+    }
     outfile << "## number of phenotypes = " << cPar.n_ph << endl;
     if (cPar.a_mode == 43) {
       outfile << "## number of observed data = " << cPar.np_obs << endl;

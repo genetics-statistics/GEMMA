@@ -22,7 +22,7 @@ CASES = sorted(c for c in os.listdir(os.path.join(HERE, 'cases'))
                if os.path.exists(os.path.join(HERE, 'expected', c + '.tsv')))
 
 
-def run_case(case, out):
+def run_case(case, out, flags=()):
     d = os.path.join(HERE, 'cases', case)
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
 
@@ -41,7 +41,8 @@ def run_case(case, out):
     if os.path.exists(d + '/widv.txt'):  # residual weights (v10a A5)
         extra += ['-widv', d + '/widv.txt']
     return gemma(['-g', d + '/geno.txt', '-p', d + '/pheno.txt', '-c', d + '/cov.txt',
-                  '-a', d + '/anno.txt', '-k', k, '-lmm', '4', '-checks'] + extra, 'lmm')
+                  '-a', d + '/anno.txt', '-k', k, '-lmm', '4', '-checks'] + extra +
+                 list(flags), 'lmm')
 
 
 class Oracle(unittest.TestCase):
