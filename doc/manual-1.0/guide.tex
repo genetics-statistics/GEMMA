@@ -476,10 +476,12 @@ numerical conditioning (once per fit) & GEMMA's projections lose more than
 What to do:
 \begin{itemize}
 \item \emph{lambda at l\_min} or \emph{lambda at l\_max}: the likelihood of
-  that SNP's model is largest at the edge of the search range (\texttt{-lmin}:
-  little genetic variance; \texttt{-lmax}: in small samples usually the ML
-  fit, as in the example below with $n = 67$). Use \texttt{-lmm 1} for small
-  samples (Section~\ref{sec:guide-ml-lmax}); see also the FAQ entry on
+  that SNP's model is largest at the edge of the search range. At
+  \texttt{-lmin} there is little genetic variance in that model (in the
+  example below, $n = 67$, 3,001 of 7,317 SNPs); the tests are then
+  those of a linear model with these covariates. At \texttt{-lmax} it is in small samples usually the ML fit, and the
+  run ends with a note: use \texttt{-lmm 1} for small samples
+  (Section~\ref{sec:guide-ml-lmax}). See also the FAQ entry on
   $\lambda$ at $10^{-5}$ or $10^5$ (Section~\ref{sec:faq}).
 \item \emph{p = 0}: the SNP is extremely significant; the $p$ value is
   smaller than a double can hold. Report it as $< 10^{-300}$ and rank such
