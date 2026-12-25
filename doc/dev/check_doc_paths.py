@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Every repository path the user documentation names must exist in the tree.
 
-Checked text: doc/manual.tex, doc/manual-1.0/*.tex (without LaTeX comments) and docs/*.md.
+Checked text: doc/manual.tex, doc/manual-1.0/*.tex (without LaTeX comments), the Quarto
+sources doc/manual/*.qmd and docs/*.md (without HTML comments), whichever exist.
 A token counts as a repository path when it is
   * a GitHub link into this repository, .../genetics-statistics/GEMMA/(blob|tree)/<branch>/<path>
     (<path> is checked);
@@ -25,12 +26,17 @@ GITHUB = re.compile(r'github\.com/genetics-statistics/GEMMA/(?:blob|tree)/[^/\s]
 TOKEN = re.compile(r'[A-Za-z0-9_.\\/-]+')
 BARE_EXT = re.compile(r'\.(py|sh|R|csv|tsv|yml|yaml|cff)$')
 SKIP_DIRS = {'.git', 'output', 'bin'}
+# Pages site paths built by .github/workflows/manual.yml (the rendered Quarto manual),
+# linked from docs/*.md; they are not in the tree.
+GENERATED = {'manual/GEMMA-manual.pdf'}
 
 
 def doc_files():
-    fs = [os.path.join('doc', 'manual.tex')]
-    for d, ext in (('doc/manual-1.0', '.tex'), ('docs', '.md')):
-        fs += sorted(os.path.join(d, f) for f in os.listdir(os.path.join(ROOT, d)) if f.endswith(ext))
+    # LaTeX manual (release/1.0.0) or Quarto sources (doc/manual/*.qmd); whichever exist
+    fs = [p for p in (os.path.join('doc', 'manual.tex'),) if os.path.exists(os.path.join(ROOT, p))]
+    for d, ext in (('doc/manual-1.0', '.tex'), ('doc/manual', '.qmd'), ('docs', '.md')):
+        if os.path.isdir(os.path.join(ROOT, d)):
+            fs += sorted(os.path.join(d, f) for f in os.listdir(os.path.join(ROOT, d)) if f.endswith(ext))
     return fs
 
 
@@ -47,6 +53,8 @@ def text_lines(path):
     for i, ln in enumerate(open(os.path.join(ROOT, path), encoding='utf-8'), 1):
         if tex:
             ln = re.sub(r'(?<!\\)%.*', '', ln)      # LaTeX comment
+        else:
+            ln = re.sub(r'<!--.*?-->', '', ln)       # HTML comment (Markdown, Quarto)
         yield i, ln
 
 
@@ -54,7 +62,7 @@ def exists(p):
     p = p.rstrip('/')
     # \input{manual-1.0/guide} names doc/manual-1.0/guide.tex
     return any(os.path.exists(os.path.join(ROOT, base, p + ext))
-               for base in ('', 'doc') for ext in ('', '.tex'))
+               for base in ('', 'doc', 'doc/manual') for ext in ('', '.tex', '.qmd'))
 
 
 def main():
@@ -78,7 +86,7 @@ def main():
                 first = t.split('/')[0]
                 if '/' in t and first in top:
                     checked += 1
-                    if not exists(t):
+                    if not exists(t) and t not in GENERATED:
                         missing.append('%s:%d: %s' % (f, i, t))
                 elif '/' not in t and BARE_EXT.search(t) and not t.startswith('prefix'):
                     checked += 1

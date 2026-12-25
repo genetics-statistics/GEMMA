@@ -152,9 +152,40 @@ What to do: for fewer than about 200 individuals use `-lmm 1` (`p_wald`). The no
 the *lambda at l_max* flags do not mean that a result is wrong; they say that its ML
 $\lambda$ is the bound, so `p_lrt` and `p_score` (and `beta`, `se` of `-lmm 3`/`9`) are
 those at `-lmax`. Raising `-lmax` does not help: the ML likelihood keeps rising. The
-full results, including the multivariate LMM (`-lmm 2`/`4` with two phenotypes, where
-small samples often end in a failed fit), are in the v10 study tables
-(`ml_bound_v10a.csv`).
+full results are in the study tables in the repository, `doc/dev/studies/`
+(<https://github.com/genetics-statistics/GEMMA/tree/master/doc/dev/studies>):
+`ml_bound_v10a.csv` (univariate and multivariate LMM), `ml_contrast_v10b.csv` and
+`conditioning_v10b.csv`, with the simulation scripts and a README.
+
+## Small samples: multivariate LMM {#sec-guide-mvlmm-small}
+
+The multivariate LMM (`-lmm 1`--`4` with `-n 1 2`) estimates two $d \times d$ variance
+matrices, $V_g$ and $V_e$, instead of one ratio $\lambda$, and small samples are harder
+for it than for the univariate LMM. The same simulation (v10) ran two traits with an
+intercept only, 50 replicate phenotype pairs per setting and heritability (0, 0.2, 0.5,
+0.8), `-lmm 2` and `-lmm 4` on 200 SNPs, in GEMMA 1.0:
+
+- Many runs stop with an error at the end of the SNP loop. Failed runs per 50
+  replicates: unrelated individuals, $n$ = 30 to 100: 32--40; mouse HS subsets,
+  $n = 50$: 6--40, $n = 100$: 0--36, $n = 200$: 0--13; BXD ($n = 198$): 0. In the mouse
+  subsets more fail at higher heritability. The null-model fit of such a run is
+  degenerate ($V_g$ or $V_e$ printed as 0, an ML log-likelihood of order $\pm 10^9$ or
+  larger), the multivariate analogue of the ML $\lambda$ at `-lmax`. GEMMA 0.98.5 fails
+  in the same way.
+- Among the runs that finish, the likelihood ratio test was far too liberal in small
+  samples: type I error at $\alpha = 0.05$ up to 0.71 (mouse HS, $n = 50$, $h^2 = 0.8$)
+  and 0.09--0.28 for unrelated individuals at $n = 100$, while the Wald test stayed at
+  0.04--0.09.
+- At $n \ge 200$ both tests were near nominal (likelihood ratio test 0.043--0.063, Wald
+  0.044--0.059).
+
+The finished runs are a selected subset (the failed ones are the most degenerate), so
+these type I errors describe the runs a user gets, not the method in general.
+
+What to do: with fewer than about 200 individuals, use the Wald test (`-lmm 1`) and
+expect some runs to fail; the error messages are explained in the FAQ
+(Section [-@sec-faq]). For a single trait, or when the multivariate fit fails, analyse
+each trait with the univariate LMM (`-n-each`, Section [-@sec-guide-neach]).
 
 ## Threads {#sec-guide-threads}
 
@@ -323,7 +354,9 @@ eigen-decomposed once, and the rotated genotypes UtX are computed once per block
 shared by all phenotypes. Each phenotype has its own null model and tests and writes
 `prefix.p<col>.assoc.txt`, byte-identical to a separate run with `-n <col>`. The null
 models are in `prefix.pheno_null.txt`
-(Section [-@sec-ref-neach]). A
+(Section [-@sec-ref-neach]). The names are the same when only one column is listed:
+`-n-each 3` writes `prefix.p3.assoc.txt` (and `prefix.p3.checks.txt` with `-checks`),
+not `prefix.assoc.txt`. A
 phenotype whose null model cannot be fitted is skipped with a warning; the others go on.
 
 All listed phenotypes must have the same missing individuals (GEMMA stops with an error

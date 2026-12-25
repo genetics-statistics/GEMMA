@@ -38,7 +38,7 @@ Table [-@tbl-assoc-test].
   `-lmm 9`                         `beta se l_mle p_lrt`
   `-lmm 1-4` with `-gxe`           As `-lmm` without `-gxe`; `beta`, `se` and the $p$ values are for the SNP $\times$ environment interaction.
   `-lmm 1-4, 9` with `-loco all`   As `-lmm`; only SNPs of the tested chromosomes.
-  `-lmm 1-4` with `-n-each`        As `-lmm`, one file `prefix.p<col>.assoc.txt` per phenotype column.
+  `-lmm 1-4` with `-n-each`        As `-lmm`, one file `prefix.p<col>.assoc.txt` per phenotype column (also for one column).
   mvLMM `-lmm 1`                   `beta_1 … beta_d`, `Vbeta_i_j` for $1 \le i \le j \le d$, `p_wald`
   mvLMM `-lmm 2`                   `beta_1 … beta_d`, `Vbeta_i_j`, `p_lrt`
   mvLMM `-lmm 3`                   `beta_1 … beta_d`, `Vbeta_i_j`, `p_score`
