@@ -103,6 +103,28 @@ class Pgen(GemmaTest):
         left = [f for f in os.listdir(self.path('output')) if 'tmp' in f]
         self.assertEqual(left, [])
 
+    def test_monomorphic_alt_dot(self):
+        # mono.pvar: rsM (1:6500) has ALT '.', as plink2 writes for a monomorphic site (and
+        # for a .bim row with A1 == A2 once A1 is written as 0, test/golden/pgen_golden.py).
+        # It is skipped; -gk, -lmm 4 and -loco all match -bfile mono_b, where rsM (A1 == A2,
+        # every sample homozygous) is dropped as monomorphic.
+        b, p = ['-bfile', self.d('mono_b')], ['-pfile', self.d('mono'), '-p', self.d('pheno.txt')]
+        self.gemma(b + ['-gk', '1'], 'mk_b')
+        r = self.gemma(p + ['-gk', '1'], 'mk_p')
+        self.same('mk_p', 'mk_b', '.cXX.txt', '-gk')
+        self.assertIn('## pgen records = 26 in the file, 25 converted, 0 multi-allelic skipped, '
+                      '1 with ALT . skipped', self.output('mk_p', '.log.txt'))
+        self.assertNotIn('rror', r.stdout)
+        k = self.path('output/mk_b.cXX.txt')
+        common = ['-c', self.d('cov.txt'), '-k', k, '-lmm', '4']
+        self.gemma(b + common, 'm4_b')
+        self.gemma(p + common, 'm4_p')
+        self.same('m4_p', 'm4_b', '.assoc.txt', '-lmm 4')
+        self.assertNotIn('rsM', self.output('m4_p', '.assoc.txt'))
+        self.gemma(b + ['-lmm', '1', '-loco', 'all'], 'ml_b')
+        self.gemma(p + ['-lmm', '1', '-loco', 'all'], 'ml_p')
+        self.same('ml_p', 'ml_b', '.assoc.txt', '-loco all')
+
     def test_bim_fam_fallback(self):
         # .bim/.fam next to the .pgen instead of .pvar/.psam
         pre = self.path('alt')

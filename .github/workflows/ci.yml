@@ -189,7 +189,9 @@ jobs:
 
   # PLINK 2 input (v10b): built with the vendored pgenlib (make WITH_PGEN=1). Runs the pgen
   # regression tests and the golden PLINK cases from .pgen files written by plink2
-  # (Ubuntu package plink2), against the 0.98.5 references.
+  # (Ubuntu package plink2), against the 0.98.5 references. That plink2 refuses .bim rows
+  # with A1 == A2 (monomorphic SNPs in example/mouse_hs1940.bim); pgen_golden.py writes
+  # their A1 as missing.
   pgen:
     name: pgen (ubuntu-gcc)
     runs-on: ubuntu-24.04
@@ -215,7 +217,9 @@ jobs:
     - name: Golden pgen cases
       env:
         OPENBLAS_NUM_THREADS: 1
-      run: python3 -B test/golden/pgen_golden.py --gemma bin/gemma --out test/golden/output_pgen
+      run: |
+        plink2 --version
+        python3 -B test/golden/pgen_golden.py --gemma bin/gemma --out test/golden/output_pgen
 
     - name: Keep pgen golden outputs on failure
       if: failure()
