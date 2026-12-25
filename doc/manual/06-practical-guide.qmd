@@ -471,7 +471,9 @@ so and how to convert the files to PLINK 1 instead
 
 - **Records.** Multi-allelic records are skipped and counted, with a warning (split them
   first: `plink2 --pfile PREFIX --make-pgen multiallelics=- --out NEW`); so are records
-  with ALT `.`.
+  with ALT `.`. Skipped records are counted only in the log line `pgen records`; GEMMA
+  never sees them, so the log's `number of total SNPs/var` excludes them (with `-bfile`,
+  monomorphic SNPs are counted there and then filtered).
 
 - **SNP IDs and positions** come from the `.pvar`: the ID column, or `CHROM:POS:REF:ALT`
   if it is `.`; `-a` cannot be given with `-pfile`. A `.bim` file next to the `.pgen` is
