@@ -349,7 +349,10 @@ the rotated genotypes UtX are computed once per block and shared by all
 phenotypes. Each phenotype has its own null model and tests and writes
 \texttt{prefix.p<col>.assoc.txt}, byte-identical to a separate run with
 \texttt{-n <col>}. The null models are in \texttt{prefix.pheno\_null.txt}
-(Section~\ref{sec:ref-neach}). A phenotype whose null model cannot be fitted
+(Section~\ref{sec:ref-neach}). The names are the same when only one column
+is listed: \texttt{-n-each 3} writes \texttt{prefix.p3.assoc.txt} (and
+\texttt{prefix.p3.checks.txt} with \texttt{-checks}), not
+\texttt{prefix.assoc.txt}. A phenotype whose null model cannot be fitted
 is skipped with a warning; the others go on.
 
 All listed phenotypes must have the same missing individuals (GEMMA stops
