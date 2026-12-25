@@ -204,6 +204,15 @@ Goal: substantially faster on realistic data, with identical results.
       multivariate fit (ASan build, -Og) fails in `LUDecomp` ("output range error") on 8 of 12 small
       simulated fixtures (n = 60; release build: 1 of 12), in v07 and v08 alike. Investigate
       the optimiser's sensitivity to floating-point contraction/ordering after 1.0.
+- [ ] mvLMM in small samples (v10 study, `doc/dev/studies/ml_bound_v10a.csv`, block `mvlmm`;
+      documented in the 1.0 manual, "Small samples: multivariate LMM" and the FAQ): below
+      about 200 individuals many two-trait runs end with a degenerate null fit (Vg or Ve 0,
+      |ML log-likelihood| ~1e9) and stop in `LUDecomp` ("output range error", "input domain
+      error"; 32-40 of 50 runs at n = 30-100 unrelated); among finished runs the LRT reaches
+      a type I error of 0.71. Same in 0.98.5. Two separate items: (1) a clearer error message
+      that names the degenerate variance-matrix fit and points to the manual (no change to
+      results); (2) small-sample robustness of the mvLMM fit (bounds or reparametrisation of
+      Vg/Ve, a fallback when the fit degenerates). Any optimiser change needs Xiang.
 - [ ] Numerical conditioning of the LMM projections (found by the v09 high-precision tests):
       a phenotype with a large mean (y + 1e6) or nearly collinear covariates loses ~12 of 16
       digits in `CalcPab` (errors of 1e-2 in lambda and p). 1.0 flags these fits (output
