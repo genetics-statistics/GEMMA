@@ -194,7 +194,9 @@ bug fixes listed here; every change is recorded with its cases in
   in one run (`-n-each 1-100`; lists and ranges). The genotypes are read, K eigen-decomposed
   and UtX computed once; each phenotype gets its own null model and tests and its own
   `prefix.p<col>.assoc.txt`, byte-identical to a run with `-n <col>`; `prefix.pheno_null.txt`
-  has the null models. The phenotypes must have the same missing individuals. `-n 1 2`
+  has the null models. The names are the same for one listed column (`-n-each 3` writes
+  `prefix.p3.assoc.txt` and `prefix.pheno_null.txt`; fixed in v10c, earlier 1.0 development
+  builds wrote `prefix.assoc.txt`). The phenotypes must have the same missing individuals. `-n 1 2`
   stays the multivariate LMM.
 * `--help [topic]` and `--version`.
 

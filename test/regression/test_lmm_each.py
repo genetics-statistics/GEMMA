@@ -102,6 +102,40 @@ class LmmEach(GemmaTest):
             self.assertEqual(p.returncode, 1, (extra, p.stdout[-800:]))
             self.assertIn('-n-each', p.stdout, extra)
 
+    def files(self, out):
+        return sorted(f for f in os.listdir(self.path('output'))
+                      if f.startswith(out + '.') and not f.endswith('.stdout'))
+
+    def test_one_column_names(self):
+        """v10c: -n-each with ONE column writes what the multi-column case writes
+        (prefix.p<col>.assoc.txt, .p<col>.checks.txt, prefix.pheno_null.txt, one log),
+        with the assoc.txt byte-identical to a separate -n <col> run."""
+        base = self.bimbam()
+        for mode in '14':
+            t = 'one' + mode
+            self.gemma(base + ['-n-each', '3', '-lmm', mode, '-checks'], t)
+            self.assertEqual(self.files(t), [t + '.log.txt', t + '.p3.assoc.txt',
+                                             t + '.p3.checks.txt', t + '.pheno_null.txt'])
+            self.gemma(base + ['-n', '3', '-lmm', mode], 's' + t)
+            self.assertEqual(self.output(t + '.p3', '.assoc.txt'),
+                             self.output('s' + t, '.assoc.txt'), '-lmm ' + mode)
+            with open(self.path('output/%s.pheno_null.txt' % t)) as f:
+                rows = [ln.rstrip('\n').split('\t') for ln in f]
+            self.assertEqual([r[:2] for r in rows[1:]], [['3', 'ok']])
+            self.assertIn('## -n-each: null models per phenotype in %s.pheno_null.txt' % t,
+                          self.output(t, '.log.txt'))
+
+    def test_two_columns_and_plain_names(self):
+        """Two columns and runs without -n-each keep their names."""
+        base = self.bimbam()
+        self.gemma(base + ['-n-each', '1', '3', '-lmm', '4', '-checks'], 'two')
+        self.assertEqual(self.files('two'), ['two.log.txt', 'two.p1.assoc.txt',
+                                             'two.p1.checks.txt', 'two.p3.assoc.txt',
+                                             'two.p3.checks.txt', 'two.pheno_null.txt'])
+        self.gemma(base + ['-n', '3', '-lmm', '4', '-checks'], 'plain')
+        self.assertEqual(self.files('plain'), ['plain.assoc.txt', 'plain.checks.txt',
+                                               'plain.log.txt'])
+
     def test_help(self):
         h = subprocess.run([GEMMA, '-h', '8'], stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, universal_newlines=True)
