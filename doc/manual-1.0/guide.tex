@@ -499,6 +499,10 @@ error that says so and how to convert the files to PLINK 1 instead
 \item \textbf{Records.} Multi-allelic records are skipped and counted, with a
   warning (split them first: \texttt{plink2 --pfile PREFIX --make-pgen
   multiallelics=- --out NEW}); so are records with ALT \texttt{.}.
+  Skipped records are counted only in the log line \texttt{pgen records};
+  GEMMA never sees them, so the log's \texttt{number of total SNPs/var}
+  excludes them (with \texttt{-bfile}, monomorphic SNPs are counted there and
+  then filtered).
 \item \textbf{SNP IDs and positions} come from the \texttt{.pvar}: the ID
   column, or \texttt{CHROM:POS:REF:ALT} if it is \texttt{.}; \texttt{-a}
   cannot be given with \texttt{-pfile}. A \texttt{.bim} file next to the
