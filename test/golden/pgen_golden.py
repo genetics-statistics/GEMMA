@@ -44,7 +44,8 @@ CASES = [
 
 
 def bed_to_pgen(plink2, prefix, out_prefix, out_pheno):
-    """plink2 --make-pgen from a copy of PREFIX.bed/.fam and a .bim with bp -9 -> 0."""
+    """plink2 --make-pgen from a copy of PREFIX.bed/.fam and a .bim with bp -9 -> 0 and,
+    where A1 == A2, A1 -> 0."""
     tmp = out_prefix + '_bed'
     shutil.copy(prefix + '.bed', tmp + '.bed')
     shutil.copy(prefix + '.fam', tmp + '.fam')
@@ -53,6 +54,14 @@ def bed_to_pgen(plink2, prefix, out_prefix, out_pheno):
             t = ln.split()
             if int(t[3]) < 0:
                 t[3] = '0'
+            # example/mouse_hs1940.bim has 1,230 rows with A1 == A2 (e.g. rs13475699 G G),
+            # all monomorphic (every called sample homozygous A2). plink2 builds such as
+            # Ubuntu 24.04's refuse them ("nonmissing ALT allele code that's identical to
+            # the REF allele code"), so A1 is written as missing (0) and plink2 writes ALT
+            # '.'. GEMMA skips ALT '.' records (-pfile) as it drops monomorphic SNPs
+            # (-bfile), so the outputs are unchanged.
+            if t[4] == t[5] and t[4] != '0':
+                t[4] = '0'
             o.write('\t'.join(t) + '\n')
     with open(prefix + '.fam') as f, open(out_pheno, 'w') as o:
         for ln in f:
