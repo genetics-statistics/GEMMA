@@ -864,6 +864,17 @@ void GEMMA::PrintHelp(size_t option) {
     cout << "                          "
          << " for a shifted phenotype or nearly collinear covariates (opt-in, new in 1.0.1)"
          << endl;
+    cout << " -ml-contrast             "
+         << " univariate -lmm 2, 3, 4 and 9 (also -n-each, -loco all): ML on contrasts;"
+         << endl;
+    cout << "                          "
+         << " remove the directions of null(K) that the covariates span (the intercept"
+         << endl;
+    cout << "                          "
+         << " with a centred K) before the ML fits, so the ML likelihood is bounded;"
+         << endl;
+    cout << "                          "
+         << " changes l_mle, p_lrt, p_score, logl_H1 (opt-in, new in 1.0.1)" << endl;
     cout << endl;
   }
 
@@ -2009,6 +2020,8 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       cPar.vcf_pass = true;
     } else if (strcmp(argv[i], "-checks") == 0) {
       cPar.checks_file = true; // v09: prefix.checks.txt (output checks per SNP)
+    } else if (strcmp(argv[i], "-ml-contrast") == 0) {
+      cPar.ml_contrast = true; // v10b B5.1 (opt-in): see lmm.h
     } else if (strcmp(argv[i], "-precise-cov") == 0) {
       cPar.precise_cov = true; // v10b B5.2 (opt-in): see precise_cov.h
     } else if (strcmp(argv[i], "-kbin") == 0) {
@@ -3852,6 +3865,13 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
     }
 
     outfile << "## number of covariates = " << cPar.n_cvt << endl;
+    if (cPar.ml_contrast) {
+      const long r = ml_contrast_null_r();
+      outfile << "## ML on contrasts (-ml-contrast): r = " << (r < 0 ? 0 : r)
+              << " direction(s) of null(K) spanned by the covariates removed from the ML "
+                 "fits (null model)"
+              << endl;
+    }
     if (cPar.precise_cov) {
       outfile << "## precise covariates (-precise-cov): "
               << (cPar.precise_cov_centred

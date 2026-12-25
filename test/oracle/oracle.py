@@ -2,6 +2,7 @@
 """High-precision reference ("oracle") for GEMMA's univariate LMM (v09 task 3; test code only).
 
   oracle.py CASE_DIR KINSHIP ASSOC OUT.tsv [--dps 50] [--lmin 1e-5] [--lmax 1e5]
+            [--ml-contrast]
 
 Recomputes, with mpmath at DPS significant digits (default 50), everything that
 `gemma -lmm 4` reports for the SNPs listed in ASSOC (GEMMA's *.assoc.txt of the case):
@@ -41,6 +42,16 @@ oracle whitens with D^-1/2 and then proceeds as above: K <- D^-1/2 K D^-1/2 (aft
 centring), y <- D^-1/2 y, every covariate column and every genotype column (after the mean
 imputation) <- D^-1/2 times itself. The log-likelihoods are those of the whitened data
 (the full-data ones differ by the constant -1/2 sum log w_i, which cancels in the LRT).
+
+ML on contrasts (--ml-contrast; GEMMA -ml-contrast, v10b B5.1): the r directions of
+null(K) that col(W) spans are removed before the ML fits, r = cols(W) - rank(W restricted
+to the rotated coordinates with eigenvalue != 0). Removing them is an isometry onto the
+complement of those directions in the H metric (H = I on null(K)), so y'P_X y, log|H| and
+x'P_W x are unchanged and the ML log-likelihood (null and with x) becomes
+  l(lambda) = m/2 (log m - log 2pi - 1) - 1/2 log|H| - m/2 log(y' P_X y),  m = n - r,
+and the score statistic F = m (x'P_W y)^2 / (y'P_W y  x'P_W x) (df unchanged). REML, beta,
+se and the Wald test do not change. Eigenvalues with |e| <= 1e-25 max|e| count as 0 here
+(exact zeros of the centred K computed at 50 digits).
 
 GEMMA differs from these definitions on purpose in two places, which the oracle does not
 copy: eigenvalues below 1e-10 are set to 0, and y'Py is clamped at 1e-8 (P_YY_MIN).
@@ -86,7 +97,7 @@ def load_case(case, kinship):
 class Model:
     """Rotated data of one case at working precision; float64 copies for the grid."""
 
-    def __init__(self, Kc, W, y):
+    def __init__(self, Kc, W, y, ml_contrast=False):
         self.n = len(y)
         E, Q = mp.eigsy(Kc)
         self.e = [E[i] for i in range(self.n)]
@@ -94,6 +105,25 @@ class Model:
         self.Wt = [self.rot(col) for col in W]
         self.yt = self.rot(y)
         self.e64 = np.array([float(v) for v in self.e])
+        self.drop = self.null_directions() if ml_contrast else 0
+        self.n_ml = self.n - self.drop  # n of the ML log-likelihood and the score
+
+    def null_directions(self):
+        """r = cols(W) - rank(W~ on the coordinates with eigenvalue != 0), from the
+        eigenvalues of the Gram matrix of those rows, scaled by the full column norms."""
+        k = len(self.Wt)
+        if k == 0:
+            return 0
+        emax = max(abs(v) for v in self.e)
+        plus = [i for i in range(self.n) if abs(self.e[i]) > mp.mpf('1e-25') * emax]
+        G = mp.matrix(k, k)
+        full = [mp.fsum(v * v for v in col) for col in self.Wt]
+        for a in range(k):
+            for b in range(k):
+                G[a, b] = (mp.fsum(self.Wt[a][i] * self.Wt[b][i] for i in plus) /
+                           mp.sqrt(full[a] * full[b]))
+        ev, _ = mp.eigsy(G)
+        return sum(1 for i in range(k) if ev[i] < mp.mpf('1e-20'))
 
     def rot(self, v):
         n = self.n
@@ -146,8 +176,9 @@ class Model:
         pyy, ld = self.proj(M, len(X))
         n = self.n
         if not reml:
-            c = mp.mpf(n) / 2 * (mp.log(n) - mp.log(2 * mp.pi) - 1)
-            return c - self.logdet_h(lam) / 2 - mp.mpf(n) / 2 * mp.log(pyy)
+            m = self.n_ml
+            c = mp.mpf(m) / 2 * (mp.log(m) - mp.log(2 * mp.pi) - 1)
+            return c - self.logdet_h(lam) / 2 - mp.mpf(m) / 2 * mp.log(pyy)
         df = n - len(X)
         c = mp.mpf(df) / 2 * (mp.log(df) - mp.log(2 * mp.pi) - 1)
         return c - self.logdet_h(lam) / 2 - (ld - ldi) / 2 - mp.mpf(df) / 2 * mp.log(pyy)
@@ -174,7 +205,8 @@ class Model:
             if pyy <= 0:
                 out[j] = -np.inf
             elif not reml:
-                out[j] = n / 2 * (np.log(n) - np.log(2 * np.pi) - 1) - ldh / 2 - n / 2 * np.log(pyy)
+                m = self.n_ml
+                out[j] = m / 2 * (np.log(m) - np.log(2 * np.pi) - 1) - ldh / 2 - m / 2 * np.log(pyy)
             else:
                 df = n - k
                 out[j] = (df / 2 * (np.log(df) - np.log(2 * np.pi) - 1) - ldh / 2
@@ -294,6 +326,8 @@ def main():
     ap.add_argument('--dps', type=int, default=50)
     ap.add_argument('--lmin', type=float, default=1e-5)
     ap.add_argument('--lmax', type=float, default=1e5)
+    ap.add_argument('--ml-contrast', action='store_true',
+                    help='ML on contrasts (GEMMA -ml-contrast)')
     a = ap.parse_args()
     mp.mp.dps = a.dps
     lmin, lmax = mp.mpf(a.lmin), mp.mpf(a.lmax)
@@ -316,7 +350,7 @@ def main():
                 Kc[i, j] = Kc[i, j] * s[i] * s[j]
     W = [[mp.mpf(cov[i][k]) * s[t] for t, i in enumerate(keep)] for k in range(len(cov[0]))]
     y = [mp.mpf(pheno[i]) * s[t] for t, i in enumerate(keep)]
-    model = Model(Kc, W, y)
+    model = Model(Kc, W, y, ml_contrast=a.ml_contrast)
     c = len(W)
     df = n - c - 1
 
@@ -338,6 +372,8 @@ def main():
     put(NULL, 'logl_mle', fm0)
     put(NULL, 'eigen_min', min(model.e))
     put(NULL, 'eigen_max', max(model.e))
+    if a.ml_contrast:
+        put(NULL, 'ml_contrast_r', mp.mpf(model.drop))
 
     for r in rows:
         rs = r[hdr.index('rs')]
@@ -370,7 +406,7 @@ def main():
         p_wald = fdist_q((Pyy - Pxyy) * tau, df)
         p_lrt = chisq1_q(2 * (fm - fm0))
         Pyy0, Pxx0, Pxy0, _ = pab(model, xt, lm0)
-        p_score = fdist_q(n * Pxy0 * Pxy0 / (Pyy0 * Pxx0), df)
+        p_score = fdist_q(model.n_ml * Pxy0 * Pxy0 / (Pyy0 * Pxx0), df)
         put(rs, 'beta', beta)
         put(rs, 'se', se)
         put(rs, 'logl_H1', fm)

@@ -120,6 +120,16 @@ What the simulations show:
   likelihood unbounded) gave nearly the same likelihood ratio test (0.067
   instead of 0.071 at $n = 30$). The excess is the small-sample $\chi^2$
   approximation, which the Wald test avoids with its $F$ distribution.
+  GEMMA 1.0.1 offers this fit as an option, \texttt{-ml-contrast} (with
+  \texttt{-lmm 2}, \texttt{3}, \texttt{4} and \texttt{9}): the $r$ directions
+  of the null space of $K$ that the covariates span (the intercept, with a
+  centred $K$: $r = 1$) are removed before the ML fits, which replaces $n$ by
+  $n - r$ in the ML log-likelihood and the score statistic. It changes
+  \texttt{l\_mle}, \texttt{logl\_H1}, \texttt{p\_lrt} and \texttt{p\_score};
+  \texttt{beta}, \texttt{se}, \texttt{l\_remle} and \texttt{p\_wald} are
+  unchanged. As the numbers above show, it does not make the likelihood
+  ratio test well calibrated in small samples; \texttt{-lmm 1} remains the
+  advice.
 \item At $\alpha = 10^{-4}$ all tests were above nominal in some designs
   (up to $2.7 \times 10^{-4}$ for the Wald test in the mouse HS subsets,
   also at $n = 1,000$); in the unrelated samples the Wald test stayed at

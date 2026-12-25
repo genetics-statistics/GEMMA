@@ -281,7 +281,7 @@ CATCH_INCLUDE_PATH = ./contrib/catch2-2.13.10
 UNITTEST_OBJS = $(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.o \
                 $(TEST_SRC_DIR)/unittests-memory.o $(TEST_SRC_DIR)/unittests-checks.o \
                 $(TEST_SRC_DIR)/unittests-checks-mlbound.o $(TEST_SRC_DIR)/unittests-widv.o \
-                $(TEST_SRC_DIR)/unittests-precise-cov.o
+                $(TEST_SRC_DIR)/unittests-precise-cov.o $(TEST_SRC_DIR)/unittests-ml-contrast.o
 $(UNITTEST_OBJS): CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
 
 ./bin/unittests-gemma: $(UNITTEST_OBJS) $(OBJS)

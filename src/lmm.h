@@ -41,6 +41,10 @@ public:
   size_t n_cvt;
   const gsl_vector *eval;
   const gsl_matrix *Uab;
+  // -ml-contrast (v10b B5.1): r, the directions removed from the ML fit (n - r replaces n
+  // in the ML log-likelihood); set by CalcLambda('L'). Last member, so the existing
+  // aggregate initialisers {calc_null, ni_test, n_cvt, eval, Uab} leave it 0.
+  size_t ml_drop;
 };
 
 class LMM {
@@ -177,6 +181,19 @@ void CalcLambda(const char func_name, const gsl_vector *eval,
                 const gsl_matrix *UtW, const gsl_vector *Uty,
                 const double l_min, const double l_max, const size_t n_region,
                 double &lambda, double &logl_H0);
+void CalcUab(const gsl_matrix *UtW, const gsl_vector *Uty, gsl_matrix *Uab);
+
+// -ml-contrast (v10b B5.1, opt-in): ML on contrasts. The r directions of null(K) that the
+// covariates span are removed before the ML fits; this replaces n by n - r in the ML
+// log-likelihood (and the score statistic). REML is unchanged. Set once before the fits.
+void set_ml_contrast(bool on);
+bool ml_contrast_on();
+// r = the directions of col(W) that K does not see (w'Kw < 1e-8 d_max w'w; in exact
+// arithmetic those in null(K)), from the first n_cvt rotated columns of Uab
+size_t ml_contrast_drop(const gsl_vector *eval, const gsl_matrix *Uab, size_t n_cvt);
+// the largest r of the null-model ML fits so far (-1: none), for the log
+long ml_contrast_null_r();
+
 void CalcPve(const gsl_vector *eval, const gsl_matrix *UtW,
              const gsl_vector *Uty, const double lambda, const double trace_G,
              double &pve, double &pve_se);

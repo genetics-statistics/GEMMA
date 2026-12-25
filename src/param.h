@@ -243,6 +243,7 @@ public:
   size_t snp_block;   // genotype block (SNPs) of LMM/mvLMM/LOCO; 0 = not set (v08)
   bool n_each;        // -n-each (v08): univariate LMM for each phenotype in p_column
   bool precise_cov = false; // -precise-cov (v10b B5.2): centre y/W, W -> Q of its QR
+  bool ml_contrast = false; // -ml-contrast (v10b B5.1): ML on contrasts (lmm.h)
   bool precise_cov_centred = false; // set by the transform: W had an intercept
   bool n_option;      // -n given (for the -n-each check)
 

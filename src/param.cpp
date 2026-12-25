@@ -1074,6 +1074,23 @@ void PARAM::CheckParam(void) {
       gemma_fatal("-precise-cov does not work with -gene (the gene expression track)");
   }
 
+  // -ml-contrast (v10b B5.1): changes only the ML fits of the univariate LMM
+  if (ml_contrast) {
+    if (!(a_mode == 2 || a_mode == 3 || a_mode == 4 || a_mode == 9))
+      gemma_fatal("-ml-contrast changes the ML fits of the univariate LMM: use it with "
+                  "-lmm 2, 3, 4 or 9 (also with -n-each and -loco all); analysis mode " +
+                  to_string(a_mode) + " has no ML fit it applies to (remove -ml-contrast)");
+    if (p_column.size() > 1 && !n_each)
+      gemma_fatal("-ml-contrast is not available for the multivariate LMM (-n with " +
+                  to_string(p_column.size()) + " phenotype columns); use -n-each for "
+                  "univariate fits of each phenotype");
+    if (!file_gene.empty())
+      gemma_fatal("-ml-contrast does not work with -gene (the gene expression track)");
+    cout << "## ML on contrasts (-ml-contrast): the directions of null(K) that the "
+            "covariates span are removed from the ML fits" << endl;
+  }
+  set_ml_contrast(ml_contrast);
+
   enforce_fexists(file_kin, "open file");
   enforce_fexists(file_mk, "open file");
   enforce_fexists(file_cvt, "open file");
