@@ -38,9 +38,8 @@ jobs:
     - name: Render HTML and PDF
       working-directory: doc/manual
       run: |
-        quarto render --to html
-        quarto render --to pdf
-        ls -l _book/GEMMA-manual.pdf
+           quarto render
+           ls -l _book/index.html _book/GEMMA-manual.pdf
 
     - name: Quick start (Jekyll) + manual -> site
       if: github.event_name != 'pull_request'
