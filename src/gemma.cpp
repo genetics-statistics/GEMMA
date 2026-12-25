@@ -3182,7 +3182,8 @@ void GEMMA::BatchRun(PARAM &cPar) {
       check_conditioning(W, Y); // output checks (v09): digits lost in the projections
 
       // calculate REMLE/MLE estimate and pve for univariate model
-      if (cPar.n_ph == 1) { // one phenotype
+      // -n-each fits its null models per phenotype (LmmEach), also for one column (v10c)
+      if (cPar.n_ph == 1 && !cPar.n_each) { // one phenotype
         gsl_vector_view beta = gsl_matrix_row(B, 0);
         gsl_vector_view se_beta = gsl_matrix_row(se_B, 0);
         gsl_vector_view UtY_col = gsl_matrix_column(UtY, 0);
@@ -3289,7 +3290,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       // Fit LMM or mvLMM (w. LOCO)
       if (cPar.a_mode == M_LMM1 || cPar.a_mode == M_LMM2 || cPar.a_mode == M_LMM3 ||
           cPar.a_mode == M_LMM4 || cPar.a_mode == M_LMM9) {
-        if (cPar.n_ph == 1) {
+        if (cPar.n_ph == 1 && !cPar.n_each) { // -n-each: LmmEach below, any count
           debug_msg("fit LMM (one phenotype)");
           LMM cLmm;
           cLmm.CopyFromParam(cPar); // set parameters
