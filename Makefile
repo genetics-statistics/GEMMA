@@ -312,7 +312,7 @@ golden-check: all
 
 # GEMMA against the stored high-precision reference values (test/oracle/, v09)
 oracle-check: all
-	GEMMA=$(OUTPUT) python3 -B -m unittest discover -s test/oracle -p 'test_oracle.py' -v
+	GEMMA=$(OUTPUT) python3 -B -m unittest discover -s test/oracle -p 'test_*.py' -v
 
 # Regression tests for fixed issues (test/regression/); GEMMA selects the binary
 regression-check: all

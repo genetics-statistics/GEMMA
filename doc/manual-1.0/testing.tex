@@ -65,8 +65,9 @@ $10^8$ or shifted by $10^6$, an outlier, many missing values, $n = 5$ and
 10, effects with $p$ values near $10^{-300}$, dosages with 15 digits and a
 likelihood with two local maxima. Each value GEMMA prints is
 \begin{itemize}
-\item \emph{accurate}: $\beta$, standard error and $p$ values within
-  $10^{-4}$ (relative) of the reference, log-likelihoods within $10^{-6}$,
+\item \emph{accurate}: standard error and $p$ values within
+  $2\times 10^{-5}$ (relative) of the reference, $\beta$ within $10^{-4}$
+  (small $\beta$ lose digits to cancellation), log-likelihoods within $10^{-6}$,
   and $\lambda$ where the log-likelihood is within $10^{-6}$ of its maximum
   (each plus one unit in GEMMA's last printed digit);
 \item \emph{flagged}: not accurate, but the output checks
@@ -74,8 +75,11 @@ likelihood with two local maxima. Each value GEMMA prints is
 \item \emph{failed}: not accurate and not flagged.
 \end{itemize}
 On the final 1.0 code, all 3,244 values of the 21 cases are accurate or
-flagged, and none failed: 2,945 are accurate and 299 flagged, all of them in
-two cases. In \texttt{pheno\_shift} (the phenotype plus $10^6$) and
+flagged, and none failed: 2,936 are accurate and 308 flagged, all of them in
+two cases. On the other 19 cases the largest relative errors are
+$6.8\times10^{-7}$ (standard error), $4.1\times10^{-6}$ (Wald $p$),
+$4.4\times10^{-7}$ (LRT $p$), $4.2\times10^{-6}$ (score $p$) and
+$5\times10^{-5}$ ($\beta$ of $-1.5\times10^{-3}$). In \texttt{pheno\_shift} (the phenotype plus $10^6$) and
 \texttt{near\_collinear\_cov} (a covariate that repeats another up to
 $10^{-7}$), GEMMA's double-precision projections lose about 12 of their 16
 digits, and $\lambda$ and the $p$ values are wrong in the second or third

@@ -13,10 +13,13 @@ Each GEMMA value is
             (or, for the null model, the null-model check line),
   failed    not accurate and not flagged.
 Tolerances (GEMMA prints 7 significant digits; "unit" = one unit in its last digit):
-  beta, se, p_wald, p_lrt, p_score  |g - o| <= 1e-4 |o| + unit
+  se, p_wald, p_lrt, p_score        |g - o| <= 2e-5 |o| + unit (v10a; 1e-4 in v09)
+  beta                              |g - o| <= 1e-4 |o| + unit
   logl_H1, null logl               |g - o| <= 1e-6 |o| + unit
   l_remle, l_mle (SNP and null)     g in the oracle's flat interval (log-likelihood within
                                     1e-6 of the global maximum), widened by 1e-6 relative + unit
+rel_err (CSV column) is |g - o| / |o| (empty when either is nan or o = 0): the headroom
+against the tolerance.
 The quantities whose GEMMA value is not in the oracle's flat interval and whose likelihood
 has more than one local maximum are noted as "local maximum?".
 """
@@ -25,7 +28,7 @@ import csv
 import re
 import sys
 
-RTOL = {'beta': 1e-4, 'se': 1e-4, 'p_wald': 1e-4, 'p_lrt': 1e-4, 'p_score': 1e-4,
+RTOL = {'beta': 1e-4, 'se': 2e-5, 'p_wald': 2e-5, 'p_lrt': 2e-5, 'p_score': 2e-5,
         'logl_H1': 1e-6, 'logl_remle': 1e-6, 'logl_mle': 1e-6}
 COLUMNS = ['beta', 'se', 'logl_H1', 'l_remle', 'l_mle', 'p_wald', 'p_lrt', 'p_score']
 NULL = '(null)'
@@ -119,10 +122,20 @@ def status_row(case, rs, q, g, orow, ok, flagged, reasons=''):
         note = (note + '; ' if note else '') + 'checks: ' + reasons
     status = 'accurate' if ok else 'flagged' if flagged else 'failed'
     return {'case': case, 'rs': rs, 'quantity': q, 'gemma': g, 'oracle': orow['value'],
-            'status': status, 'note': note}
+            'status': status, 'rel_err': rel_err(g, orow['value']), 'note': note}
 
 
-FIELDS = ['case', 'rs', 'quantity', 'gemma', 'oracle', 'status', 'note']
+def rel_err(g, o):
+    try:
+        g, o = float(g), float(o)
+    except ValueError:
+        return ''
+    if g != g or o != o or o == 0:
+        return ''
+    return '%.3g' % (abs(g - o) / abs(o))
+
+
+FIELDS = ['case', 'rs', 'quantity', 'gemma', 'oracle', 'status', 'rel_err', 'note']
 
 
 def main():
