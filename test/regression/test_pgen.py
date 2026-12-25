@@ -105,9 +105,9 @@ class Pgen(GemmaTest):
 
     def test_monomorphic_alt_dot(self):
         # mono.pvar: rsM (1:6500) has ALT '.', as plink2 writes for a monomorphic site (and
-        # for a .bim row with A1 == A2 once A1 is written as 0, test/golden/pgen_golden.py).
-        # It is skipped; -gk, -lmm 4 and -loco all match -bfile mono_b, where rsM (A1 == A2,
-        # every sample homozygous) is dropped as monomorphic.
+        # for a .bim row with A1 0). It is skipped and counted in the log; -gk, -lmm 4 and
+        # -loco all give the same results as -bfile mono_b, where rsM (A1 == A2, every
+        # sample homozygous) is dropped as monomorphic.
         b, p = ['-bfile', self.d('mono_b')], ['-pfile', self.d('mono'), '-p', self.d('pheno.txt')]
         self.gemma(b + ['-gk', '1'], 'mk_b')
         r = self.gemma(p + ['-gk', '1'], 'mk_p')

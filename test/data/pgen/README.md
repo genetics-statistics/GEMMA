@@ -14,5 +14,5 @@ v2.0.0-b.1.4):
 - mono_b.bed/.bim/.fam: the 25 bi-allelic hc records (rs6 named) plus rsM at 1:6500 with
   A1 == A2 == C and every sample homozygous, as the 1,230 such rows of
   example/mouse_hs1940.bim; .fam columns 6-7 = pheno.txt.
-- mono.pgen/.pvar/.psam: plink2 --make-pgen from the same with rsM's A1 written as 0 (as
-  test/golden/pgen_golden.py does), so rsM has ALT '.'.
+- mono.pgen/.pvar/.psam: plink2 --make-pgen from the same with rsM's A1 written as 0, so
+  rsM has ALT '.' (as plink2 writes for monomorphic sites).

@@ -191,7 +191,7 @@ jobs:
   # regression tests and the golden PLINK cases from .pgen files written by plink2
   # (Ubuntu package plink2), against the 0.98.5 references. That plink2 refuses .bim rows
   # with A1 == A2 (monomorphic SNPs in example/mouse_hs1940.bim); pgen_golden.py writes
-  # their A1 as missing.
+  # another nucleotide as their A1 (carried by no sample).
   pgen:
     name: pgen (ubuntu-gcc)
     runs-on: ubuntu-24.04
