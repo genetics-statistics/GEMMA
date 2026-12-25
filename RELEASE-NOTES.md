@@ -4,7 +4,7 @@ see
 and
 [commits](https://github.com/genetics-statistics/GEMMA/commits/master).
 
-## ChangeLog v1.0 (unreleased)
+## ChangeLog v1.0.0
 
 Everything since 0.98.5 (ce5e778). Issue numbers refer to
 https://github.com/genetics-statistics/GEMMA/issues.
@@ -15,6 +15,8 @@ Result files (`*.assoc.txt`, `*.param.txt`, kinship, ...) are unchanged except f
 bug fixes listed here; every change is recorded with its cases in
 `test/golden/CHANGES.md`.
 
+* `-widv` (residual weights): every result of a run with `-widv` changes; 0.98.5 rotated
+  the data with the wrong matrix (see Fixes). Runs without `-widv` are unchanged.
 * `-lmm` with a SNP whose likelihood fit fails: the row now has `nan` for the values of
   the failed fit instead of numbers carried over from the previous SNP (#308, #280).
 * `-lmm` when Newton's method does not converge near the lower bound of lambda: the fit is
@@ -201,17 +203,29 @@ bug fixes listed here; every change is recorded with its cases in
 ### Code
 
 * Unused `Calcab`/`ab` code and `e_mode` removed from the univariate LMM (#94).
-* `src/version.h` is generated from `VERSION` (now `1.0.0-dev`).
+* `src/version.h` is generated from `VERSION` (1.0.0).
+* `src/checks.cpp` (output checks), `src/lmm_each.cpp` (`-n-each`), `src/loco.cpp`
+  (`-loco all`), `src/vcf.cpp` (VCF/BCF, optional htslib), `src/timing.h` (processor and
+  wall-clock time), `src/widv.cpp` (residual weights).
 
 ### Testing and CI
 
 * CI: GitHub Actions on Ubuntu (gcc, clang) and macOS arm64 (macos-15), on every pull
   request, with golden tests at 1 and 4 BLAS threads; Travis removed. Node 24 versions of
   `actions/checkout` and `actions/upload-artifact`.
-* Golden-output tests against 0.98.5 (`make golden-check`): 55 cases, tolerance
+* Golden-output tests against 0.98.5 (`make golden-check`): 67 cases (65 with 0.98.5
+  references or deliberate changes recorded in `test/golden/CHANGES.md`, 2 new `-widv`
+  cases with references from the fixed build), tolerance
   1e-10 + 1e-6 |ref| or one unit in the last printed digit; thread rules for BSLMM, mvLMM
   and the lambda columns (`test/golden/README.md`).
-* Regression tests for every fixed issue (`make regression-check`).
+* Regression tests for every fixed issue (`make regression-check`; 47 test files, including
+  `test_doc_paths.py`: every repository path the manual and the docs site name exists).
+* High-precision reference (`test/oracle`, `make oracle-check`, v09/v10a): the univariate
+  LMM recomputed in 50-digit arithmetic (mpmath) for 24 small cases, including
+  ill-conditioned, tiny-sample, weighted (`-widv`) and two-maxima cases. GEMMA's lambda must
+  lie in the interval where the likelihood is within 1e-6 of its maximum; se and p within
+  2e-5 relative, beta within 1e-4 relative plus 1e-5 of its se, log-likelihoods within
+  1e-6; results the output checks flag are allowed to miss.
 * Benchmarks on simulated data (`make bench`, `test/bench/`).
 * Unit tests: vendored Catch2 v2.13.10 single header (`contrib/catch2-2.13.10/`, Boost
   licence) replaces Catch 1.9.7, which no longer compiles with glibc >= 2.34; `make check`
@@ -227,8 +241,21 @@ bug fixes listed here; every change is recorded with its cases in
 ### Documentation
 
 * README: GEMMA is maintained in this repository; support questions go to GitHub
-  Discussions.
-* Developer documents in `doc/dev/` (roadmap, issue triage, environment, Slurm scripts).
+  Discussions; which test to use for small samples.
+* Manual for 1.0 (`doc/manual.pdf`, sources `doc/manual.tex` and `doc/manual-1.0/`): what
+  is new, a practical guide (choosing the test, small samples and ML lambda at `-lmax`,
+  threads, memory, LOCO, many phenotypes, residual weights, VCF, output checks, BSLMM
+  reproducibility), a complete options and output reference checked against the help
+  text, an FAQ, a migration guide from 0.98.5, and the testing chapter. Example outputs
+  are produced by `doc/examples/run_examples.sh` on the release build.
+* Manual and FAQ: the multivariate LMM in small samples (failed fits below about 200
+  individuals, a liberal LRT among the finished runs; use the Wald test), and the GSL
+  messages "output range error" / "input domain error" in `LUDecomp` that such runs end with.
+* The simulation studies behind the small-sample advice, with their scripts, in
+  `doc/dev/studies/` (`ml_bound_v10a.csv`, `ml_contrast_v10b.csv`, `conditioning_v10b.csv`;
+  simulated data only).
+* Developer documents in `doc/dev/` (roadmap, issue triage, environment, Slurm scripts,
+  simulation studies).
 
 ## ChangeLog v0.98.6 (2021/--/--)
 

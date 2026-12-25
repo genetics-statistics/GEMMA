@@ -183,8 +183,8 @@ Goal: substantially faster on realistic data, with identical results.
 
 ## Phase 6: Release 1.0
 
-- [ ] `VERSION` → 1.0.0; finalise `RELEASE-NOTES.md`, including the list of deliberate
-      output changes.
+- [x] `VERSION` → 1.0.0; finalise `RELEASE-NOTES.md`, including the list of deliberate
+      output changes (release/1.0.0, v09).
 - [ ] Release workflow: static Linux x86_64/aarch64 and macOS arm64/x86_64 binaries,
       Docker image on ghcr.io, SHA-256 checksums.
 - [ ] **[X]** Tag and publish the release.
