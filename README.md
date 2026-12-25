@@ -6,8 +6,12 @@ Nat. Genet., 2016)](cfw.gif)
 [![CI](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml/badge.svg)](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml) [![Anaconda-Server Badge](
 https://anaconda.org/bioconda/gemma/badges/platforms.svg)](https://anaconda.org/bioconda/gemma) [![DL](https://anaconda.org/bioconda/gemma/badges/downloads.svg)](https://anaconda.org/bioconda/gemma) [![BrewBadge](https://img.shields.io/badge/%F0%9F%8D%BAbrew-gemma--0.98-brightgreen.svg)](https://github.com/brewsci/homebrew-bio) [![GuixBadge](https://img.shields.io/badge/gnuguix-gemma-brightgreen.svg)](https://packages.guix.gnu.org/packages/gemma/) [![DebianBadge](https://badges.debian.net/badges/debian/testing/gemma/version.svg)](https://packages.debian.org/search?keywords=gemma&searchon=names&suite=all&section=all)
 
-GEMMA is actively maintained in this repository. GEMMA 1.0 is in development:
-faster, multithreaded, with new input formats and backward-compatible results.
+GEMMA is actively maintained in this repository. GEMMA is actively maintained in this repository. **GEMMA 1.0.0 was released on
+25 December 2026**: faster and multithreaded, with built-in LOCO, VCF/BCF input and
+output checks, and results identical to 0.98.5 apart from documented bug fixes.
+[Download](https://github.com/genetics-statistics/GEMMA/releases/tag/v1.0.0) ·
+[Manual](https://genetics-statistics.github.io/GEMMA/manual/) ·
+[DOI 10.5281/zenodo.25631981](https://doi.org/10.5281/zenodo.25631981)
 
 GEMMA is a software toolkit for fast application of linear mixed
 models (LMMs) and related models to genome-wide association studies
@@ -163,7 +167,8 @@ the build optimization notes in [INSTALL.md](INSTALL.md).
 
 ## Help
 
-+ [The GEMMA manual](doc/manual.pdf).
++ [The GEMMA manual](https://genetics-statistics.github.io/GEMMA/manual/) (online, searchable;
+  [PDF](doc/manual.pdf)).
 
 + [Detailed example with HS mouse data](example/demo.txt).
 
@@ -196,9 +201,10 @@ models.](http://doi.org/10.1371/journal.pgen.1003264) *PLoS Genetics*
 And if you use of the variance component estimation using summary
 statistics, please cite:
 
-+ Xiang Zhou (2016). [A unified framework for variance component
++ Xiang Zhou (2017). [A unified framework for variance component
 estimation with summary statistics in genome-wide association
-studies.](https://doi.org/10.1101/042846) *Annals of Applied Statistics*, in press.
+studies.](https://doi.org/10.1214/17-AOAS1052) *Annals of Applied Statistics*
+11(4): 2027–2051.
 
 ## License
 
