@@ -64,28 +64,44 @@ current handoff defines the scope and the stopping point of a session.
     probit bslmm3: structure, NA rows, finite values, [0, 1] ranges only). `bslmm2_mouse`
     stays exact everywhere.
 
-## Codebase map (commit ce5e778)
+## Codebase map (master de2ecca, 1.0.1-dev)
 
 | Path | Contents |
 |---|---|
-| `src/gemma.cpp` (128 KB) | Command-line parsing, help text, dispatch to analyses |
-| `src/param.cpp/.h` | Parameters, checks, SNP/individual filtering (`CheckParam`, `ProcessCvtPhen`) |
-| `src/gemma_io.cpp/.h` | All readers/writers: BIMBAM, PLINK, phenotype, covariate, annotation, kinship |
-| `src/lmm.cpp/.h` | Univariate LMM (Zhou & Stephens 2012): eigendecomposition, λ optimisation (Brent/Newton), Wald/LRT/score tests, `-gxe`, `-loco` |
-| `src/mvlmm.cpp/.h` (166 KB) | Multivariate LMM (Zhou & Stephens 2014) |
+| `src/gemma.cpp` (152 KB) | Command-line parsing, help text (`-h 1` to `-h 14`), dispatch to analyses |
+| `src/main.cpp` | Entry point; `--help`, `--version` |
+| `src/param.cpp/.h` | Parameters, checks, SNP/individual filtering (`CheckParam`, `ProcessCvtPhen`), filter report |
+| `src/gemma_io.cpp/.h` | Readers/writers: BIMBAM, PLINK, phenotype, covariate, annotation, kinship |
+| `src/geno_reader.cpp/.h` | Streaming genotype-block interface (BIMBAM and PLINK), parallel decoding |
+| `src/vcf.cpp/.h` | `-vcf` VCF/BCF input via htslib (optional, `make WITH_HTSLIB=1`) |
+| `src/pgen.cpp/.h` | `-pfile` PLINK 2 input via vendored pgenlib (optional, `make WITH_PGEN=1`) |
+| `src/checks.cpp/.h` | Pre-flight checks and output checks (`-checks`, `## checks:` lines) |
+| `src/lmm.cpp/.h` | Univariate LMM (Zhou & Stephens 2012): eigendecomposition, λ optimisation (Brent/Newton), Wald/LRT/score tests, `-gxe`, threaded per-SNP loop |
+| `src/loco.cpp/.h` | `-loco all` (per-chromosome K from partial sums) |
+| `src/lmm_each.cpp/.h` | `-n-each` (one univariate LMM per phenotype column) |
+| `src/precise_cov.cpp/.h` | `-precise-cov` |
+| `src/widv.cpp/.h` | `-widv` residual weights (whitened rotation) |
+| `src/mvlmm.cpp/.h` (167 KB) | Multivariate LMM (Zhou & Stephens 2014) |
 | `src/bslmm.cpp`, `bslmmdap.cpp` | BSLMM MCMC (Zhou, Carbonetto & Stephens 2013) |
 | `src/vc.cpp/.h` | Variance components: HE regression, REML AI, MQS with summary statistics (Zhou 2017) |
-| `src/lm.cpp`, `logistic.cpp`, `prdt.cpp`, `ldr.cpp`, `varcov.cpp` | Linear model, logistic, prediction, LDR, LD/var-cov |
-| `src/mathfunc.cpp`, `lapack.cpp`, `fastblas.cpp` | Numerical helpers (`safe_sqrt`, BLAS/LAPACK wrappers) |
-| `src/debug.cpp/.h` | `enforce` macros, floating-point exception checks |
+| `src/lm.cpp`, `logistic.cpp`, `prdt.cpp`, `ldr.cpp`, `varcov.cpp` | Linear model, logistic, prediction, LDR (not reachable from the CLI), LD/var-cov |
+| `src/mathfunc.cpp`, `lapack.cpp`, `fastblas.cpp` | Numerical helpers (`safe_sqrt`, BLAS/LAPACK wrappers, int32-safe blocked products) |
+| `src/debug.cpp/.h` | `enforce` macros, `ERROR:`/warning messages, end-of-run warning summary |
 | `src/gzstream.*` | gzip stream reading (LGPL, vendored) |
-| `test/dev_tests.rb` | Ruby integration tests run by `make check` |
-| `test/*.sh`, `test/src/` | shunit2 suites (legacy), Catch 1.9.7 unit tests |
-| `test/data/` | Data for issues 26, 188, 243, correlated phenotypes |
+| `contrib/` | Catch2 v2.13.10, pgenlib (plink-ng, LGPL-3), shunit2 |
+| `test/golden/` | Golden harness: `cases.tsv`, `expected/` (v0.98.5 references), `CHANGES.md` (deliberate changes), `compare.py`, `run.py`, thread/MCMC rules, `vcf_golden.py`, `pgen_golden.py`, `thread_identity.py` |
+| `test/regression/` | Python regression tests, one module per issue or feature (`make regression-check`) |
+| `test/oracle/` | High-precision reference values (`make oracle-check`) |
+| `test/src/`, `test/dev_tests.rb` | Catch2 unit tests and Ruby integration tests (`make check`) |
+| `test/bench/` | Benchmark simulation and driver (`make bench`) |
+| `test/data/` | Fixtures (issues 26, 188, 243, correlated phenotypes, pgen, ...) |
 | `example/` | mouse_hs1940 (BIMBAM + PLINK), BXD, HLC |
-| `Makefile` | GSL 2.x, OpenBLAS, zlib; `-std=gnu++11`; targets `release`, `debug`, `static`, `check` |
-| `.github/workflows/c-cpp.yml` | CI (Ubuntu only; failing on master as of ce5e778) |
-| `doc/manual.tex/.pdf` | User manual (LaTeX) |
+| `Makefile` | GSL 2.x, OpenBLAS, zlib; `-std=gnu++11`; targets `release`, `debug`, `static`, `check`, `golden-check`, `regression-check`, `oracle-check`, `bench`; options `WITH_HTSLIB=1`, `WITH_PGEN=1`, `WITH_OPENMP=0`, `TESTING=1` |
+| `.github/workflows/ci.yml` | CI: ubuntu-gcc, ubuntu-clang, macOS arm64; golden-4threads; vcf-htslib; pgen |
+| `.github/workflows/manual.yml` | Renders the Quarto manual and publishes it to GitHub Pages |
+| `doc/manual/` | User manual (Quarto book, `*.qmd`); online at https://genetics-statistics.github.io/GEMMA/manual/ |
+| `doc/manual.pdf` | PDF of the manual |
+| `doc/dev/` | ROADMAP, ISSUE_TRIAGE, CI notes, `push_prs.sh`, `check_doc_paths.py`, `studies/` (simulation tables) |
 
 ## Non-negotiable rules
 
