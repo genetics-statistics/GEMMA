@@ -1242,6 +1242,39 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
 // Read bed file, the first time. v07: the rows of a block are read serially and their
 // statistics computed with n_threads threads; the filters are applied in SNP order exactly
 // as in v0.98.5.
+// Stop when a PLINK .bed file does not match its .bim and .fam: missing or wrong magic
+// bytes, individual-major mode, or a size other than 3 + (SNPs) * ceil(individuals / 4).
+// Without this check a truncated file gave wrong results without an error.
+static string bed_count(size_t v) {
+  string s = to_string(v);
+  for (int i = (int)s.size() - 3; i > 0; i -= 3)
+    s.insert(i, ",");
+  return s;
+}
+
+static void check_bed_layout(ifstream &infile, const string &file_bed, size_t ns_total,
+                             size_t ni_total) {
+  const size_t n_bit = (ni_total + 3) / 4;
+  infile.seekg(0, ios::end);
+  const size_t actual = (size_t)infile.tellg();
+  unsigned char magic[3] = {0, 0, 0};
+  infile.seekg(0);
+  if (actual >= 3)
+    infile.read(reinterpret_cast<char *>(magic), 3);
+  infile.clear();
+  if (actual < 3 || magic[0] != 0x6c || magic[1] != 0x1b)
+    fail_msg(file_bed + ": not a PLINK 1 .bed file (the magic bytes 0x6c 0x1b are missing)");
+  if (magic[2] != 0x01)
+    fail_msg(file_bed + ": individual-major .bed file; GEMMA reads SNP-major .bed files "
+             "only (convert with plink --make-bed)");
+  const size_t expected = 3 + ns_total * n_bit;
+  if (actual != expected)
+    fail_msg(file_bed + ": file size is " + bed_count(actual) + " bytes, but the .bim (" +
+             bed_count(ns_total) + " SNPs) and the .fam (" + bed_count(ni_total) +
+             " individuals) need " + bed_count(expected) +
+             " bytes; the .bed file is truncated or does not belong to these .bim/.fam files");
+}
+
 bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
                   const gsl_matrix *W, vector<int> &indicator_idv,
                   vector<int> &indicator_snp, vector<SNPINFO> &snpInfo,
@@ -1257,6 +1290,7 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
     cout << "error reading bed file:" << file_bed << endl;
     return false;
   }
+  check_bed_layout(infile, file_bed, ns_total, indicator_idv.size());
 
   gsl_matrix *WtWi = first_pass_WtWi(W);
   const bool r2_on = W->size2 != 1; // with only the intercept the -r2 filter is off

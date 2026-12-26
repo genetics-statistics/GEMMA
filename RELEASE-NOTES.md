@@ -48,7 +48,11 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
 
 ### Fixes
 
-(none yet)
+* `-bfile`: a `.bed` file whose size does not match the `.bim` and `.fam`
+  (3 + SNPs × ceil(individuals / 4) bytes), that lacks the magic bytes, or that is in
+  individual-major mode now stops with an error naming the file, both sizes and the
+  counts. Before, a truncated `.bed` ran to the end with exit status 0 and wrong results
+  for the SNPs past the end of the file (or stopped later with an unrelated GSL error).
 
 ## ChangeLog v1.0.0
 
