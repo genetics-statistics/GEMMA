@@ -106,7 +106,7 @@ matrix belongs to the same individuals, in the same order. If the requested test
 not use the failed fit (for example the ML fit with `-lmm 1`), GEMMA warns and
 continues.
 
-### A multivariate LMM run stops with "output range error" or "input domain error" (LUDecomp)
+### A multivariate LMM run stops with "output range error", "input domain error" or "generic failure" (LUDecomp)
 
 A multivariate LMM run (`-lmm` with `-n 1 2`) on a small sample that ends, after the
 progress bar reaches 100%, with
@@ -116,12 +116,18 @@ ERROR: output range error
        (GEMMA source src/lapack.cpp line 309, LUDecomp)
 ```
 
-or "input domain error" at the same place (GEMMA 0.98.5: "Enforce failed for input
-domain error in src/lapack.cpp ... in LUDecomp"), has a degenerate variance-matrix fit:
+or "input domain error" or "generic failure" at the same place (the line number depends
+on the version; GEMMA 0.98.5: "Enforce failed for input domain error in src/lapack.cpp
+... in LUDecomp"), has a degenerate variance-matrix fit:
 the null-model $V_g$ or $V_e$ printed as 0 and an ML log-likelihood of order
 $\pm 10^9$ or larger. This is common below about 200 individuals, especially at high
 heritability: in the v10 simulations 32--40 of 50 runs failed for unrelated individuals
-at $n$ = 30 to 100. It is not a problem with the input files. Use the Wald test
+at $n$ = 30 to 100, and five traits at $n$ = 90 gave "generic failure" with `-lmm 4`
+(#288). It is not a problem with the input files. Since 1.0.1 the error is followed by
+"The error occurred in the per-SNP tests of the multivariate LMM", and the warnings about
+a nearly singular $V_g$ or $V_e$, or about a phenotype with almost no residual variance
+(heritability at 1, #243), are printed right after the null model, before the per-SNP
+tests. Use the Wald test
 (`-lmm 1`), expect some trait pairs to fail, and analyse the traits one at a time with
 the univariate LMM (`-n-each`) when they do. See Section [-@sec-guide-mvlmm-small].
 
