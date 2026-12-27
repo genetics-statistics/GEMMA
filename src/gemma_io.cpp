@@ -229,6 +229,40 @@ static void check_bimbam_genotype(const char *tok, const string &rs, int i,
                 ": genotypes must be numbers (0 to 2) or NA for a missing value");
 }
 
+// A numeric token of a phenotype, covariate, -gxe, -widv, .fam or annotation file
+// (1.0.1). atof/atol read "male" as 0 and "1.5x" as 1.5 without a word, so such
+// files ran with exit status 0 and wrong values. The whole token must now be a
+// finite number in strtod syntax (the same value as atof for every such token);
+// anything else stops with the file, line, column and token. "NA" is handled by
+// the callers before this, as before.
+static double parse_number_token(const char *tok, const string &file,
+                                 size_t line_no, size_t col) {
+  char *end;
+  double d = strtod(tok, &end);
+  if (end == tok || *end != '\0' || !std::isfinite(d))
+    gemma_fatal(file + ", line " + to_string(line_no) + ", column " + to_string(col) +
+                ": '" + tok + "' is not a number. Values must be finite numbers; "
+                "write NA for a missing value.");
+  return d;
+}
+
+// Integer token (annotation positions). atol read "6000kb" as 6000 and "6e3" as 6;
+// "6000.0" (6000 for atol) is still accepted. Anything else stops as above.
+static long parse_integer_token(const char *tok, const string &file,
+                                size_t line_no, size_t col) {
+  char *end;
+  long v = strtol(tok, &end, 10);
+  if (end != tok && *end == '\0')
+    return v;
+  double d = strtod(tok, &end);
+  if (end != tok && *end == '\0' && std::isfinite(d) && d == (double)atol(tok))
+    return atol(tok);
+  gemma_fatal(file + ", line " + to_string(line_no) + ", column " + to_string(col) +
+              ": '" + tok + "' is not a number (an integer position is expected). "
+              "Write NA for a missing value.");
+  return 0;
+}
+
 // Read SNP file. A single column of SNP names.
 bool ReadFile_snps(const string file_snps, set<string> &setSnps) {
   debug_msg("enter ReadFile_snps");
@@ -372,8 +406,10 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
   }
 
   string line;
+  size_t line_no = 0;
 
   while (!safeGetline(infile, line).eof()) {
+    line_no++;
     if (isBlankLine(line))
       continue; // e.g. a trailing empty line gave "Bad RS format" (#190)
     const char *ch_ptr = strtok((char *)line.c_str(), " ,\t");
@@ -387,7 +423,7 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
     if (strcmp(ch_ptr, "NA") == 0) {
       b_pos = -9;
     } else {
-      b_pos = atol(ch_ptr);
+      b_pos = parse_integer_token(ch_ptr, file_anno, line_no, 2);
     }
     enforce_str(b_pos,line + " Bad pos format (is zero)");
 
@@ -405,7 +441,7 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
     if (ch_ptr == NULL || strcmp(ch_ptr, "NA") == 0) {
       cM = -9;
     } else {
-      cM = atof(ch_ptr);
+      cM = parse_number_token(ch_ptr, file_anno, line_no, 4);
       enforce_str(b_pos, line + "Bad cM format (is zero)");
     }
 
@@ -442,7 +478,9 @@ bool ReadFile_column(const string &file_pheno, vector<int> &indicator_idv,
   string id;
   double p;
   auto infilen = file_pheno.c_str();
+  size_t line_no = 0;
   while (!safeGetline(infile, line).eof()) {
+    line_no++;
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",infilen);
     for (int i = 0; i < (p_column - 1); ++i) {
       ch_ptr = strtok(NULL, " ,\t");
@@ -453,7 +491,7 @@ bool ReadFile_column(const string &file_pheno, vector<int> &indicator_idv,
       pheno.push_back(-9);
     } else {
       // Pheno is different from pimass2.
-      p = atof(ch_ptr);
+      p = parse_number_token(ch_ptr, file_pheno, line_no, p_column);
       indicator_idv.push_back(1);
       pheno.push_back(p);
     }
@@ -514,7 +552,7 @@ bool ReadFile_pheno(const string &file_pheno,
           ind_pheno_row[mapP2c[i + 1]] = 0;
           pheno_row[mapP2c[i + 1]] = -9;
         } else {
-          p = atof(ch_ptr);
+          p = parse_number_token(ch_ptr, file_pheno, line_no, i + 1);
           ind_pheno_row[mapP2c[i + 1]] = 1;
           pheno_row[mapP2c[i + 1]] = p;
         }
@@ -549,8 +587,10 @@ bool ReadFile_cvt(const string &file_cvt, vector<int> &indicator_cvt,
   double d;
 
   int flag_na = 0;
+  size_t line_no = 0;
 
   while (!safeGetline(infile, line).eof()) {
+    line_no++;
     vector<double> v_d;
     flag_na = 0;
     ch_ptr = strtok((char *)line.c_str(), " ,\t");
@@ -559,7 +599,7 @@ bool ReadFile_cvt(const string &file_cvt, vector<int> &indicator_cvt,
         flag_na = 1;
         d = -9;
       } else {
-        d = atof(ch_ptr);
+        d = parse_number_token(ch_ptr, file_cvt, line_no, v_d.size() + 1);
       }
 
       v_d.push_back(d);
@@ -704,7 +744,7 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
           ind_pheno_row[mapP2c[i + 1]] = 0;
           pheno_row[mapP2c[i + 1]] = -9;
         } else {
-          p = atof(ch_ptr);
+          p = parse_number_token(ch_ptr, file_fam, line_no, i + 6);
 
           if (p == -9) {
             ind_pheno_row[mapP2c[i + 1]] = 0;

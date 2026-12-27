@@ -53,6 +53,13 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   individual-major mode now stops with an error naming the file, both sizes and the
   counts. Before, a truncated `.bed` ran to the end with exit status 0 and wrong results
   for the SNPs past the end of the file (or stopped later with an unrelated GSL error).
+* Non-numeric values in the phenotype (`-p`, and the phenotype columns of the `.fam`
+  file), covariate (`-c`), `-gxe`, `-widv` and annotation (`-a`: position and cM) files
+  now stop with an error naming the file, line, column and value. Before, a value such as
+  `male`, `case` or `6000kb` was read as 0, and `1.5x` as 1.5, with exit status 0; `nan`
+  and `inf` made the results nan. `NA` (and `-9` in the `.fam` file) stays the missing
+  value, and every finite number is read as before, so results of valid files are
+  unchanged.
 
 ## ChangeLog v1.0.0
 
