@@ -331,7 +331,8 @@ WITH_HTSLIB=1)]{style="color: blue"}
 - [-nind \[num\]]{style="color: red"} read up to num individuals (BIMBAM input; ignored
   with -bfile, with a warning)
 
-- [-check]{style="color: red"} enable checks (slower)
+- [-check]{style="color: red"} enable checks (slower), e.g. that the relatedness
+  matrix given with -k is symmetric as read (warning; with -strict, stop)
 
 - [-no-fpe-check]{style="color: red"} disable hardware floating point checking
 

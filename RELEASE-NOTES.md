@@ -60,6 +60,10 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   and `inf` made the results nan. `NA` (and `-9` in the `.fam` file) stays the missing
   value, and every finite number is read as before, so results of valid files are
   unchanged.
+* `-check` now tests that the relatedness matrix given with `-k` is symmetric as read,
+  before centring, and the warning names the file and the largest |K[i,j] - K[j,i]|
+  (with `-strict`, GEMMA stops). Before, the test ran on the centred matrix, which the
+  centring makes symmetric, so an asymmetric file was never reported. Results unchanged.
 
 ## ChangeLog v1.0.0
 
