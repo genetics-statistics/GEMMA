@@ -1661,12 +1661,49 @@ bool ReadFile_kin_binary(const string &file_kin, const vector<int> &indicator_id
   return true;
 }
 
+// -check (1.0.1): K must be symmetric as read. validate_K tests the centred matrix,
+// which CenterMatrix makes symmetric (it updates the upper triangle and copies it to
+// the lower one), so an asymmetric -k file was never reported. Warning (STRICT FAIL
+// with -strict) naming the file and the largest |K[i,j] - K[j,i]|; positions are among
+// the analysed individuals, 1-based.
+static void check_kin_symmetric_as_read(const gsl_matrix *G, const string &file_kin) {
+  if (!is_check_mode() || G->size1 != G->size2)
+    return;
+  size_t n = G->size1, bi = 0, bj = 0, count = 0;
+  double worst = 0.0;
+  for (size_t i = 0; i < n; i++)
+    for (size_t j = 0; j < i; j++) {
+      double a = gsl_matrix_get(G, i, j), b = gsl_matrix_get(G, j, i);
+      if (a != b) {
+        count++;
+        double d = fabs(a - b);
+        if (!(d <= worst)) { // also catches nan
+          worst = d;
+          bi = i;
+          bj = j;
+        }
+      }
+    }
+  if (count == 0)
+    return;
+  ostringstream m;
+  m << "the relatedness matrix in " << file_kin << " is not symmetric as read: "
+    << count << " pair(s) differ, the largest at row " << bi + 1 << ", column " << bj + 1
+    << " (" << gsl_matrix_get(G, bi, bj) << ") vs row " << bj + 1 << ", column " << bi + 1
+    << " (" << gsl_matrix_get(G, bj, bi) << ") of the analysed individuals. GEMMA needs a "
+    << "symmetric K; results with this file are not reliable";
+  record_warning(m.str());
+  warnfail_at_msg(is_strict_mode(), __func__, __FILE__, __LINE__, m.str().c_str());
+}
+
 void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
                   map<string, int> &mapID2num, const size_t k_mode, bool &error,
                   gsl_matrix *G) {
   debug_msg("entered");
-  if (ReadFile_kin_binary(file_kin, indicator_idv, G)) // -kbin file (v08)
+  if (ReadFile_kin_binary(file_kin, indicator_idv, G)) { // -kbin file (v08)
+    check_kin_symmetric_as_read(G, file_kin);
     return;
+  }
   igzstream infile(file_kin.c_str(), igzstream::in);
   if (!infile) {
     cout << "error! fail to open kinship file: " << file_kin << endl;
@@ -1769,6 +1806,7 @@ void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
 
   infile.close();
   infile.clear();
+  check_kin_symmetric_as_read(G, file_kin);
 
   return;
 }
