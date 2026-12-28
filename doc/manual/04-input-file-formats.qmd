@@ -41,7 +41,8 @@ writes the minor allele in column 5, but not always, and GEMMA does not recode i
 (GEMMA version 0.92 and before treated the allele in column 6 as the effect allele.)
 
 GEMMA will read the phenotypes as provided and will recognize either "-9" or "NA" as
-missing phenotypes. If the phenotypes in the \*.fam file are disease status, one is
+missing phenotypes; any other value that is not a number stops GEMMA with an error
+(since 1.0.1). If the phenotypes in the \*.fam file are disease status, one is
 recommended to label controls as 0 and cases as 1, as the results will have better
 interpretation. For example, the predicted values from a linear BSLMM can be directly
 interpreted as the probability of being a case. In addition, the probit BSLMM will only
@@ -100,8 +101,12 @@ numerical values as covariates.
 
 This file contains phenotype information. Each line is a number indicating the phenotype
 value for each individual in turn, in the same order as in the mean genotype file.
-Notice that only numeric values are allowed and characters will not be recognized by the
-software. Missing phenotype information is denoted as NA. The number of rows should be
+Only numeric values are allowed. Missing phenotype information is denoted as NA. Since
+1.0.1 any other value that is not a number (e.g. `case`, `1.5x`, `nan`) stops GEMMA with
+an error that names the file, line, column and value; earlier versions read it as 0 (or
+as the leading number) without a message. The same holds for the covariates, `-gxe` and
+`-widv` files, the phenotype columns of the \*.fam file, and the position and cM columns
+of the annotation file. The number of rows should be
 equal to the number of individuals in the mean genotype file. An example phenotype file
 with five individuals and one phenotype is as follows:
 
@@ -135,7 +140,9 @@ prediction function implemented in GEMMA.
 ### SNP Annotation File (optional)
 
 This file contains SNP information. The first column is SNP id, the second column is its
-base-pair position, and the third column is its chromosome number. The rows are not
+base-pair position, and the third column is its chromosome number (an optional fourth
+column is the position in cM). The position must be an integer or NA, and the cM value a
+number or NA; since 1.0.1 any other value stops GEMMA with an error. The rows are not
 required to be in the same order of the mean genotype file, but must contain all SNPs in
 that file. The file can be gzipped, and blank lines are skipped. An example annotation
 file with four SNPs is as follows:
@@ -223,7 +230,9 @@ first column is the intercept) is as follows:
     1  1  -0.8
     1  1   2.0
 
-GEMMA treats every covariate as a number. A categorical covariate with $k$ levels is
+GEMMA treats every covariate as a number (`NA` marks a missing value; any other value
+that is not a number stops GEMMA with an error naming the file, line and column, since
+1.0.1). A categorical covariate with $k$ levels is
 coded as $k-1$ indicator (0/1) columns next to the intercept column; all $k$ indicators
 plus the intercept are collinear. GEMMA 1.0 checks the rank of the covariates and warns,
 naming the redundant columns (Section [-@sec-guide-covariates]).
