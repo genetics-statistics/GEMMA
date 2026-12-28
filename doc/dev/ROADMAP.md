@@ -219,6 +219,9 @@ Goal: substantially faster on realistic data, with identical results.
       that names the degenerate variance-matrix fit and points to the manual (no change to
       results); (2) small-sample robustness of the mvLMM fit (bounds or reparametrisation of
       Vg/Ve, a fallback when the fit degenerates). Any optimiser change needs Xiang.
+      (1) done in 1.0.1: the null-model warnings come right after the null fit, a
+      phenotype with near-zero Ve is named (#243), and an error in the per-SNP tests names
+      that stage and points to the FAQ (#288). (2) stays open.
 - [ ] Numerical conditioning of the LMM projections (found by the v09 high-precision tests):
       a phenotype with a large mean (y + 1e6) or nearly collinear covariates loses ~12 of 16
       digits in `CalcPab` (errors of 1e-2 in lambda and p). 1.0 flags these fits (output

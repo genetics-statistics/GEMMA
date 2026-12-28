@@ -141,3 +141,23 @@ different BLAS thread count, OpenBLAS version or CPU model, the chain can take a
 different path, and the samples and posterior summaries then differ by Monte Carlo
 error. Use `-blas-threads 1` when exact repeats matter
 (Section [-@sec-guide-bslmm]).
+
+## Changes in 1.0.1
+
+GEMMA 1.0.1 adds options and fixes; results of valid inputs are the same as with 1.0.0.
+
+- New, opt-in: `-pfile` (PLINK 2 input, Section [-@sec-guide-pgen]), `-precise-cov`
+  (accurate results with a large phenotype mean or nearly collinear covariates) and
+  `-ml-contrast` (ML on contrasts). The manual is now a Quarto book, online and as PDF.
+- Invalid input stops with an error instead of giving silent wrong results: a `.bed`
+  file whose size does not match the `.bim` and `.fam`, and values that are not numbers
+  (other than `NA`) in the phenotype, covariate, `-gxe`, `-widv`, `.fam` phenotype and
+  annotation files; the error names the file, line, column and value.
+- `-check` reports a relatedness matrix (`-k`) that is not symmetric as read.
+- Multivariate LMM: the warnings about a degenerate null model come right after the null
+  fit, a phenotype with almost no residual variance is named, and a numerical failure in
+  the per-SNP tests says so.
+- Nearly collinear covariates (condition number of $\mathbf{W}^T\mathbf{W}$ above
+  $10^6$): the summary at the end of the run names the most collinear columns (#175).
+
+The full list is in `RELEASE-NOTES.md`.

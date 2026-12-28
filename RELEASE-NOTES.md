@@ -11,7 +11,8 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
 
 ### Deliberate changes to output files
 
-(none yet)
+(none: every result file of a valid input is byte-identical to 1.0.0; the fixes below
+change behaviour only for invalid input, which now stops with an error, and add warnings)
 
 ### New
 
@@ -79,6 +80,31 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   numerical-conditioning check stays "ok" up to 1e8: in high-precision tests at the
   conditioning of #175 (about 5e7) and up to 5e9, every printed value of `-lmm 4` was
   accurate (largest relative error 1.3e-5, in `p_lrt` at 5.6e9). Results unchanged.
+
+### Build, CI and documentation
+
+* CI: a new push to a pull request cancels its superseded runs (workflow concurrency);
+  `doc/dev/CI.md` lists the checks to require on `master` (#392).
+* The development version is `1.0.1-dev` between releases (#391); ROADMAP ticks, the
+  CLAUDE.md codebase map and a duplicate README sentence (#399).
+* Manual: the `-pfile` section says how skipped records (multi-allelic, ALT `.`) are
+  counted; the FAQ entry on LUDecomp errors lists "generic failure" (#288).
+
+### Notes
+
+* mvLMM with many phenotypes on few individuals: the null-model fit can stop at a
+  different point than in 0.98.5. In the #288 simulation (90 individuals, 5 phenotypes)
+  the null REML log-likelihood is -650.26 in 1.0.x and -654.33 in 0.98.5. The cause is a
+  last-bit change in the EM update (1.0.0, -threads speed-up: a loop instead of one
+  `dsyr` call per individual) on a degenerate, flat likelihood where the default EM
+  stops before convergence: with `-emi 100000 -emp 1e-10` both versions reach about
+  -650.2. With 2 to 4 of those phenotypes, and in every golden case, the results agree.
+  GEMMA warns about such null models (see Fixes).
+* `example/HLC.simu.pheno.txt` has 137 rows (of 427) in which columns 12 and 13 are
+  joined without a separator (for example `-0.365192.69925`), so on those rows the
+  columns after 11 are shifted by one. The file is kept unchanged because the golden
+  case `mvlmm1_hlc_3tr` (`-n 4 6 14`) uses it as it is; with 1.0.1, `-n 12` on this file
+  stops with an error naming the token.
 
 ## ChangeLog v1.0.0
 
