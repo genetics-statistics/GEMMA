@@ -477,8 +477,8 @@ the additional effect is $\beta_i\gamma_i$, and in the special case
 $\mathbf{K}=\mathbf{X}\mathbf{X}^T/p$, the total effect size estimate is
 $\alpha_i+\beta_i\gamma_i$.
 
-The prefix.bv.txt contains a column of breeding value estimates $\hat
-\mathbf{u}$. Individuals with missing phenotypes will have values of "NA".
+The prefix.bv.txt contains a column of breeding value estimates $\hat{\mathbf{u}}$.
+Individuals with missing phenotypes will have values of "NA".
 
 The prefix.gamma.txt contains the posterior samples for the gamma, for every $10$th
 iteration. Each row lists the SNPs included in the model in that iteration, and those
@@ -523,7 +523,7 @@ process will require genotype means and phenotype means from the individuals in 
 training set. Therefore, use the same phenotype file (and the same phenotype column) and
 the same genotype file, as used in fitting BSLMM.
 
-There are two ways to obtain predicted values: use $\hat \mathbf{u}$ and
+There are two ways to obtain predicted values: use $\hat{\mathbf{u}}$ and
 $\hat{\boldsymbol{\beta}}$, or use $\hat{\boldsymbol{\alpha}}$ and $\hat{\boldsymbol{\beta}}$. We
 note that $\hat{\mathbf{u}}$ and $\hat{\boldsymbol{\alpha}}$ are estimated in slightly
 different ways, and so even in the special case $\mathbf{K}=\mathbf{X}\mathbf{X}^T/p$,
