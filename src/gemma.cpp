@@ -90,6 +90,16 @@ void gemma_gsl_error_handler (const char * reason,
   }
   cerr << "GSL ERROR: " << reason << " in " << file
        << " at line " << line << " errno " << gsl_errno <<endl;
+  if (error_stage_what()) { // e.g. the mvLMM per-SNP tests (1.0.1)
+    cerr << "**** FAILED: a numerical error occurred in " << error_stage_what()
+         << ", so GEMMA stops.";
+    if (error_stage_hint())
+      cerr << " " << error_stage_hint();
+    cerr << " Rerun with -debug for details." << endl;
+    if (is_debug_mode())
+      std::raise(SIGINT);
+    exit(EXIT_FAILURE);
+  }
   cerr << "**** FAILED: a numerical error occurred outside the per-SNP tests "
        << "(while reading or preparing the data, the relatedness matrix, the "
        << "eigen-decomposition or the null model), so GEMMA stops. Check the "
@@ -3385,7 +3395,6 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
           cMvlmm.WriteFiles();
           cMvlmm.CopyToParam(cPar);
-          check_mvlmm_null_fit(cPar);
         }
       }
     }

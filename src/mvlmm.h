@@ -108,9 +108,21 @@ public:
 // Threshold for the smallest eigenvalue of the correlation matrix of a null-model
 // variance component estimate below which the fit is reported as degenerate.
 const double MVLMM_SINGULAR_EIGENVALUE = 1e-6;
+// one phenotype's residual share Ve_tt / (Vg_tt + Ve_tt) below this: warning (1.0.1, #243)
+const double MVLMM_VE_SHARE_MIN = 1e-4;
+// Fatal errors in the mvLMM per-SNP tests (1.0.1): name the stage instead of "outside
+// the per-SNP tests" (GSL handler) or a bare "generic failure" (LUDecomp, #288).
+const char *const MVLMM_SNP_STAGE = "the per-SNP tests of the multivariate LMM";
+const char *const MVLMM_SNP_HINT =
+    "This usually means the null model is degenerate (see the warnings about the null "
+    "model above): too few individuals for the number of phenotypes, or duplicated, "
+    "derived or fully heritable phenotypes. Try fewer phenotypes, -lmm 1 (Wald) or "
+    "-lmm 3 (score), or -n-each; see the FAQ entry on LUDecomp errors.";
 double min_correlation_eigenvalue(const std::vector<double> &upper, size_t d);
 void check_mvlmm_sample_size(size_t n_ind, size_t d, size_t n_cvt);
-void check_mvlmm_null_fit(const PARAM &cPar);
+void check_mvlmm_null_fit(size_t d, const vector<double> &Vg_remle,
+                          const vector<double> &Ve_remle, const vector<double> &Vg_mle,
+                          const vector<double> &Ve_mle);
 
 void CalcMvLmmVgVeBeta(const gsl_vector *eval, const gsl_matrix *UtW,
                        const gsl_matrix *UtY, const size_t em_iter,

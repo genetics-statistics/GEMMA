@@ -94,6 +94,24 @@ void test_report_snp_threads(const char *what, int n);
 inline void test_report_snp_threads(const char *, int) {}
 #endif
 size_t failed_snp_count();
+// The analysis stage that is running (1.0.1), per thread: a fatal error (ERROR from
+// gemma_fatal/enforce, or a GSL error outside a GslSnpScope) then names it and prints its
+// hint, instead of the generic "outside the per-SNP tests" text. Nested stages restore
+// the previous one.
+struct ErrorStage {
+  ErrorStage(const char *what, const char *hint);
+  ~ErrorStage();
+  const char *prev_what, *prev_hint;
+};
+const char *error_stage_what(); // nullptr when no stage is set
+const char *error_stage_hint();
+// Test hook (-DGEMMA_TESTING only): GEMMA_TEST_MVLMM_FAIL=gsl or enforce makes the first
+// per-SNP mvLMM test raise a GSL error or an enforce failure (the stage messages).
+#ifdef GEMMA_TESTING
+void test_forced_mvlmm_failure();
+#else
+inline void test_forced_mvlmm_failure() {}
+#endif
 struct GslSnpScope {
   GslSnpScope() { gsl_snp_scope_begin(); }
   ~GslSnpScope() { gsl_snp_scope_end(); }

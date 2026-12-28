@@ -3044,6 +3044,7 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
 #endif
 #pragma omp parallel num_threads(nt) if (nt > 1)
   {
+    ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // per thread (1.0.1)
     gsl_matrix *U_hat = gsl_matrix_alloc(d_size, n_size);
     gsl_matrix *E_hat = gsl_matrix_alloc(d_size, n_size);
     gsl_matrix *OmegaU = gsl_matrix_alloc(d_size, n_size);
@@ -3072,6 +3073,8 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
 
 #pragma omp for schedule(dynamic, 4)
     for (long k = 0; k < (long)l; k++) {
+      if (k == 0)
+        test_forced_mvlmm_failure(); // test hook (-DGEMMA_TESTING)
       gsl_vector_const_view UtXlarge_col = gsl_matrix_const_column(UtXlarge, k);
       gsl_vector_memcpy(&X_row.vector, &UtXlarge_col.vector);
 
@@ -3370,6 +3373,8 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     }
   }
   logl_mle_H0 = logl_H0;
+  check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
+  ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
   cout << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
@@ -3741,6 +3746,8 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
     }
   }
   logl_mle_H0 = logl_H0;
+  check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
+  ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
   cout << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
@@ -4142,6 +4149,8 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
     }
   }
   logl_mle_H0 = logl_H0;
+  check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
+  ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
   cout << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
@@ -4587,6 +4596,8 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
     }
   }
   logl_mle_H0 = logl_H0;
+  check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
+  ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
   cout << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
@@ -4933,17 +4944,22 @@ void check_mvlmm_sample_size(size_t n_ind, size_t d, size_t n_cvt) {
 // of the traits has (almost) no variance in that component: typically duplicated or
 // derived phenotypes, or a binary trait that splits another. The ML fit can then run
 // to the boundary with a meaningless likelihood (old golden case mvlmm1_mouse_3tr).
-void check_mvlmm_null_fit(const PARAM &cPar) {
-  const size_t d = cPar.n_ph;
+// 1.0.1: called right after the null fit, before the per-SNP tests (before, after the
+// SNP loop, so a run that stopped in the loop or ran for hours showed it late or never),
+// and one trait whose residual variance is almost zero (Ve_tt / (Vg_tt + Ve_tt) below
+// MVLMM_VE_SHARE_MIN, h2 at 1; #243) is named too: the correlation matrix does not see it.
+void check_mvlmm_null_fit(size_t d, const vector<double> &Vg_remle,
+                          const vector<double> &Ve_remle, const vector<double> &Vg_mle,
+                          const vector<double> &Ve_mle) {
   if (d < 2)
     return;
   const struct {
     const char *name;
     const vector<double> &v;
-  } est[] = {{"REML estimate of Vg", cPar.Vg_remle_null},
-             {"REML estimate of Ve", cPar.Ve_remle_null},
-             {"MLE estimate of Vg", cPar.Vg_mle_null},
-             {"MLE estimate of Ve", cPar.Ve_mle_null}};
+  } est[] = {{"REML estimate of Vg", Vg_remle},
+             {"REML estimate of Ve", Ve_remle},
+             {"MLE estimate of Vg", Vg_mle},
+             {"MLE estimate of Ve", Ve_mle}};
   for (const auto &e : est) {
     if (e.v.size() != d * (d + 1) / 2)
       continue;
@@ -4956,4 +4972,29 @@ void check_mvlmm_null_fit(const PARAM &cPar) {
                   << " component, so the fit and its standard errors may be"
                   << " unreliable. Check for duplicated or derived phenotypes in -n.");
   }
+  // upper-triangle storage, row by row: (0,0), (0,1), ..., (1,1), ...; diagonal of t:
+  const struct {
+    const char *name;
+    const vector<double> &g, &e;
+  } fits[] = {{"REML", Vg_remle, Ve_remle}, {"ML", Vg_mle, Ve_mle}};
+  for (size_t t = 0; t < d; t++) {
+    const size_t k = t * d - t * (t - 1) / 2;
+    for (const auto &f : fits) {
+      if (f.g.size() != d * (d + 1) / 2 || f.e.size() != d * (d + 1) / 2)
+        continue;
+      const double vg = f.g[k], ve = f.e[k], share = ve / (vg + ve);
+      if (!(share >= MVLMM_VE_SHARE_MIN)) {
+        warning_msg("phenotype " << t + 1 << " of -n has almost no residual variance in"
+                    << " the mvLMM null model (" << f.name << " Ve = " << ve << ", Vg = "
+                    << vg << ", Ve / (Vg + Ve) = " << share << ", threshold "
+                    << MVLMM_VE_SHARE_MIN << "): its heritability is at 1, the per-SNP"
+                    << " fits converge slowly (up to -emi / 10 EM iterations per SNP) and"
+                    << " their likelihood-ratio tests are unreliable (#243). Check this"
+                    << " phenotype (e.g. a strain mean, or a trait that the relatedness"
+                    << " matrix explains completely); -lmm 1 or -lmm 3 are faster.");
+        break; // one warning per phenotype
+      }
+    }
+  }
 }
+

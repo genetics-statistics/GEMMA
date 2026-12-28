@@ -34,6 +34,7 @@
 #include "gsl/gsl_blas.h"
 #include "gsl/gsl_cdf.h"
 #include "gsl/gsl_eigen.h"
+#include "gsl/gsl_errno.h"
 #include "gsl/gsl_linalg.h"
 #include "gsl/gsl_matrix.h"
 #include "gsl/gsl_vector.h"
@@ -93,6 +94,20 @@ void write_warning_summary(std::ostream &out, bool log_format) {
   }
 }
 
+static thread_local const char *stage_what = nullptr;
+static thread_local const char *stage_hint = nullptr;
+ErrorStage::ErrorStage(const char *what, const char *hint)
+    : prev_what(stage_what), prev_hint(stage_hint) {
+  stage_what = what;
+  stage_hint = hint;
+}
+ErrorStage::~ErrorStage() {
+  stage_what = prev_what;
+  stage_hint = prev_hint;
+}
+const char *error_stage_what() { return stage_what; }
+const char *error_stage_hint() { return stage_hint; }
+
 void gemma_fatal(const std::string &msg, const char *__file, int __line,
                  const char *__function) {
   std::cout.flush();
@@ -102,6 +117,12 @@ void gemma_fatal(const std::string &msg, const char *__file, int __line,
     if (__function)
       std::cerr << ", " << __function;
     std::cerr << ")" << std::endl;
+  }
+  if (stage_what) {
+    std::cerr << "       The error occurred in " << stage_what << ".";
+    if (stage_hint)
+      std::cerr << " " << stage_hint;
+    std::cerr << std::endl;
   }
   if (is_debug_mode())
     std::raise(SIGINT); // keep the stack trace for gdb
@@ -546,6 +567,22 @@ bool test_forced_fit_failure(const std::string &rs, char fit) {
     return std::string(v ? v : "R");
   }();
   return fits.find(fit) != std::string::npos && snps.count(rs) > 0;
+}
+
+// See debug.h.
+void test_forced_mvlmm_failure() {
+  static const std::string mode = [] {
+    const char *v = std::getenv("GEMMA_TEST_MVLMM_FAIL");
+    return std::string(v ? v : "");
+  }();
+  if (mode.empty())
+    return;
+  std::cerr << "**** TESTING: forced " << mode << " failure in the mvLMM per-SNP tests"
+            << std::endl;
+  if (mode == "gsl")
+    gsl_error("forced GSL error (GEMMA_TEST_MVLMM_FAIL)", __FILE__, __LINE__, GSL_EFAILED);
+  else
+    enforce_msg(false, "forced failure (GEMMA_TEST_MVLMM_FAIL)");
 }
 
 // See debug.h. Printed once per run.

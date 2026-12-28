@@ -64,6 +64,15 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   before centring, and the warning names the file and the largest |K[i,j] - K[j,i]|
   (with `-strict`, GEMMA stops). Before, the test ran on the centred matrix, which the
   centring makes symmetric, so an asymmetric file was never reported. Results unchanged.
+* mvLMM messages (#243, #288): the warnings about the null model (a nearly singular
+  Vg or Ve) are printed right after the null fit, before the per-SNP tests (before, after
+  the SNP loop: a run that stopped in the loop never showed them). A new warning names a
+  phenotype with almost no residual variance (Ve / (Vg + Ve) below 1e-4, heritability
+  at 1), which makes the per-SNP fits slow (#243). A fatal error in the per-SNP tests
+  (a GSL error, or LUDecomp "generic failure" as in #288) now says that it occurred in
+  the per-SNP tests of the multivariate LMM and gives the likely cause, instead of
+  "outside the per-SNP tests". FAQ: the LUDecomp entry lists "generic failure". Results
+  unchanged.
 
 ## ChangeLog v1.0.0
 
