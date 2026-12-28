@@ -542,6 +542,15 @@ What to do:
   high-precision test cases above every value is then accurate. On well-conditioned data
   the results agree with the default run to about $10^{-12}$ (printed digits unchanged).
 
+- A condition number of $\mathbf{W}^T\mathbf{W}$ between $10^6$ and $10^8$ is still
+  *ok*: in high-precision tests (#175; $n = 100$, two covariates that differ by a small
+  amount of noise, condition numbers up to $5 \times 10^9$) every printed value of
+  `-lmm 4` was accurate, with and without `-precise-cov`. Above $10^6$ the summary at the
+  end of the run (stderr and log) has one more line, `## covariates: ...`, that names the
+  most collinear covariate columns (their numbers in the `-c` file): the columns with the
+  largest weights in the eigenvector of the smallest eigenvalue of $\mathbf{W}^T\mathbf{W}$.
+  Results are unchanged; removing or combining these columns makes the fit more robust.
+
 - flagged *eigenvalues*: the relatedness matrix is not positive semi-definite; check how
   it was made (for example a matrix read with `-k` that was computed for other
   individuals).
