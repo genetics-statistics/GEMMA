@@ -125,10 +125,10 @@ These two parameters are defined as follows: $$\begin{align*}
 \mbox{PVE}(\boldsymbol\beta, \mathbf{u}, \tau) &
   :=\frac{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})}{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})+\tau^{-1}}, \\
 \mbox{PGE}(\boldsymbol\beta, \mathbf{u})
-  & :=\frac{\mbox{V}(\mathbf{X}\boldsymbol\beta)}{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})}, \\
-\intertext{where}
-\mbox{V}(\mathbf{x}) &:=\frac{1}{n}\sum_{i=1}^n (x_i-\overline {x})^2.
-\end{align*}$$
+  & :=\frac{\mbox{V}(\mathbf{X}\boldsymbol\beta)}{\mbox{V}(\mathbf{X}\boldsymbol\beta+\mathbf{u})},
+\end{align*}$$ where $$\begin{equation*}
+\mbox{V}(\mathbf{x}) :=\frac{1}{n}\sum_{i=1}^n (x_i-\overline {x})^2.
+\end{equation*}$$
 
 GEMMA uses MCMC to estimate $\boldsymbol\beta$, $\mathbf u$ and all other
 hyper-parameters including PVE, PGE and $\pi$.

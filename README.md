@@ -6,12 +6,13 @@ Nat. Genet., 2016)](cfw.gif)
 [![CI](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml/badge.svg)](https://github.com/genetics-statistics/GEMMA/actions/workflows/ci.yml) [![Anaconda-Server Badge](
 https://anaconda.org/bioconda/gemma/badges/platforms.svg)](https://anaconda.org/bioconda/gemma) [![DL](https://anaconda.org/bioconda/gemma/badges/downloads.svg)](https://anaconda.org/bioconda/gemma) [![BrewBadge](https://img.shields.io/badge/%F0%9F%8D%BAbrew-gemma--0.98-brightgreen.svg)](https://github.com/brewsci/homebrew-bio) [![GuixBadge](https://img.shields.io/badge/gnuguix-gemma-brightgreen.svg)](https://packages.guix.gnu.org/packages/gemma/) [![DebianBadge](https://badges.debian.net/badges/debian/testing/gemma/version.svg)](https://packages.debian.org/search?keywords=gemma&searchon=names&suite=all&section=all)
 
-GEMMA is actively maintained in this repository. **GEMMA 1.0.0 was released on
-25 December 2026**: faster and multithreaded, with built-in LOCO, VCF/BCF input and
-output checks, and results identical to 0.98.5 apart from documented bug fixes.
-[Download](https://github.com/genetics-statistics/GEMMA/releases/tag/v1.0.0) ·
+GEMMA is actively maintained in this repository. **The latest release is GEMMA 1.0.1
+(28 December 2026)**, which adds PLINK 2 (pgen) input and stricter input checks to
+GEMMA 1.0.0 (25 December 2026): faster and multithreaded, with built-in LOCO, VCF/BCF
+input and output checks, and results identical to 0.98.5 apart from documented bug fixes.
+[Download](https://github.com/genetics-statistics/GEMMA/releases/latest) ·
 [Manual](https://genetics-statistics.github.io/GEMMA/manual/) ·
-[DOI 10.5281/zenodo.25631981](https://doi.org/10.5281/zenodo.25631981)
+[DOI 10.5281/zenodo.25631981](https://doi.org/10.5281/zenodo.25631981) (1.0.0)
 
 GEMMA is a software toolkit for fast application of linear mixed
 models (LMMs) and related models to genome-wide association studies
