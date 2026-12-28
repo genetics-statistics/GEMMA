@@ -159,8 +159,8 @@ for a regression test; prefer synthetic fixtures.
 Low-risk auto-merge: **off**. *(If Xiang changes this to "on", Claude Code may merge PRs
 that touch only `doc/`, `.github/`, `test/` or `README.md` once CI is green.)*
 
-**Keep records current.** Add every user-visible change under
-`## ChangeLog v1.0.0` in `RELEASE-NOTES.md` (until 1.0 is tagged; then a new unreleased section). Tick boxes in `ROADMAP.md` as
+**Keep records current.** Add every user-visible change to the unreleased section at
+the top of `RELEASE-NOTES.md` (now `## ChangeLog v1.1.0 (unreleased)`). Tick boxes in `ROADMAP.md` as
 items land (in the PR that lands them).
 
 ## Running on Bouchet (Yale YCRC)
