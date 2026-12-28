@@ -20,6 +20,7 @@
 
 // Output checks (v09); the rules are listed in checks.h.
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -57,6 +58,7 @@ struct Tally {
   vector<RunItem> run;
   string context; // e.g. "chromosome 3" while -loco all fits chromosome 3
   vector<string> conditioning; // reasons of the last check_conditioning (flagged)
+  string collinear_info;       // condition number of W'W above COND_INFO (#175): columns
   // ML lambda at l_max (v10a): per-SNP ML fits and null-model ML fits, and how many hit it
   size_t ml_snps = 0, ml_snps_lmax = 0, null_ml = 0, null_ml_lmax = 0;
   void reason(CheckStatus s, const string &r) {
@@ -359,6 +361,47 @@ void check_lmm_null(int a_mode, double l_remle, double l_mle, double l_min, doub
   }
 }
 
+// #175: the columns of W with the largest weights in the eigenvector of the smallest
+// eigenvalue of A (W'W with unit-length columns): weight >= 0.3 x the largest, at most 5.
+// One line in the end-of-run summary (stderr and log); the status and the results are not changed.
+static string collinear_columns_info(const gsl_matrix *A0, double cond) {
+  const size_t c = A0->size1;
+  gsl_matrix *A = gsl_matrix_alloc(c, c), *V = gsl_matrix_alloc(c, c);
+  gsl_matrix_memcpy(A, A0);
+  gsl_vector *ev = gsl_vector_alloc(c);
+  gsl_eigen_symmv_workspace *w = gsl_eigen_symmv_alloc(c);
+  gsl_eigen_symmv(A, ev, V, w);
+  gsl_eigen_symmv_free(w);
+  size_t k = gsl_vector_min_index(ev);
+  double vmax = 0.0;
+  for (size_t j = 0; j < c; j++)
+    vmax = max(vmax, fabs(gsl_matrix_get(V, j, k)));
+  vector<pair<double, size_t>> wt;
+  for (size_t j = 0; j < c; j++)
+    if (fabs(gsl_matrix_get(V, j, k)) >= 0.3 * vmax)
+      wt.push_back(make_pair(-fabs(gsl_matrix_get(V, j, k)), j));
+  sort(wt.begin(), wt.end());
+  if (wt.size() > 5)
+    wt.resize(5);
+  vector<size_t> cols;
+  for (auto &x : wt)
+    cols.push_back(x.second + 1);
+  sort(cols.begin(), cols.end());
+  gsl_vector_free(ev);
+  gsl_matrix_free(V);
+  gsl_matrix_free(A);
+  ostringstream m;
+  m << "covariates: the condition number of W'W (unit-length columns) is " << cond
+    << ", above " << COND_INFO << "; the most collinear covariate columns (-c) are column"
+    << (cols.size() > 1 ? "s " : " ");
+  for (size_t i = 0; i < cols.size(); i++)
+    m << (i == 0 ? "" : i + 1 == cols.size() ? " and " : ", ") << cols[i];
+  m << ". Results are not flagged below " << COND_MAX << " (in high-precision checks they"
+    << " kept their printed digits at this conditioning, #175); removing or combining"
+    << " these columns makes the fit more robust";
+  return m.str();
+}
+
 CheckStatus check_conditioning(const gsl_matrix *W, const gsl_matrix *Y) {
   const size_t n = W->size1, c = W->size2;
   Tally &t = tally();
@@ -380,13 +423,18 @@ CheckStatus check_conditioning(const gsl_matrix *W, const gsl_matrix *Y) {
         gsl_matrix_set(A, a, b, v);
         gsl_matrix_set(A, b, a, v);
       }
+    gsl_matrix *A0 = gsl_matrix_alloc(c, c); // gsl_eigen_symm overwrites A
+    gsl_matrix_memcpy(A0, A);
     gsl_vector *ev = gsl_vector_alloc(c);
     gsl_eigen_symm_workspace *w = gsl_eigen_symm_alloc(c);
     gsl_eigen_symm(A, ev, w);
     gsl_eigen_symm_free(w);
     double mx = gsl_vector_max(ev), mn = gsl_vector_min(ev);
     cond = mn > 0 ? mx / mn : INFINITY;
+    if (cond > COND_INFO && t.collinear_info.empty())
+      t.collinear_info = collinear_columns_info(A0, cond);
     gsl_vector_free(ev);
+    gsl_matrix_free(A0);
     gsl_matrix_free(A);
   }
   // y'y / y'P_W y for each phenotype column (the largest): the residual of y after W, by
@@ -548,6 +596,8 @@ void write_checks_summary(ostream &out) {
       out << (shown > 10 ? "; ..." : "") << ")";
     out << endl;
   }
+  if (!t.collinear_info.empty())
+    out << "## " << t.collinear_info << endl;
   if (t.files > 0)
     out << "## " << checks_snp_summary() << endl;
   const string note = checks_ml_bound_note();

@@ -73,6 +73,12 @@ Changes on master since v1.0.0. Result files are unchanged unless listed under
   the per-SNP tests of the multivariate LMM and gives the likely cause, instead of
   "outside the per-SNP tests". FAQ: the LUDecomp entry lists "generic failure". Results
   unchanged.
+* Near-collinear covariates (#175): when the condition number of W'W (unit-length
+  columns) is above 1e6, the end-of-run summary (stderr and log) has one informative line
+  `## covariates: ...` that names the most collinear covariate columns. The
+  numerical-conditioning check stays "ok" up to 1e8: in high-precision tests at the
+  conditioning of #175 (about 5e7) and up to 5e9, every printed value of `-lmm 4` was
+  accurate (largest relative error 1.3e-5, in `p_lrt` at 5.6e9). Results unchanged.
 
 ## ChangeLog v1.0.0
 

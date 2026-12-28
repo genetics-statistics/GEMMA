@@ -35,7 +35,9 @@
 //                       digits: covariates nearly collinear (condition number of W'W with
 //                       unit-length columns above COND_MAX) or the phenotype nearly in their
 //                       span (y'y / y'P_W y above COND_MAX, e.g. a large mean and a small
-//                       spread): every result of the fit (null lambda, SNPs) flagged
+//                       spread): every result of the fit (null lambda, SNPs) flagged.
+//                       Above COND_INFO (still ok) one informative line (stderr and log)
+//                       names the most collinear covariate columns (#175)
 //
 // The end of the run prints a summary on stderr and in the log, e.g.
 //   ## checks: 99,912 SNPs; ok 99,800; flagged 110 (lambda at l_max: 108, p = 0: 2); failed 2
@@ -60,6 +62,7 @@ enum CheckStatus { CHECK_OK = 0, CHECK_FLAGGED = 1, CHECK_FAILED = 2 };
 const double EIG_NEG_RTOL = 1e-6; // eigenvalue below -1e-6 x largest: flagged
 const double LAMBDA_RTOL = 1e-5;  // the lambda optimiser's relative tolerance
 const double COND_MAX = 1e8;      // digits lost in the projections: 8 of 16
+const double COND_INFO = 1e6;     // above: an informative line names the columns (#175)
 
 const char *check_status_name(CheckStatus s);
 
