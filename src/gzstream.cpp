@@ -30,6 +30,8 @@
 #include <iostream>
 #include <string.h> // for memcpy
 
+#include "gemma_memfs.h"
+
 #ifdef GZSTREAM_NAMESPACE
 namespace GZSTREAM_NAMESPACE {
 #endif
@@ -58,6 +60,15 @@ gzstreambuf *gzstreambuf::open(const char *name, int open_mode) {
     *fmodeptr++ = 'w';
   *fmodeptr++ = 'b';
   *fmodeptr = '\0';
+  // GEMMA 1.1: a name registered as an in-memory file is read from memory
+  if (mode & std::ios::in) {
+    std::shared_ptr<const gemma::TextSource> src = gemma::memfs_find(name);
+    if (src) {
+      mem = new gemma::MemReader(src);
+      opened = 1;
+      return this;
+    }
+  }
   file = gzopen(name, fmode);
   if (file == 0)
     return (gzstreambuf *)0;
@@ -69,6 +80,11 @@ gzstreambuf *gzstreambuf::close() {
   if (is_open()) {
     sync();
     opened = 0;
+    if (mem) { // GEMMA 1.1: in-memory file
+      delete mem;
+      mem = 0;
+      return this;
+    }
     if (gzclose(file) == Z_OK)
       return this;
   }
@@ -87,7 +103,8 @@ int gzstreambuf::underflow() { // used for input buffer only
     n_putback = 4;
   memcpy(buffer + (4 - n_putback), gptr() - n_putback, n_putback);
 
-  int num = gzread(file, buffer + 4, bufferSize - 4);
+  int num = mem ? (int)mem->read(buffer + 4, bufferSize - 4) // GEMMA 1.1
+              : gzread(file, buffer + 4, bufferSize - 4);
   if (num <= 0) // ERROR or EOF
     return EOF;
 

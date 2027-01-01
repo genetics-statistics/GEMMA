@@ -264,9 +264,11 @@ inline void __enforce_fail(const char *__assertion, const char *__file,
        : __enforce_fail(gsl_strerror(COMBINE(res, __LINE__)), __FILE__,         \
                         __LINE__, __SHOW_FUNC))
 
+// (1.1: or a registered in-memory file, gemma_memfs.h)
+namespace gemma { bool memfs_exists(const std::string &name); }
 #define enforce_fexists(fn, msg)                                               \
   if (!fn.empty())                                                             \
-    enforce_msg(stat(fn.c_str(), &fileInfo) == 0,                              \
+    enforce_msg(gemma::memfs_exists(fn) || stat(fn.c_str(), &fileInfo) == 0,   \
                 ((std::string("cannot ") + msg + " '" + fn + "' (" +           \
                   __STRING(fn) + "): " + strerror(errno)).c_str()));
 

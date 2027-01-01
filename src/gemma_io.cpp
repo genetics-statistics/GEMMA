@@ -54,6 +54,7 @@
 #include "geno_reader.h"
 #include "lapack.h"
 #include "mathfunc.h"
+#include "gemma_memfs.h"
 #include "gemma_error.h"
 
 using namespace std;
@@ -353,7 +354,7 @@ bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps) {
 // Read log file.
 bool ReadFile_log(const string &file_log, double &pheno_mean) {
   debug_msg("ReadFile_log");
-  ifstream infile(file_log.c_str(), ifstream::in);
+  gemma::itextstream infile(file_log.c_str(), ifstream::in); // or in memory (1.1)
   if (!infile) {
     gemma::out() << "error! fail to open log file: " << file_log << endl;
     return false;
@@ -577,7 +578,7 @@ bool ReadFile_cvt(const string &file_cvt, vector<int> &indicator_cvt,
   debug_msg("entered");
   indicator_cvt.clear();
 
-  ifstream infile(file_cvt.c_str(), ifstream::in);
+  gemma::itextstream infile(file_cvt.c_str(), ifstream::in); // or in memory (1.1)
   if (!infile) {
     gemma::out() << "error! fail to open covariates file: " << file_cvt << endl;
     return false;
@@ -2731,7 +2732,7 @@ bool ReadFile_est(const string &file_est, const vector<size_t> &est_column,
   debug_msg("entered");
   mapRS2est.clear();
 
-  ifstream infile(file_est.c_str(), ifstream::in);
+  gemma::itextstream infile(file_est.c_str(), ifstream::in); // or in memory (1.1)
   if (!infile) {
     gemma::out() << "error opening estimated parameter file: " << file_est << endl;
     return false;
