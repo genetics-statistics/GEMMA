@@ -32,12 +32,25 @@ void set_print_errors(bool on) { print_errors_ = on; }
 bool print_errors() { return print_errors_; }
 void reset_error_state() { error_printed_ = false; }
 
-void stop(const std::string &text, int exit_code, bool debug_signal) {
+static thread_local int defer_print_ = 0;
+DeferErrorPrint::DeferErrorPrint() { ++defer_print_; }
+DeferErrorPrint::~DeferErrorPrint() { --defer_print_; }
+bool error_print_deferred() { return defer_print_ > 0; }
+
+void print_error_once(const std::string &text) {
   if (print_errors_ && !error_printed_.exchange(true)) {
     std::cerr << text;
     std::cerr.flush();
   }
-  if (debug_signal && is_debug_mode())
+}
+
+void stop(const std::string &text, int exit_code, bool debug_signal) {
+  const bool debug_stop = debug_signal && is_debug_mode();
+  // In a ParallelErrors worker the text is printed by rethrow() (the error of the
+  // lowest failing index), except with -debug, which stops here for gdb.
+  if (!error_print_deferred() || debug_stop)
+    print_error_once(text);
+  if (debug_stop)
     std::raise(SIGINT); // keep the stack trace for gdb
   throw Error(text, exit_code);
 }
