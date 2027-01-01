@@ -10,8 +10,9 @@ error paths (captured separately from stdout) as they were before the change:
 - -predict with nobody to predict (#254);
 - a null model that cannot be fitted (#275).
 
-Only the source line number in "(GEMMA source <file> line <n>, ...)" and the first
-stdout line (version and date) are normalised.
+Only the source line number in "(GEMMA source <file> line <n>, ...)", the first
+stdout line (version and date) and the source position that debug builds append to
+warnings are normalised.
 """
 import os
 import re
@@ -23,9 +24,12 @@ from test_308_failed_fit import make_fileset
 
 HEADER = re.compile(r'^GEMMA \S+ \(\d{4}-\d\d-\d\d\) by .*$', re.M)
 SOURCE_LINE = re.compile(r'(\(GEMMA source \S+ line )\d+')
+# debug builds (no NDEBUG, e.g. the sanitizer builds) add the source position to warnings
+WARNING_POSITION = re.compile(r' in \S+ at line \d+ in \w+$', re.M)
 
 
 def normalise(text):
+    text = WARNING_POSITION.sub('', text)
     return SOURCE_LINE.sub(r'\g<1>N', HEADER.sub('GEMMA <version>', text))
 
 
