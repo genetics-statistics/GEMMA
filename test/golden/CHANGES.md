@@ -4,6 +4,27 @@ Each entry: case ids, issue number, what changed and why, Xiang's approval (PR l
 
 (none yet)
 
+## BVSR (-bslmm 1/3 -rmin 1 -rmax 1): defined start values (1.1, needs-xiang)
+
+- No golden case changes: the golden set has no BVSR case (golden 67/67 unchanged,
+  byte comparison with the previous head: 0 differing files). The change is covered by
+  `test/regression/test_bslmm_start_values.py`.
+- BVSR fits no null linear mixed model, so `pve_null`, `pve_se_null`, `trace_G` and
+  the null-model log-likelihoods were never set (and not initialised). MCMC started
+  from `h = pve_null`, i.e. memory garbage (6.95e-310 in a 1.1-dev build, 1.26e-321 in
+  v0.98.5, 0 in the 1.0.0 static release), and `rho = PVE_LM / h` was `-nan` on some
+  builds (the `rho` column of `.hyp.txt`), 1 on others. Present in v0.98.5, 1.0.0 and
+  1.0.1 (same code).
+- Now: these values are initialised (`nan`, `trace_G` 0), so BVSR starts from the
+  fallbacks `InitialMCMC` already has for "no null model": `h = 0.1` (then clamped to
+  `-hmin`/`-hmax`), `sigma_a2` without `trace_G`, `rho = 1`. The `rho` column is 1 in
+  every draw. The BVSR log prints `nan` for the REMLE/MLE log-likelihood, pve and
+  se(pve) of the null model (as for vg/ve, decision 12).
+- Output change: BVSR chains differ from v0.98.5's (which effectively started at
+  h ~ 0); they equal those of builds that happened to read 0 (the 1.0.0 static release).
+  BSLMM with rho not fixed at 1, `-bslmm 2`, LMM and all other analyses are unchanged.
+- Approval: Xiang, REPLY_gemma_v14_1 decision 6 (fix as its own `needs-xiang` PR).
+
 ## lmm4_bxd_widv, mvlmm4_mouse_2tr_widv: new cases (v10a A5, -widv fix, needs-xiang)
 
 - New references (no earlier ones): `-lmm 4` on BXD with covariates and residual weights
