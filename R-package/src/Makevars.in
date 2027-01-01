@@ -1,0 +1,7 @@
+# GEMMA's C++ sources (copied here by `make rpkg` in the GEMMA repository) and the R
+# interface. GEMMA_NO_STDIO: all messages go through R (Rprintf/REprintf).
+# GEMMA_CBLAS_SHIM: CBLAS on top of R's BLAS (src/cblas_shim.cpp); every other CBLAS
+# function comes from GSL's gslcblas (in the GSL libraries).
+PKG_CPPFLAGS = @GSL_CFLAGS@ -I. -DGEMMA_NO_STDIO -DGEMMA_CBLAS_SHIM -DHAVE_INLINE -DNDEBUG
+PKG_CXXFLAGS = $(SHLIB_OPENMP_CXXFLAGS)
+PKG_LIBS = $(SHLIB_OPENMP_CXXFLAGS) @GSL_LIBS@ -lz $(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS)

@@ -232,7 +232,7 @@ endif
 
 profile: LIBS += -Wl,--no-as-needed -lprofiler -Wl,--as-needed
 
-.PHONY: all test golden-check regression-check bench ruby-check oracle-check
+.PHONY: all test golden-check regression-check bench ruby-check oracle-check rpkg rpkg-stage
 
 OUTPUT = $(BIN_DIR)/gemma
 
@@ -296,6 +296,25 @@ $(UNITTEST_OBJS): CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
 
 ./bin/unittests-gemma: $(UNITTEST_OBJS) $(OBJS)
 	$(CPP) $(CPPFLAGS) $(UNITTEST_OBJS) $(filter-out src/main.o, $(OBJS)) $(LIBS) -o ./bin/unittests-gemma
+
+# R package (R-package/, 1.1): a self-contained source package with GEMMA's sources
+# copied into its src/ (like xgboost and lightgbm). `make rpkg-stage` writes the
+# package directory build/rpkg/gemma (also what CI publishes to the r-package branch
+# for R-universe); `make rpkg` then runs R CMD build there and writes
+# build/rpkg/gemma_<version>.tar.gz. RPKG_BUILD_FLAGS are passed to R CMD build
+# (e.g. --no-build-vignettes). Install with R CMD INSTALL build/rpkg/gemma_*.tar.gz.
+R ?= R
+RPKG_STAGE = build/rpkg
+RPKG_BUILD_FLAGS =
+rpkg-stage: ./src/version.h
+	rm -rf $(RPKG_STAGE)
+	mkdir -p $(RPKG_STAGE)
+	cp -R R-package $(RPKG_STAGE)/gemma
+	rm -rf $(RPKG_STAGE)/gemma/src/Makevars $(RPKG_STAGE)/gemma/src/*.o $(RPKG_STAGE)/gemma/src/*.so
+	cp $(filter-out src/main.cpp,$(SOURCES)) src/*.h $(RPKG_STAGE)/gemma/src/
+
+rpkg: rpkg-stage
+	cd $(RPKG_STAGE) && $(R) CMD build $(RPKG_BUILD_FLAGS) gemma
 
 unittests: all ./bin/unittests-gemma
 	./bin/unittests-gemma

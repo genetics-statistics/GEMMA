@@ -1,0 +1,79 @@
+# R package for R-universe (1.1): on every push to master (and on version tags on
+# master), stage the self-contained package directory with `make rpkg-stage` and
+# commit it to the orphan branch `r-package` of this repository. R-universe builds
+# the package from that branch (registry entry: package "gemma", url of this
+# repository, branch "r-package"). Only master content is published; pull requests
+# never run this workflow.
+name: R-universe branch
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: r-universe-branch
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'genetics-statistics/GEMMA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Only master content
+        run: |
+          git fetch -q origin master
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::$GITHUB_REF ($GITHUB_SHA) is not on master; nothing published"; exit 1
+          fi
+
+      - name: Stage the package directory (make rpkg-stage)
+        run: |
+          make rpkg-stage
+          if grep -rq XIANG_TO_FILL build/rpkg/gemma/DESCRIPTION build/rpkg/gemma/man; then
+            echo "::error::DESCRIPTION or man/gemma-package.Rd still has the placeholder maintainer e-mail"; exit 1
+          fi
+
+      - name: Commit to the r-package branch
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          W="$RUNNER_TEMP/r-package"
+          if git fetch -q origin r-package 2>/dev/null; then
+            git worktree add -q -B r-package "$W" FETCH_HEAD
+          else
+            git worktree add -q --detach "$W"
+            git -C "$W" checkout -q --orphan r-package
+          fi
+          find "$W" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R build/rpkg/gemma/. "$W/"
+          cd "$W"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "package unchanged"
+          else
+            git commit -q -m "gemma R package from ${GITHUB_SHA::7} (${REF_NAME})"
+          fi
+          if [ "$REF_TYPE" = tag ]; then
+            # a tag publishes a tag on the package commit; the branch follows master only
+            git tag -f "r-package-$REF_NAME"
+            git push -f origin "r-package-$REF_NAME"
+            if [ "$GITHUB_SHA" = "$(git -C "$GITHUB_WORKSPACE" rev-parse origin/master)" ]; then
+              git push origin HEAD:r-package
+            fi
+          else
+            git push origin HEAD:r-package
+          fi

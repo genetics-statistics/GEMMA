@@ -1,0 +1,43 @@
+Package: gemma
+Type: Package
+Title: Genome-Wide Efficient Mixed Model Association
+Version: 1.1.0.9000
+Authors@R: c(
+    person("Xiang", "Zhou", email = "xiang.zhou.email@gmail.com",
+           role = c("aut", "cre", "cph")),
+    person("Pjotr", "Prins", role = c("ctb", "cph")),
+    person("Peter", "Carbonetto", role = c("ctb", "cph")),
+    person("Danny", "Arends", role = "ctb"),
+    person("Joshua", "Randall", role = "ctb"),
+    person("Artyom", "Bologov", role = "ctb"),
+    person("Dylan", "Aïssi", role = "ctb"),
+    person("Efraim", "Flashner", role = "ctb"),
+    person("Ethan", "Bass", role = "ctb"),
+    person("Jeffrey", "Ross-Ibarra", role = "ctb"),
+    person("Prasun", "Anand", role = "ctb"),
+    person("Deepak", "Bandyopadhyay", role = "cph",
+           comment = "gzstream, see inst/COPYRIGHTS"),
+    person("Lutz", "Kettner", role = "cph",
+           comment = "gzstream, see inst/COPYRIGHTS"))
+Description: Linear mixed models and Bayesian sparse linear mixed models for
+    genome-wide association studies and polygenic modelling, computed by the
+    C++ code of the 'GEMMA' software: relatedness matrices, univariate linear
+    mixed model association tests (Wald, likelihood ratio and score tests;
+    leave-one-chromosome-out), Bayesian sparse linear mixed models with
+    Markov chain Monte Carlo (hyperparameters such as PVE and PGE, per-SNP
+    effects and posterior inclusion probabilities, prediction). Genotypes and
+    phenotypes are R matrices and vectors or 'PLINK' and 'BIMBAM' files.
+    Methods: Zhou and Stephens (2012) <doi:10.1038/ng.2310>; Zhou,
+    Carbonetto and Stephens (2013) <doi:10.1371/journal.pgen.1003264>.
+License: GPL-3
+URL: https://github.com/genetics-statistics/GEMMA
+BugReports: https://github.com/genetics-statistics/GEMMA/issues
+Depends: R (>= 4.0)
+Imports: Rcpp, coda, graphics, stats, utils
+LinkingTo: Rcpp
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown
+VignetteBuilder: knitr
+SystemRequirements: GNU GSL (>= 2.0), zlib
+Encoding: UTF-8
+Config/testthat/edition: 3
+RoxygenNote: 7.3.2
