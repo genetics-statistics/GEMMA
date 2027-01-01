@@ -170,9 +170,20 @@ Goal: substantially faster on realistic data, with identical results.
 - [ ] #163 `-qnorm` rank-based inverse-normal transform (off by default).
 - [ ] #156 per-environment MAF filter for `-gxe` (off by default).
 - [ ] **[X]** PR #269: Claude Code summarises the math, rebases and tests it; Xiang decides.
-- [ ] **R and Python wrappers** (`wrappers/R`, `wrappers/python`): locate the `gemma`
-      binary, build the command from function arguments, run it, return data frames.
-      Functions: kinship, lmm, mvlmm, bslmm, vc. Tests on example data. **[X]** package names.
+- [x] **R package** (`R-package/`, 1.1; replaces the binary-wrapper plan, Xiang
+      2027-01-01): compiles GEMMA's C++ via Rcpp on a library layer (errors as
+      exceptions, one logging sink, in-memory inputs, results as data, in-process run
+      API, CBLAS shim over R's BLAS). Functions: kinship, lmm (LOCO), bslmm (chains,
+      R-hat), predict. GitHub + R-universe first (CI publishes the `r-package`
+      branch), CRAN later. Decided (Xiang, 2027-01-02): name `gemma`; functions
+      `gemma_kinship()`, `gemma_lmm()`, `gemma_bslmm()`, `predict()`, `gemma_geno()`;
+      R >= 4.0 (CI job on R 4.0); Xiang is maintainer (`aut, cre, cph`).
+- [ ] R package: `gemma_vc()`, mvLMM; interrupting a run; numeric genotype source
+      (no text round trip); pgen support.
+- [ ] **Python module** (pybind11, same functions as the R package; numpy in, pandas
+      out; Bioconda/conda-forge first, PyPI wheels later). After the R package; design
+      note in the v14 return. PyPI's `gemma` is Google DeepMind's Gemma LLM library, so
+      the Python package needs another name (e.g. `gemma-gwas`).
 
 ## Phase 5: Documentation and issue closure
 
@@ -222,6 +233,15 @@ Goal: substantially faster on realistic data, with identical results.
       (1) done in 1.0.1: the null-model warnings come right after the null fit, a
       phenotype with near-zero Ve is named (#243), and an error in the per-SNP tests names
       that stage and points to the FAQ (#288). (2) stays open.
+- [ ] **1.2 research: λ range of the BSLMM proposal LRTs** (Xiang, 2027-01-03: keep as is
+      for now). BSLMM ranks SNPs for its γ proposals with per-SNP LRTs (`MatrixCalcLR`),
+      and passes its h range as their λ range (`bslmm.cpp` `CopyFromParam`:
+      `l_min = h_min`, `l_max = h_max`, since 0.95alpha). With the default h range [0, 1]
+      the λ grid starts at 0, later grid points are `nan`, and `CalcLambda` falls back to
+      the better of λ = 0 and λ = 1. Study whether the LMM's λ range (1e-5 to 1e5) gives
+      better proposals (mixing, R-hat, effective sample size) on the example and simulated
+      data. Any change alters every BSLMM chain, so it needs Xiang and new golden
+      references.
 - [ ] Numerical conditioning of the LMM projections (found by the v09 high-precision tests):
       a phenotype with a large mean (y + 1e6) or nearly collinear covariates loses ~12 of 16
       digits in `CalcPab` (errors of 1e-2 in lambda and p). 1.0 flags these fits (output
@@ -240,6 +260,6 @@ Goal: substantially faster on realistic data, with identical results.
 | Phase 0 | Enable Discussions and branch protection; optionally turn on low-risk auto-merge in `CLAUDE.md` |
 | Phase 1 | Approve deliberate output changes (#308, #309); review #94 findings |
 | Phase 3 | Any mvLMM optimiser change |
-| Phase 4 | New-format CLI design; LOCO design; #292; PR #269; wrapper package names |
+| Phase 4 | New-format CLI design; LOCO design; #292; PR #269; R package name (v14) |
 | Phase 5 | Reply batch for support issues |
 | Phase 6 | Tag the release |
