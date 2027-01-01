@@ -936,9 +936,9 @@ void PARAM::CheckParam(void) {
   gsl_r = gsl_rng_alloc(T);
 
   if (is_debug_mode()) {
-    printf ("GSL random generator type: %s; ", gsl_rng_name (gsl_r));
-    printf ("seed = %lu (option %li); ", gsl_rng_default_seed, randseed);
-    printf ("first value = %lu\n", gsl_rng_get (gsl_r));
+    gemma::out() << "GSL random generator type: " << gsl_rng_name(gsl_r) << "; ";
+    gemma::out() << "seed = " << gsl_rng_default_seed << " (option " << randseed << "); ";
+    gemma::out() << "first value = " << gsl_rng_get(gsl_r) << "\n";
   }
 
   if (flag != 1 && a_mode != 15 && a_mode != 27 && a_mode != 28 &&
