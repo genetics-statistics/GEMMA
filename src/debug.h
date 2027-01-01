@@ -27,6 +27,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 #include <csignal>
 #include <string>
 
@@ -62,6 +63,9 @@ bool is_legacy_mode();
 // Collinear covariates found by the pre-flight check ("column 2 is a linear combination
 // of column(s) 4"; empty if none), for the error when W'W cannot be inverted (v09).
 void set_covariate_rank_note(const std::string &note);
+// Library layer (1.1): modes, warnings, parser position and error counts back to their
+// start values (before each in-process run).
+void debug_reset_run_state();
 const std::string &covariate_rank_note();
 
 // Numerical failures in per-SNP tests (#275, #274). Inside a GslSnpScope a GSL
@@ -159,6 +163,8 @@ void do_validate_K(const gsl_matrix *K, const char*__pretty_func, const char *__
 void record_warning(const std::string &msg);
 size_t warning_count();
 void write_warning_summary(std::ostream &out, bool log_format);
+// distinct warnings of the run with their counts, "<text> (<n> time(s))" (library, 1.1)
+std::vector<std::string> warning_messages();
 
 #define warning_at_msg(__file,__line,msg) do { std::ostringstream w__; w__ << msg; \
     gemma::err() << "**** WARNING: " << w__.str() << " in " << __file << " at line " << __line << endl; \

@@ -118,6 +118,9 @@ public:
   set<size_t> catd_col;
 };
 
+// Library layer (1.1): per-run state of param.cpp back to its start value
+void param_reset_run_state();
+
 class PARAM {
 public:
   // IO-related parameters
