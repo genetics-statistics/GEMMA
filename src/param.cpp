@@ -47,6 +47,7 @@
 #include "lmm.h" // LMM_BATCH_SIZE
 #include "fastblas.h"
 #include "gemma_error.h"
+#include "gemma_log.h"
 
 using namespace std;
 
@@ -118,7 +119,7 @@ void trim_individuals(vector<int> &idvs, size_t ni_max) {
     }
     if (count != idvs.size()) {
       if (is_debug_mode())
-        cout << "**** TEST MODE: trim individuals from " << idvs.size()
+        gemma::out() << "**** TEST MODE: trim individuals from " << idvs.size()
              << " to " << count << endl;
       idvs.resize(count);
     }
@@ -460,7 +461,7 @@ void PARAM::ReadFiles(void) {
 
     igzstream infile(file_mgeno.c_str(), igzstream::in);
     if (!infile) {
-      cout << "error! fail to open mgeno file: " << file_mgeno << endl;
+      gemma::out() << "error! fail to open mgeno file: " << file_mgeno << endl;
       error = true;
       return;
     }
@@ -580,7 +581,7 @@ void PARAM::CheckParam(void) {
 
   // Check parameters.
   if (k_mode != 1 && k_mode != 2) {
-    cout << "error! unknown kinship/relatedness input mode: " << k_mode << endl;
+    gemma::out() << "error! unknown kinship/relatedness input mode: " << k_mode << endl;
     error = true;
   }
   if (a_mode != 1 && a_mode != 2 && a_mode != 3 && a_mode != 4 && a_mode != 5 &&
@@ -592,116 +593,116 @@ void PARAM::CheckParam(void) {
       a_mode != 52 && a_mode != 53 && a_mode != 54 && a_mode != 61 &&
       a_mode != 62 && a_mode != 63 && a_mode != 66 && a_mode != 67 &&
       a_mode != 71) {
-    cout << "error! unknown analysis mode: " << a_mode
+    gemma::out() << "error! unknown analysis mode: " << a_mode
          << ". make sure -gk or -eigen or -lmm or -bslmm -predict or "
          << "-calccov is specified correctly." << endl;
     error = true;
   }
   if (a_mode == M_LMM9 && p_column.size() > 1) {
     // there is no multivariate version of -lmm 9 (#255)
-    cout << "error! -lmm 9 is not available with more than one phenotype "
+    gemma::out() << "error! -lmm 9 is not available with more than one phenotype "
          << "(multivariate LMM, -n with " << p_column.size() << " columns); "
          << "use -lmm 1, 2, 3 or 4." << endl;
     error = true;
   }
   if (miss_level > 1) {
-    cout << "error! missing level needs to be between 0 and 1. "
+    gemma::out() << "error! missing level needs to be between 0 and 1. "
          << "current value = " << miss_level << endl;
     error = true;
   }
   if (maf_level > 0.5) {
-    cout << "error! maf level needs to be between 0 and 0.5. "
+    gemma::out() << "error! maf level needs to be between 0 and 0.5. "
          << "current value = " << maf_level << endl;
     error = true;
   }
   if (hwe_level > 1) {
-    cout << "error! hwe level needs to be between 0 and 1. "
+    gemma::out() << "error! hwe level needs to be between 0 and 1. "
          << "current value = " << hwe_level << endl;
     error = true;
   }
   if (r2_level > 1) {
-    cout << "error! r2 level needs to be between 0 and 1. "
+    gemma::out() << "error! r2 level needs to be between 0 and 1. "
          << "current value = " << r2_level << endl;
     error = true;
   }
 
   if (l_max < l_min) {
-    cout << "error! maximum lambda value must be larger than the "
+    gemma::out() << "error! maximum lambda value must be larger than the "
          << "minimal value. current values = " << l_max << " and " << l_min
          << endl;
     error = true;
   }
   if (h_max < h_min) {
-    cout << "error! maximum h value must be larger than the minimal "
+    gemma::out() << "error! maximum h value must be larger than the minimal "
          << "value. current values = " << h_max << " and " << h_min << endl;
     error = true;
   }
   if (s_max < s_min) {
-    cout << "error! maximum s value must be larger than the minimal "
+    gemma::out() << "error! maximum s value must be larger than the minimal "
          << "value. current values = " << s_max << " and " << s_min << endl;
     error = true;
   }
   if (rho_max < rho_min) {
-    cout << "error! maximum rho value must be larger than the"
+    gemma::out() << "error! maximum rho value must be larger than the"
          << "minimal value. current values = " << rho_max << " and " << rho_min
          << endl;
     error = true;
   }
   if (logp_max < logp_min) {
-    cout << "error! maximum logp value must be larger than the "
+    gemma::out() << "error! maximum logp value must be larger than the "
          << "minimal value. current values = " << logp_max / log(10) << " and "
          << logp_min / log(10) << endl;
     error = true;
   }
 
   if (h_max > 1) {
-    cout << "error! h values must be bewtween 0 and 1. current "
+    gemma::out() << "error! h values must be bewtween 0 and 1. current "
          << "values = " << h_max << " and " << h_min << endl;
     error = true;
   }
   if (rho_max > 1) {
-    cout << "error! rho values must be between 0 and 1. current "
+    gemma::out() << "error! rho values must be between 0 and 1. current "
          << "values = " << rho_max << " and " << rho_min << endl;
     error = true;
   }
   if (logp_max > 0) {
-    cout << "error! maximum logp value must be smaller than 0. "
+    gemma::out() << "error! maximum logp value must be smaller than 0. "
          << "current values = " << logp_max / log(10) << " and "
          << logp_min / log(10) << endl;
     error = true;
   }
   if (l_max < l_min) {
-    cout << "error! maximum lambda value must be larger than the "
+    gemma::out() << "error! maximum lambda value must be larger than the "
          << "minimal value. current values = " << l_max << " and " << l_min
          << endl;
     error = true;
   }
 
   if (h_scale > 1.0) {
-    cout << "error! hscale value must be between 0 and 1. "
+    gemma::out() << "error! hscale value must be between 0 and 1. "
          << "current value = " << h_scale << endl;
     error = true;
   }
   if (rho_scale > 1.0) {
-    cout << "error! rscale value must be between 0 and 1. "
+    gemma::out() << "error! rscale value must be between 0 and 1. "
          << "current value = " << rho_scale << endl;
     error = true;
   }
   if (logp_scale > 1.0) {
-    cout << "error! pscale value must be between 0 and 1. "
+    gemma::out() << "error! pscale value must be between 0 and 1. "
          << "current value = " << logp_scale << endl;
     error = true;
   }
 
   if (rho_max == 1 && rho_min == 1 && a_mode == 12) {
-    cout << "error! ridge regression does not support a rho "
+    gemma::out() << "error! ridge regression does not support a rho "
          << "parameter. current values = " << rho_max << " and " << rho_min
          << endl;
     error = true;
   }
 
   if (window_cm < 0) {
-    cout << "error! windowcm values must be non-negative. "
+    gemma::out() << "error! windowcm values must be non-negative. "
          << "current values = " << window_cm << endl;
     error = true;
   }
@@ -718,7 +719,7 @@ void PARAM::CheckParam(void) {
     for (size_t i = 0; i < p_column.size(); i++) {
       for (size_t j = 0; j < i; j++) {
         if (p_column[i] == p_column[j]) {
-          cout << "error! identical phenotype "
+          gemma::out() << "error! identical phenotype "
                << "columns: " << p_column[i] << endl;
           error = true;
         }
@@ -747,18 +748,18 @@ void PARAM::CheckParam(void) {
   // multiple phenotypes and no gene expression files.
   if (n_ph > 1 && a_mode != 1 && a_mode != 2 && a_mode != 3 && a_mode != 4 &&
       a_mode != 9 && a_mode != 43) {
-    cout << "error! the current analysis mode " << a_mode
+    gemma::out() << "error! the current analysis mode " << a_mode
          << " can not deal with multiple phenotypes." << endl;
     error = true;
   }
   if (n_ph > 1 && !file_gene.empty()) {
-    cout << "error! multiple phenotype analysis option not "
+    gemma::out() << "error! multiple phenotype analysis option not "
          << "allowed with gene expression files. " << endl;
     error = true;
   }
 
   if (p_nr > 1) {
-    cout << "error! pnr value must be between 0 and 1. current value = " << p_nr
+    gemma::out() << "error! pnr value must be between 0 and 1. current value = " << p_nr
          << endl;
     error = true;
   }
@@ -779,12 +780,12 @@ void PARAM::CheckParam(void) {
   }
 
   if (est_column.size() != 4) {
-    cout << "error! -en not followed by four numbers. current number = "
+    gemma::out() << "error! -en not followed by four numbers. current number = "
          << est_column.size() << endl;
     error = true;
   }
   if (est_column[0] == 0) {
-    cout << "error! -en rs column can not be zero. current number = "
+    gemma::out() << "error! -en rs column can not be zero. current number = "
          << est_column.size() << endl;
     error = true;
   }
@@ -793,17 +794,17 @@ void PARAM::CheckParam(void) {
   if (!file_bfile.empty()) {
     str = file_bfile + ".bim";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .bim file: " << str << endl;
+      gemma::out() << "error! fail to open .bim file: " << str << endl;
       error = true;
     }
     str = file_bfile + ".bed";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .bed file: " << str << endl;
+      gemma::out() << "error! fail to open .bed file: " << str << endl;
       error = true;
     }
     str = file_bfile + ".fam";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .fam file: " << str << endl;
+      gemma::out() << "error! fail to open .fam file: " << str << endl;
       error = true;
     }
   }
@@ -811,61 +812,61 @@ void PARAM::CheckParam(void) {
   if ((!file_geno.empty() || !file_gene.empty())) {
     str = file_pheno;
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open phenotype file: " << str << endl;
+      gemma::out() << "error! fail to open phenotype file: " << str << endl;
       error = true;
     }
   }
 
   str = file_geno;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open mean genotype file: " << str << endl;
+    gemma::out() << "error! fail to open mean genotype file: " << str << endl;
     error = true;
   }
 
   str = file_gene;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open gene expression file: " << str << endl;
+    gemma::out() << "error! fail to open gene expression file: " << str << endl;
     error = true;
   }
 
   str = file_cat;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open category file: " << str << endl;
+    gemma::out() << "error! fail to open category file: " << str << endl;
     error = true;
   }
 
   str = file_mcat;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open mcategory file: " << str << endl;
+    gemma::out() << "error! fail to open mcategory file: " << str << endl;
     error = true;
   }
 
   str = file_beta;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open beta file: " << str << endl;
+    gemma::out() << "error! fail to open beta file: " << str << endl;
     error = true;
   }
 
   str = file_cor;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open correlation file: " << str << endl;
+    gemma::out() << "error! fail to open correlation file: " << str << endl;
     error = true;
   }
 
   if (!file_study.empty()) {
     str = file_study + ".Vq.txt";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .Vq.txt file: " << str << endl;
+      gemma::out() << "error! fail to open .Vq.txt file: " << str << endl;
       error = true;
     }
     str = file_study + ".q.txt";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .q.txt file: " << str << endl;
+      gemma::out() << "error! fail to open .q.txt file: " << str << endl;
       error = true;
     }
     str = file_study + ".size.txt";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .size.txt file: " << str << endl;
+      gemma::out() << "error! fail to open .size.txt file: " << str << endl;
       error = true;
     }
   }
@@ -873,37 +874,37 @@ void PARAM::CheckParam(void) {
   if (!file_ref.empty()) {
     str = file_ref + ".S.txt";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .S.txt file: " << str << endl;
+      gemma::out() << "error! fail to open .S.txt file: " << str << endl;
       error = true;
     }
     str = file_ref + ".size.txt";
     if (stat(str.c_str(), &fileInfo) == -1) {
-      cout << "error! fail to open .size.txt file: " << str << endl;
+      gemma::out() << "error! fail to open .size.txt file: " << str << endl;
       error = true;
     }
   }
 
   str = file_mstudy;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open mstudy file: " << str << endl;
+    gemma::out() << "error! fail to open mstudy file: " << str << endl;
     error = true;
   }
 
   str = file_mref;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open mref file: " << str << endl;
+    gemma::out() << "error! fail to open mref file: " << str << endl;
     error = true;
   }
 
   str = file_mgeno;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open mgeno file: " << str << endl;
+    gemma::out() << "error! fail to open mgeno file: " << str << endl;
     error = true;
   }
 
   str = file_mbfile;
   if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
-    cout << "error! fail to open mbfile file: " << str << endl;
+    gemma::out() << "error! fail to open mbfile file: " << str << endl;
     error = true;
   }
 
@@ -943,13 +944,13 @@ void PARAM::CheckParam(void) {
   if (flag != 1 && a_mode != 15 && a_mode != 27 && a_mode != 28 &&
       a_mode != 43 && a_mode != 5 && a_mode != 61 && a_mode != 62 &&
       a_mode != 63 && a_mode != 66 && a_mode != 67) {
-    cout << "error! either plink binary files, or bimbam mean"
+    gemma::out() << "error! either plink binary files, or bimbam mean"
          << "genotype files, or gene expression files are required." << endl;
     error = true;
   }
 
   if (file_pheno.empty() && (a_mode == 43 || a_mode == 5)) {
-    cout << "error! phenotype file is required." << endl;
+    gemma::out() << "error! phenotype file is required." << endl;
     error = true;
   }
 
@@ -957,18 +958,18 @@ void PARAM::CheckParam(void) {
     if (!file_beta.empty()) {
       if (file_mbfile.empty() && file_bfile.empty() && file_mgeno.empty() &&
           file_geno.empty() && file_mref.empty() && file_ref.empty()) {
-        cout << "error! missing genotype file or ref/mref file." << endl;
+        gemma::out() << "error! missing genotype file or ref/mref file." << endl;
         error = true;
       }
     } else if (!file_pheno.empty()) {
       if (file_kin.empty() && (file_ku.empty() || file_kd.empty()) &&
           file_mk.empty()) {
-        cout << "error! missing relatedness file. " << endl;
+        gemma::out() << "error! missing relatedness file. " << endl;
         error = true;
       }
     } else if ((file_mstudy.empty() && file_study.empty()) ||
                (file_mref.empty() && file_ref.empty())) {
-      cout << "error! either beta file, or phenotype files or "
+      gemma::out() << "error! either beta file, or phenotype files or "
            << "study/ref mstudy/mref files are required." << endl;
       error = true;
     }
@@ -977,11 +978,11 @@ void PARAM::CheckParam(void) {
   if (a_mode == 63) {
     if (file_kin.empty() && (file_ku.empty() || file_kd.empty()) &&
         file_mk.empty()) {
-      cout << "error! missing relatedness file. " << endl;
+      gemma::out() << "error! missing relatedness file. " << endl;
       error = true;
     }
     if (file_pheno.empty()) {
-      cout << "error! missing phenotype file." << endl;
+      gemma::out() << "error! missing phenotype file." << endl;
       error = true;
     }
   }
@@ -989,24 +990,24 @@ void PARAM::CheckParam(void) {
   if (a_mode == 66 || a_mode == 67) {
     if (file_beta.empty() || (file_mbfile.empty() && file_bfile.empty() &&
                               file_mgeno.empty() && file_geno.empty())) {
-      cout << "error! missing beta file or genotype file." << endl;
+      gemma::out() << "error! missing beta file or genotype file." << endl;
       error = true;
     }
   }
 
   if (!file_epm.empty() && file_bfile.empty() && file_geno.empty()) {
-    cout << "error! estimated parameter file also requires genotype "
+    gemma::out() << "error! estimated parameter file also requires genotype "
          << "file." << endl;
     error = true;
   }
   if (!file_ebv.empty() && file_kin.empty()) {
-    cout << "error! estimated breeding value file also requires "
+    gemma::out() << "error! estimated breeding value file also requires "
          << "relatedness file." << endl;
     error = true;
   }
 
   if (!file_log.empty() && pheno_mean != 0) {
-    cout << "error! either log file or mu value can be provide." << endl;
+    gemma::out() << "error! either log file or mu value can be provide." << endl;
     error = true;
   }
 
@@ -1087,7 +1088,7 @@ void PARAM::CheckParam(void) {
                   "univariate fits of each phenotype");
     if (!file_gene.empty())
       gemma_fatal("-ml-contrast does not work with -gene (the gene expression track)");
-    cout << "## ML on contrasts (-ml-contrast): the directions of null(K) that the "
+    gemma::out() << "## ML on contrasts (-ml-contrast): the directions of null(K) that the "
             "covariates span are removed from the ML fits" << endl;
   }
   set_ml_contrast(ml_contrast);
@@ -1104,7 +1105,7 @@ void PARAM::CheckParam(void) {
 
   // Check if files are compatible with analysis mode.
   if (k_mode == 2 && !file_geno.empty()) {
-    cout << "error! use \"-km 1\" when using bimbam mean genotype "
+    gemma::out() << "error! use \"-km 1\" when using bimbam mean genotype "
          << "file. " << endl;
     error = true;
   }
@@ -1112,12 +1113,12 @@ void PARAM::CheckParam(void) {
   if ((a_mode == 1 || a_mode == 2 || a_mode == 3 || a_mode == 4 ||
        a_mode == 5 || a_mode == 9 || a_mode == 31) &&
       (file_kin.empty() && (file_ku.empty() || file_kd.empty())) && loco != "all") {
-    cout << "error! missing relatedness file. " << endl;
+    gemma::out() << "error! missing relatedness file. " << endl;
     error = true;
   }
 
   if ((a_mode == 43) && file_kin.empty()) {
-    cout << "error! missing relatedness file. -predict option requires "
+    gemma::out() << "error! missing relatedness file. -predict option requires "
          << "-k option to provide a relatedness file." << endl;
     error = true;
   }
@@ -1125,25 +1126,25 @@ void PARAM::CheckParam(void) {
   if ((a_mode == 11 || a_mode == 12 || a_mode == 13 || a_mode == 14 ||
        a_mode == 16) &&
       !file_cvt.empty()) {
-    cout << "error! -bslmm option does not support covariates files." << endl;
+    gemma::out() << "error! -bslmm option does not support covariates files." << endl;
     error = true;
   }
 
   if (a_mode == 41 || a_mode == 42) {
     if (!file_cvt.empty()) {
-      cout << "error! -predict option does not support "
+      gemma::out() << "error! -predict option does not support "
            << "covariates files." << endl;
       error = true;
     }
     if (file_epm.empty()) {
-      cout << "error! -predict option requires estimated "
+      gemma::out() << "error! -predict option requires estimated "
            << "parameter files." << endl;
       error = true;
     }
   }
 
   if (file_beta.empty() && (a_mode == 27 || a_mode == 28)) {
-    cout << "error! beta effects file is required." << endl;
+    gemma::out() << "error! beta effects file is required." << endl;
     error = true;
   }
 
@@ -1322,7 +1323,7 @@ void PARAM::CheckData(void) {
   }
 
   if ((a_mode == 66 || a_mode == 67) && (v_pve.size() != n_vc)) {
-    cout << "error! the number of pve estimates does not equal to "
+    gemma::out() << "error! the number of pve estimates does not equal to "
          << "the number of categories in the cat file:" << v_pve.size() << " "
          << n_vc << endl;
     error = true;
@@ -1331,21 +1332,21 @@ void PARAM::CheckData(void) {
   if ((indicator_cvt).size() != 0 &&
       (indicator_cvt).size() != (indicator_idv).size()) {
     error = true;
-    cout << "error! number of rows in the covariates file do not "
+    gemma::out() << "error! number of rows in the covariates file do not "
          << "match the number of individuals. " << indicator_cvt.size() << endl;
     return;
   }
   if ((indicator_gxe).size() != 0 &&
       (indicator_gxe).size() != (indicator_idv).size()) {
     error = true;
-    cout << "error! number of rows in the gxe file do not match the number "
+    gemma::out() << "error! number of rows in the gxe file do not match the number "
          << "of individuals. " << endl;
     return;
   }
   if ((indicator_weight).size() != 0 &&
       (indicator_weight).size() != (indicator_idv).size()) {
     error = true;
-    cout << "error! number of rows in the weight file do not match "
+    gemma::out() << "error! number of rows in the weight file do not match "
          << "the number of individuals. " << endl;
     return;
   }
@@ -1353,7 +1354,7 @@ void PARAM::CheckData(void) {
   if ((indicator_read).size() != 0 &&
       (indicator_read).size() != (indicator_idv).size()) {
     error = true;
-    cout << "error! number of rows in the total read file do not "
+    gemma::out() << "error! number of rows in the total read file do not "
          << "match the number of individuals. " << endl;
     return;
   }
@@ -1414,20 +1415,20 @@ void PARAM::CheckData(void) {
   if (ni_test == 0 && file_cor.empty() && file_mstudy.empty() &&
       file_study.empty() && file_beta.empty() && file_bf.empty()) {
     error = true;
-    cout << "error! number of analyzed individuals equals 0. " << endl;
+    gemma::out() << "error! number of analyzed individuals equals 0. " << endl;
     return;
   }
 
   if (a_mode == 43) {
     if (ni_cvt == ni_test) {
       error = true;
-      cout << "error! no individual has missing "
+      gemma::out() << "error! no individual has missing "
            << "phenotypes." << endl;
       return;
     }
     if ((np_obs + np_miss) != (ni_cvt * n_ph)) {
       error = true;
-      cout << "error! number of phenotypes do not match the "
+      gemma::out() << "error! number of phenotypes do not match the "
            << "summation of missing and observed phenotypes." << endl;
       return;
     }
@@ -1436,38 +1437,38 @@ void PARAM::CheckData(void) {
   // Output some information.
   if (file_cor.empty() && file_mstudy.empty() && file_study.empty() &&
       a_mode != 15 && a_mode != 27 && a_mode != 28) {
-    cout << "## number of total individuals = " << ni_total << endl;
+    gemma::out() << "## number of total individuals = " << ni_total << endl;
     if (a_mode == 43) {
-      cout << "## number of analyzed individuals = " << ni_cvt << endl;
-      cout << "## number of individuals with full phenotypes = " << ni_test
+      gemma::out() << "## number of analyzed individuals = " << ni_cvt << endl;
+      gemma::out() << "## number of individuals with full phenotypes = " << ni_test
            << endl;
     } else {
-      cout << "## number of analyzed individuals = " << ni_test << endl;
+      gemma::out() << "## number of analyzed individuals = " << ni_test << endl;
     }
-    cout << "## number of covariates = " << n_cvt << endl;
-    cout << "## number of phenotypes = " << n_ph << endl;
+    gemma::out() << "## number of covariates = " << n_cvt << endl;
+    gemma::out() << "## number of phenotypes = " << n_ph << endl;
     if (a_mode == 43) {
-      cout << "## number of observed data = " << np_obs << endl;
-      cout << "## number of missing data = " << np_miss << endl;
+      gemma::out() << "## number of observed data = " << np_obs << endl;
+      gemma::out() << "## number of missing data = " << np_miss << endl;
     }
     if (!file_gene.empty()) {
-      cout << "## number of total genes = " << ng_total << endl;
+      gemma::out() << "## number of total genes = " << ng_total << endl;
     } else if (file_epm.empty() && a_mode != 43 && a_mode != 5) {
       if (!loco.empty())
-        cout << "## leave one chromosome out (LOCO) = " << setw(8) << loco << endl;
-      cout << "## number of total SNPs/var        = " << setw(8) << ns_total << endl;
+        gemma::out() << "## leave one chromosome out (LOCO) = " << setw(8) << loco << endl;
+      gemma::out() << "## number of total SNPs/var        = " << setw(8) << ns_total << endl;
       if (setSnps.size())
-        cout << "## number of considered SNPS       = " << setw(8) << setSnps.size() << endl;
+        gemma::out() << "## number of considered SNPS       = " << setw(8) << setSnps.size() << endl;
       if (setKSnps.size())
-        cout << "## number of SNPS for K            = " << setw(8) << setKSnps.size() << endl;
+        gemma::out() << "## number of SNPS for K            = " << setw(8) << setKSnps.size() << endl;
       if (setGWASnps.size())
-        cout << "## number of SNPS for GWAS         = " << setw(8) << setGWASnps.size() << endl;
-      cout << "## number of analyzed SNPs         = " << setw(8) << ns_test << endl;
+        gemma::out() << "## number of SNPS for GWAS         = " << setw(8) << setGWASnps.size() << endl;
+      gemma::out() << "## number of analyzed SNPs         = " << setw(8) << ns_test << endl;
       // per-filter counts; per chromosome on screen only for up to 30 chromosomes
-      WriteSnpFilterReport(cout, *this,
+      WriteSnpFilterReport(gemma::out(), *this,
                            snp_filter_counts().chr_order.size() <= 30);
       if (snp_filter_counts().n_allele1_major > 0)
-        cerr << "**** NOTE: " << snp_filter_counts().n_allele1_major
+        gemma::err() << "**** NOTE: " << snp_filter_counts().n_allele1_major
              << " analyzed SNP(s) have allele1 frequency above 0.5; beta is the "
              << "effect per copy of allele1 (BIMBAM column 2, PLINK .bim column 5), "
              << "not of the minor allele (#240, #248)." << endl;
@@ -1498,12 +1499,12 @@ void PARAM::CheckData(void) {
         flag_cc = 1;
       }
     }
-    cout << "## number of cases = " << ni_case << endl;
-    cout << "## number of controls = " << ni_control << endl;
+    gemma::out() << "## number of cases = " << ni_case << endl;
+    gemma::out() << "## number of controls = " << ni_control << endl;
   }
 
   if (flag_cc == 1) {
-    cout << "Unexpected non-binary phenotypes for "
+    gemma::out() << "Unexpected non-binary phenotypes for "
          << "case/control analysis. Use default (BSLMM) analysis instead."
          << endl;
     a_mode = 11;
@@ -1537,10 +1538,10 @@ void PARAM::CheckData(void) {
 
     if (s_max > ns_test) {
       s_max = ns_test;
-      cout << "s_max is re-set to the number of analyzed SNPs." << endl;
+      gemma::out() << "s_max is re-set to the number of analyzed SNPs." << endl;
     }
     if (s_max < s_min) {
-      cout << "error! maximum s value must be larger than the "
+      gemma::out() << "error! maximum s value must be larger than the "
            << "minimal value. current values = " << s_max << " and " << s_min
            << endl;
       error = true;
@@ -1548,7 +1549,7 @@ void PARAM::CheckData(void) {
   } else if (a_mode == 41 || a_mode == 42) {
     if (indicator_bv.size() != 0) {
       if (indicator_idv.size() != indicator_bv.size()) {
-        cout << "error! number of rows in the "
+        gemma::out() << "error! number of rows in the "
              << "phenotype file does not match that in the "
              << "estimated breeding value file: " << indicator_idv.size()
              << "\t" << indicator_bv.size() << endl;
@@ -1561,7 +1562,7 @@ void PARAM::CheckData(void) {
           }
         }
         if (flag_bv != 0) {
-          cout << "error! individuals with missing value in the "
+          gemma::out() << "error! individuals with missing value in the "
                << "phenotype file does not match that in the "
                << "estimated breeding value file: " << flag_bv << endl;
           error = true;
@@ -1571,17 +1572,17 @@ void PARAM::CheckData(void) {
   }
 
   if (a_mode == 62 && !file_beta.empty() && mapRS2wcat.size() == 0) {
-    cout << "vc analysis with beta files requires -wcat file." << endl;
+    gemma::out() << "vc analysis with beta files requires -wcat file." << endl;
     error = true;
   }
   if (a_mode == 67 && mapRS2wcat.size() == 0) {
-    cout << "ci analysis with beta files requires -wcat file." << endl;
+    gemma::out() << "ci analysis with beta files requires -wcat file." << endl;
     error = true;
   }
 
   // File_mk needs to contain more than one line.
   if (n_vc == 1 && !file_mk.empty()) {
-    cout << "error! -mk file should contain more than one line." << endl;
+    gemma::out() << "error! -mk file should contain more than one line." << endl;
     error = true;
   }
 
@@ -1597,8 +1598,8 @@ void PARAM::CheckData(void) {
 
 void PARAM::PrintSummary() {
   if (n_ph == 1) {
-    cout << "pve estimate =" << pve_null << endl;
-    cout << "se(pve) =" << pve_se_null << endl;
+    gemma::out() << "pve estimate =" << pve_null << endl;
+    gemma::out() << "se(pve) =" << pve_se_null << endl;
   } else {
   }
   return;
@@ -2172,7 +2173,7 @@ void PARAM::WriteVector(const gsl_vector *q, const gsl_vector *s,
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -2202,7 +2203,7 @@ void PARAM::WriteVar(const string suffix) {
 
   ogzstream outfile(file_str.c_str(), ogzstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -2243,7 +2244,7 @@ void PARAM::WriteMatrix(const gsl_matrix *matrix_U, const string suffix) {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -2270,7 +2271,7 @@ void PARAM::WriteVector(const gsl_vector *vector_D, const string suffix) {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -2440,7 +2441,7 @@ void PARAM::ProcessCvtPhen() {
   // to determine the subsampled ids.
   if (ni_subsample != 0) {
     if (ni_test < ni_subsample) {
-      cout << "error! number of subsamples is less than number of"
+      gemma::out() << "error! number of subsamples is less than number of"
            << "analyzed individuals. " << endl;
     } else {
 
@@ -2477,7 +2478,7 @@ void PARAM::ProcessCvtPhen() {
     fail_msg(no_individuals_message(*this));
   if (ni_test == 0 && a_mode != M_BSLMM5) {
     error = true;
-    cout << "error! number of analyzed individuals equals 0. " << endl;
+    gemma::out() << "error! number of analyzed individuals equals 0. " << endl;
   }
 
   // Check covariates to see if they are correlated with each

@@ -51,6 +51,7 @@
 #include "param.h"
 #include "vc.h"
 #include "fastblas.h"
+#include "gemma_log.h"
 
 using namespace std;
 // using namespace Eigen;
@@ -120,7 +121,7 @@ void VC::WriteFile_qs(const gsl_vector *s_vec, const gsl_vector *q_vec,
 
   ofstream outfile_q(file_str.c_str(), ofstream::out);
   if (!outfile_q) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -142,7 +143,7 @@ void VC::WriteFile_qs(const gsl_vector *s_vec, const gsl_vector *q_vec,
 
   ofstream outfile_s(file_str.c_str(), ofstream::out);
   if (!outfile_s) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -237,12 +238,12 @@ void UpdateParam(const gsl_vector *log_sigma2, VC_PARAM *p) {
       d = gsl_matrix_get(p->KPy_mat, j, i);
       if (isnan(d)) {
         gsl_matrix_set(p->KPy_mat, j, i, 0);
-        cout << "nan appears in " << i << " " << j << endl;
+        gemma::out() << "nan appears in " << i << " " << j << endl;
       }
       d = gsl_matrix_get(p->PKPy_mat, j, i);
       if (isnan(d)) {
         gsl_matrix_set(p->PKPy_mat, j, i, 0);
-        cout << "nan appears in " << i << " " << j << endl;
+        gemma::out() << "nan appears in " << i << " " << j << endl;
       }
     }
   }
@@ -490,119 +491,119 @@ bool ReadHeader_vc(const string &line, HEADER &header) {
       if (header.rs_col == 0) {
         header.rs_col = header.coln + 1;
       } else {
-        cout << "error! more than two rs columns in the file." << endl;
+        gemma::out() << "error! more than two rs columns in the file." << endl;
         n_error++;
       }
     } else if (chr_set.count(type) != 0) {
       if (header.chr_col == 0) {
         header.chr_col = header.coln + 1;
       } else {
-        cout << "error! more than two chr columns in the file." << endl;
+        gemma::out() << "error! more than two chr columns in the file." << endl;
         n_error++;
       }
     } else if (pos_set.count(type) != 0) {
       if (header.pos_col == 0) {
         header.pos_col = header.coln + 1;
       } else {
-        cout << "error! more than two pos columns in the file." << endl;
+        gemma::out() << "error! more than two pos columns in the file." << endl;
         n_error++;
       }
     } else if (cm_set.count(type) != 0) {
       if (header.cm_col == 0) {
         header.cm_col = header.coln + 1;
       } else {
-        cout << "error! more than two cm columns in the file." << endl;
+        gemma::out() << "error! more than two cm columns in the file." << endl;
         n_error++;
       }
     } else if (a1_set.count(type) != 0) {
       if (header.a1_col == 0) {
         header.a1_col = header.coln + 1;
       } else {
-        cout << "error! more than two allele1 columns in the file." << endl;
+        gemma::out() << "error! more than two allele1 columns in the file." << endl;
         n_error++;
       }
     } else if (a0_set.count(type) != 0) {
       if (header.a0_col == 0) {
         header.a0_col = header.coln + 1;
       } else {
-        cout << "error! more than two allele0 columns in the file." << endl;
+        gemma::out() << "error! more than two allele0 columns in the file." << endl;
         n_error++;
       }
     } else if (z_set.count(type) != 0) {
       if (header.z_col == 0) {
         header.z_col = header.coln + 1;
       } else {
-        cout << "error! more than two z columns in the file." << endl;
+        gemma::out() << "error! more than two z columns in the file." << endl;
         n_error++;
       }
     } else if (beta_set.count(type) != 0) {
       if (header.beta_col == 0) {
         header.beta_col = header.coln + 1;
       } else {
-        cout << "error! more than two beta columns in the file." << endl;
+        gemma::out() << "error! more than two beta columns in the file." << endl;
         n_error++;
       }
     } else if (sebeta_set.count(type) != 0) {
       if (header.sebeta_col == 0) {
         header.sebeta_col = header.coln + 1;
       } else {
-        cout << "error! more than two se_beta columns in the file." << endl;
+        gemma::out() << "error! more than two se_beta columns in the file." << endl;
         n_error++;
       }
     } else if (chisq_set.count(type) != 0) {
       if (header.chisq_col == 0) {
         header.chisq_col = header.coln + 1;
       } else {
-        cout << "error! more than two z columns in the file." << endl;
+        gemma::out() << "error! more than two z columns in the file." << endl;
         n_error++;
       }
     } else if (p_set.count(type) != 0) {
       if (header.p_col == 0) {
         header.p_col = header.coln + 1;
       } else {
-        cout << "error! more than two p columns in the file." << endl;
+        gemma::out() << "error! more than two p columns in the file." << endl;
         n_error++;
       }
     } else if (n_set.count(type) != 0) {
       if (header.n_col == 0) {
         header.n_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_total columns in the file." << endl;
+        gemma::out() << "error! more than two n_total columns in the file." << endl;
         n_error++;
       }
     } else if (nmis_set.count(type) != 0) {
       if (header.nmis_col == 0) {
         header.nmis_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_mis columns in the file." << endl;
+        gemma::out() << "error! more than two n_mis columns in the file." << endl;
         n_error++;
       }
     } else if (nobs_set.count(type) != 0) {
       if (header.nobs_col == 0) {
         header.nobs_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_obs columns in the file." << endl;
+        gemma::out() << "error! more than two n_obs columns in the file." << endl;
         n_error++;
       }
     } else if (ws_set.count(type) != 0) {
       if (header.ws_col == 0) {
         header.ws_col = header.coln + 1;
       } else {
-        cout << "error! more than two window_size columns in the file." << endl;
+        gemma::out() << "error! more than two window_size columns in the file." << endl;
         n_error++;
       }
     } else if (af_set.count(type) != 0) {
       if (header.af_col == 0) {
         header.af_col = header.coln + 1;
       } else {
-        cout << "error! more than two af columns in the file." << endl;
+        gemma::out() << "error! more than two af columns in the file." << endl;
         n_error++;
       }
     } else if (cor_set.count(type) != 0) {
       if (header.cor_col == 0) {
         header.cor_col = header.coln + 1;
       } else {
-        cout << "error! more than two cor columns in the file." << endl;
+        gemma::out() << "error! more than two cor columns in the file." << endl;
         n_error++;
       }
     } else {
@@ -613,15 +614,15 @@ bool ReadHeader_vc(const string &line, HEADER &header) {
   }
 
   if (header.cor_col != 0 && header.cor_col != header.coln) {
-    cout << "error! the cor column should be the last column." << endl;
+    gemma::out() << "error! the cor column should be the last column." << endl;
     n_error++;
   }
 
   if (header.rs_col == 0) {
     if (header.chr_col != 0 && header.pos_col != 0) {
-      cout << "missing an rs column. rs id will be replaced by chr:pos" << endl;
+      gemma::out() << "missing an rs column. rs id will be replaced by chr:pos" << endl;
     } else {
-      cout << "error! missing an rs column." << endl;
+      gemma::out() << "error! missing an rs column." << endl;
       n_error++;
     }
   }
@@ -648,7 +649,7 @@ void ReadFile_cor(const string &file_cor, const set<string> &setSnps,
 
   igzstream infile(file_cor.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open cov file: " << file_cor << endl;
+    gemma::out() << "error! fail to open cov file: " << file_cor << endl;
     return;
   }
 
@@ -668,9 +669,9 @@ void ReadFile_cor(const string &file_cor, const set<string> &setSnps,
 
   if (header.n_col == 0) {
     if (header.nobs_col == 0 && header.nmis_col == 0) {
-      cout << "error! missing sample size in the cor file." << endl;
+      gemma::out() << "error! missing sample size in the cor file." << endl;
     } else {
-      cout << "total sample size will be replaced by obs/mis sample size."
+      gemma::out() << "total sample size will be replaced by obs/mis sample size."
            << endl;
     }
   }
@@ -768,7 +769,7 @@ void ReadFile_cor(const string &file_cor, const set<string> &setSnps,
         ns_test++;
 
       } else {
-        cout << "error! more than one snp has the same id " << rs
+        gemma::out() << "error! more than one snp has the same id " << rs
              << " in cor file?" << endl;
       }
     }
@@ -798,7 +799,7 @@ void ReadFile_beta(const bool flag_priorscale, const string &file_beta,
 
   igzstream infile(file_beta.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open beta file: " << file_beta << endl;
+    gemma::out() << "error! fail to open beta file: " << file_beta << endl;
     return;
   }
 
@@ -828,20 +829,20 @@ void ReadFile_beta(const bool flag_priorscale, const string &file_beta,
 
   if (header.n_col == 0) {
     if (header.nobs_col == 0 && header.nmis_col == 0) {
-      cout << "error! missing sample size in the beta file." << endl;
+      gemma::out() << "error! missing sample size in the beta file." << endl;
     } else {
-      cout << "total sample size will be replaced by obs/mis sample size."
+      gemma::out() << "total sample size will be replaced by obs/mis sample size."
            << endl;
     }
   }
 
   if (header.z_col == 0 && (header.beta_col == 0 || header.sebeta_col == 0) &&
       header.chisq_col == 0 && header.p_col == 0) {
-    cout << "error! missing z scores in the beta file." << endl;
+    gemma::out() << "error! missing z scores in the beta file." << endl;
   }
 
   if (header.af_col == 0 && header.var_col == 0 && mapRS2var.size() == 0) {
-    cout << "error! missing allele frequency in the beta file." << endl;
+    gemma::out() << "error! missing allele frequency in the beta file." << endl;
   }
 
   while (!safeGetline(infile, line).eof()) {
@@ -943,7 +944,7 @@ void ReadFile_beta(const bool flag_priorscale, const string &file_beta,
         mapRS2in.count(rs) != 0 &&
         (mapRS2cat.size() == 0 || mapRS2cat.count(rs) != 0)) {
       if (mapRS2in.at(rs) > 1) {
-        cout << "error! more than one snp has the same id " << rs
+        gemma::out() << "error! more than one snp has the same id " << rs
              << " in beta file?" << endl;
         break;
       }
@@ -1012,7 +1013,7 @@ void ReadFile_cor(const string &file_cor, const vector<string> &vec_rs,
   debug_msg("entering");
   igzstream infile(file_cor.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open cov file: " << file_cor << endl;
+    gemma::out() << "error! fail to open cov file: " << file_cor << endl;
     return;
   }
 
@@ -1236,7 +1237,7 @@ void ReadFile_cor(const string &file_cor, const vector<string> &vec_rs,
             y = mat3d_Sbin[i][j][k] + mat3d_Sbin[j][i][k];
           }
           x = k + 0.5;
-          cout << y << ", ";
+          gemma::out() << y << ", ";
           if (y > 0) {
             y = 1 / sqrt(y);
             mean_x += x;
@@ -1247,7 +1248,7 @@ void ReadFile_cor(const string &file_cor, const vector<string> &vec_rs,
             n++;
           }
         }
-        cout << endl;
+        gemma::out() << endl;
 
         if (n >= 5) {
           mean_x /= n;
@@ -1267,7 +1268,7 @@ void ReadFile_cor(const string &file_cor, const vector<string> &vec_rs,
             mat_S[i][j] *= crt_factor;
             mat_S[j][i] *= crt_factor;
           }
-          cout << crt_factor << endl;
+          gemma::out() << crt_factor << endl;
 
           // Correct qvar.
           if (i == j) {
@@ -1419,41 +1420,41 @@ void CalcVCss(const gsl_matrix *Vq, const gsl_matrix *S_mat,
     gsl_vector_set(se_enrich, i, d);
   }
 
-  cout << "pve = ";
+  gemma::out() << "pve = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << gsl_vector_get(pve, i) << " ";
+    gemma::out() << gsl_vector_get(pve, i) << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(pve) = ";
+  gemma::out() << "se(pve) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << gsl_vector_get(se_pve, i) << " ";
+    gemma::out() << gsl_vector_get(se_pve, i) << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "sigma2 per snp = ";
+  gemma::out() << "sigma2 per snp = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << gsl_vector_get(sigma2persnp, i) << " ";
+    gemma::out() << gsl_vector_get(sigma2persnp, i) << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(sigma2 per snp) = ";
+  gemma::out() << "se(sigma2 per snp) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << gsl_vector_get(se_sigma2persnp, i) << " ";
+    gemma::out() << gsl_vector_get(se_sigma2persnp, i) << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "enrichment = ";
+  gemma::out() << "enrichment = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << gsl_vector_get(enrich, i) << " ";
+    gemma::out() << gsl_vector_get(enrich, i) << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(enrichment) = ";
+  gemma::out() << "se(enrichment) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << gsl_vector_get(se_enrich, i) << " ";
+    gemma::out() << gsl_vector_get(se_enrich, i) << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
   // Save data.
   v_pve.clear();
@@ -1673,33 +1674,33 @@ void VC::CalcVChe(const gsl_matrix *K, const gsl_matrix *W,
   v_se_sigma2.push_back(sqrt(v) * r * var_y_new);
   se_pve_total = sqrt(se_pve_total);
 
-  cout << "sigma2 = ";
+  gemma::out() << "sigma2 = ";
   for (size_t i = 0; i < n_vc + 1; i++) {
-    cout << v_sigma2[i] << " ";
+    gemma::out() << v_sigma2[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(sigma2) = ";
+  gemma::out() << "se(sigma2) = ";
   for (size_t i = 0; i < n_vc + 1; i++) {
-    cout << v_se_sigma2[i] << " ";
+    gemma::out() << v_se_sigma2[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "pve = ";
+  gemma::out() << "pve = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_pve[i] << " ";
+    gemma::out() << v_pve[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(pve) = ";
+  gemma::out() << "se(pve) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_se_pve[i] << " ";
+    gemma::out() << v_se_pve[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
   if (n_vc > 1) {
-    cout << "total pve = " << pve_total << endl;
-    cout << "se(total pve) = " << se_pve_total << endl;
+    gemma::out() << "total pve = " << pve_total << endl;
+    gemma::out() << "se(total pve) = " << se_pve_total << endl;
   }
 
   gsl_permutation_free(pmt);
@@ -1758,16 +1759,16 @@ void VC::CalcVCreml(bool noconstrain, const gsl_matrix *K, const gsl_matrix *W,
     gsl_vector_set(log_sigma2, i, d);
   }
 
-  cout << "iteration " << 0 << endl;
-  cout << "sigma2 = ";
+  gemma::out() << "iteration " << 0 << endl;
+  gemma::out() << "sigma2 = ";
   for (size_t i = 0; i < n_vc + 1; i++) {
     if (noconstrain) {
-      cout << gsl_vector_get(log_sigma2, i) << " ";
+      gemma::out() << gsl_vector_get(log_sigma2, i) << " ";
     } else {
-      cout << exp(gsl_vector_get(log_sigma2, i)) << " ";
+      gemma::out() << exp(gsl_vector_get(log_sigma2, i)) << " ";
     }
   }
-  cout << endl;
+  gemma::out() << endl;
 
   // Set up fdf.
   gsl_multiroot_function_fdf FDF;
@@ -1795,16 +1796,16 @@ void VC::CalcVCreml(bool noconstrain, const gsl_matrix *K, const gsl_matrix *W,
     if (status)
       break;
 
-    cout << "iteration " << iter << endl;
-    cout << "sigma2 = ";
+    gemma::out() << "iteration " << iter << endl;
+    gemma::out() << "sigma2 = ";
     for (size_t i = 0; i < n_vc + 1; i++) {
       if (noconstrain) {
-        cout << gsl_vector_get(s_fdf->x, i) << " ";
+        gemma::out() << gsl_vector_get(s_fdf->x, i) << " ";
       } else {
-        cout << exp(gsl_vector_get(s_fdf->x, i)) << " ";
+        gemma::out() << exp(gsl_vector_get(s_fdf->x, i)) << " ";
       }
     }
-    cout << endl;
+    gemma::out() << endl;
     status = gsl_multiroot_test_residual(s_fdf->f, 1e-3);
   } while (status == GSL_CONTINUE && iter < max_iter);
 
@@ -2163,33 +2164,33 @@ void VC::CalcVCacl(const gsl_matrix *K, const gsl_matrix *W,
   v_se_sigma2.push_back(sqrt(se_pve_total) * tau_inv);
   se_pve_total = sqrt(se_pve_total);
 
-  cout << "sigma2 = ";
+  gemma::out() << "sigma2 = ";
   for (size_t i = 0; i < n_vc + 1; i++) {
-    cout << v_sigma2[i] << " ";
+    gemma::out() << v_sigma2[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(sigma2) = ";
+  gemma::out() << "se(sigma2) = ";
   for (size_t i = 0; i < n_vc + 1; i++) {
-    cout << v_se_sigma2[i] << " ";
+    gemma::out() << v_se_sigma2[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "pve = ";
+  gemma::out() << "pve = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_pve[i] << " ";
+    gemma::out() << v_pve[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(pve) = ";
+  gemma::out() << "se(pve) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_se_pve[i] << " ";
+    gemma::out() << v_se_pve[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
   if (n_vc > 1) {
-    cout << "total pve = " << pve_total << endl;
-    cout << "se(total pve) = " << se_pve_total << endl;
+    gemma::out() << "total pve = " << pve_total << endl;
+    gemma::out() << "se(total pve) = " << se_pve_total << endl;
   }
 
   gsl_permutation_free(pmt);
@@ -2224,7 +2225,7 @@ bool BimbamXwz(const string &file_geno, const int display_pace,
   debug_msg("entering");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return false;
   }
 
@@ -2298,7 +2299,7 @@ bool BimbamXwz(const string &file_geno, const int display_pace,
     ns_test++;
   }
 
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(geno);
   gsl_vector_free(geno_miss);
@@ -2318,7 +2319,7 @@ bool PlinkXwz(const string &file_bed, const int display_pace,
   debug_msg("entering");
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return false;
   }
 
@@ -2425,7 +2426,7 @@ bool PlinkXwz(const string &file_bed, const int display_pace,
 
     ns_test++;
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(geno);
   gsl_vector_free(wz);
@@ -2447,7 +2448,7 @@ bool MFILEXwz(const size_t mfile_mode, const string &file_mfile,
 
   igzstream infile(file_mfile.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open mfile file: " << file_mfile << endl;
+    gemma::out() << "error! fail to open mfile file: " << file_mfile << endl;
     return false;
   }
 
@@ -2480,7 +2481,7 @@ bool BimbamXtXwz(const string &file_geno, const int display_pace,
   debug_msg("entering");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return false;
   }
 
@@ -2553,7 +2554,7 @@ bool BimbamXtXwz(const string &file_geno, const int display_pace,
     ns_test++;
   }
 
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(geno);
   gsl_vector_free(geno_miss);
@@ -2571,7 +2572,7 @@ bool PlinkXtXwz(const string &file_bed, const int display_pace,
   debug_msg("entering");
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return false;
   }
 
@@ -2677,7 +2678,7 @@ bool PlinkXtXwz(const string &file_bed, const int display_pace,
 
     ns_test++;
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(geno);
 
@@ -2697,7 +2698,7 @@ bool MFILEXtXwz(const size_t mfile_mode, const string &file_mfile,
 
   igzstream infile(file_mfile.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open mfile file: " << file_mfile << endl;
+    gemma::out() << "error! fail to open mfile file: " << file_mfile << endl;
     return false;
   }
 
@@ -2909,41 +2910,41 @@ void CalcCIss(const gsl_matrix *Xz, const gsl_matrix *XWz,
     v_se_enrich.push_back(d);
   }
 
-  cout << "pve = ";
+  gemma::out() << "pve = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_pve[i] << " ";
+    gemma::out() << v_pve[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(pve) = ";
+  gemma::out() << "se(pve) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_se_pve[i] << " ";
+    gemma::out() << v_se_pve[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "sigma2 per snp = ";
+  gemma::out() << "sigma2 per snp = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_sigma2[i] << " ";
+    gemma::out() << v_sigma2[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(sigma2 per snp) = ";
+  gemma::out() << "se(sigma2 per snp) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_se_sigma2[i] << " ";
+    gemma::out() << v_se_sigma2[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "enrichment = ";
+  gemma::out() << "enrichment = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_enrich[i] << " ";
+    gemma::out() << v_enrich[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "se(enrichment) = ";
+  gemma::out() << "se(enrichment) = ";
   for (size_t i = 0; i < n_vc; i++) {
-    cout << v_se_enrich[i] << " ";
+    gemma::out() << v_se_enrich[i] << " ";
   }
-  cout << endl;
+  gemma::out() << endl;
 
   // Delete matrices.
   gsl_matrix_free(Si_mat);

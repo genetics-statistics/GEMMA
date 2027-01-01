@@ -222,7 +222,7 @@ static void check_K_rare_snps(const PARAM &cPar) {
 
 void GEMMA::PrintHeader(void) {
 
-  cout <<
+  gemma::out() <<
     "GEMMA " << version << " (" << date << ") by Xiang Zhou, Pjotr Prins and team (C) 2012-" << year << endl;
   return;
 }
@@ -231,52 +231,52 @@ void GEMMA::PrintHeader(void) {
 void GEMMA::PrintVersion(void) {
   PrintHeader();
 #ifdef __GNUC__
-  cout << "compiler: GCC-compatible " << __GNUC__ << "." << __GNUC_MINOR__ << "."
+  gemma::out() << "compiler: GCC-compatible " << __GNUC__ << "." << __GNUC_MINOR__ << "."
        << __GNUC_PATCHLEVEL__ << endl;
 #endif
-  cout << "GSL " << GSL_VERSION << endl;
-  cout << "htslib " << (vcf_supported() ? htslib_version_string() : "not built in (-vcf not available)") << endl;
-  cout << "pgenlib " << (pgen_supported() ? pgenlib_version_string() : "not built in (-pfile not available)") << endl;
+  gemma::out() << "GSL " << GSL_VERSION << endl;
+  gemma::out() << "htslib " << (vcf_supported() ? htslib_version_string() : "not built in (-vcf not available)") << endl;
+  gemma::out() << "pgenlib " << (pgen_supported() ? pgenlib_version_string() : "not built in (-pfile not available)") << endl;
 #if defined(OPENBLAS) && !defined(OPENBLAS_LEGACY)
-  cout << "OpenBLAS" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
+  gemma::out() << "OpenBLAS" << OPENBLAS_VERSION << " - " << openblas_get_config() << endl;
 #endif
 }
 
 void GEMMA::PrintLicense(void) {
-  cout << endl;
-  cout << "The Software Is Distributed Under GNU General Public "
+  gemma::out() << endl;
+  gemma::out() << "The Software Is Distributed Under GNU General Public "
        << "License, But May Also Require The Following Notifications." << endl;
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "Including Lapack Routines In The Software May Require"
+  gemma::out() << "Including Lapack Routines In The Software May Require"
        << " The Following Notification:" << endl;
-  cout << "Copyright (c) 1992-2010 The University of Tennessee and "
+  gemma::out() << "Copyright (c) 1992-2010 The University of Tennessee and "
        << "The University of Tennessee Research Foundation.  All rights "
        << "reserved." << endl;
-  cout << "Copyright (c) 2000-2010 The University of California "
+  gemma::out() << "Copyright (c) 2000-2010 The University of California "
        << "Berkeley. All rights reserved." << endl;
-  cout << "Copyright (c) 2006-2010 The University of Colorado Denver. "
+  gemma::out() << "Copyright (c) 2006-2010 The University of Colorado Denver. "
        << "All rights reserved." << endl;
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "$COPYRIGHT$" << endl;
-  cout << "Additional copyrights may follow" << endl;
-  cout << "$HEADER$" << endl;
-  cout << "Redistribution and use in source and binary forms, with or "
+  gemma::out() << "$COPYRIGHT$" << endl;
+  gemma::out() << "Additional copyrights may follow" << endl;
+  gemma::out() << "$HEADER$" << endl;
+  gemma::out() << "Redistribution and use in source and binary forms, with or "
        << "without modification, are permitted provided that the following "
        << " conditions are met:" << endl;
-  cout << "- Redistributions of source code must retain the above "
+  gemma::out() << "- Redistributions of source code must retain the above "
        << "copyright notice, this list of conditions and the following "
        << "disclaimer." << endl;
-  cout << "- Redistributions in binary form must reproduce the above "
+  gemma::out() << "- Redistributions in binary form must reproduce the above "
        << "copyright notice, this list of conditions and the following "
        << "disclaimer listed in this license in the documentation and/or "
        << "other materials provided with the distribution." << endl;
-  cout << "- Neither the name of the copyright holders nor the names "
+  gemma::out() << "- Neither the name of the copyright holders nor the names "
        << "of its contributors may be used to endorse or promote products "
        << "derived from this software without specific prior written "
        << "permission." << endl;
-  cout << "The copyright holders provide no reassurances that the "
+  gemma::out() << "The copyright holders provide no reassurances that the "
        << "source code provided does not infringe any patent, copyright, "
        << "or any other "
        << "intellectual property rights of third parties. "
@@ -284,7 +284,7 @@ void GEMMA::PrintLicense(void) {
        << "for claims brought against "
        << "recipient by any third party for infringement of that parties "
        << "intellectual property rights. " << endl;
-  cout << "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND "
+  gemma::out() << "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND "
        << "CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, "
        << "INCLUDING, BUT NOT "
        << "LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND "
@@ -301,7 +301,7 @@ void GEMMA::PrintLicense(void) {
        << "OUT OF THE USE "
        << "OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF "
        << "SUCH DAMAGE." << endl;
-  cout << endl;
+  gemma::out() << endl;
 
   return;
 }
@@ -309,229 +309,229 @@ void GEMMA::PrintLicense(void) {
 void GEMMA::PrintHelp(size_t option) {
 
   if (option == 0) {
-    cout << endl;
-    cout << " type ./gemma -h [num] for detailed help" << endl;
-    cout << " options: " << endl;
-    cout << "  1: quick guide" << endl;
-    cout << "  2: file I/O related" << endl;
-    cout << "  3: SNP QC" << endl;
-    cout << "  4: calculate relatedness matrix" << endl;
-    cout << "  5: perform eigen decomposition" << endl;
-    cout << "  6: perform variance component estimation" << endl;
-    cout << "  7: fit a linear model" << endl;
-    cout << "  8: fit a linear mixed model" << endl;
-    cout << "  9: fit a multivariate linear mixed model" << endl;
-    cout << " 10: fit a Bayesian sparse linear mixed model" << endl;
-    cout << " 11: obtain predicted values" << endl;
-    cout << " 12: calculate snp variance covariance" << endl;
-    cout << " 13: note" << endl;
-    cout << " 14: debug options" << endl;
-    cout << endl;
+    gemma::out() << endl;
+    gemma::out() << " type ./gemma -h [num] for detailed help" << endl;
+    gemma::out() << " options: " << endl;
+    gemma::out() << "  1: quick guide" << endl;
+    gemma::out() << "  2: file I/O related" << endl;
+    gemma::out() << "  3: SNP QC" << endl;
+    gemma::out() << "  4: calculate relatedness matrix" << endl;
+    gemma::out() << "  5: perform eigen decomposition" << endl;
+    gemma::out() << "  6: perform variance component estimation" << endl;
+    gemma::out() << "  7: fit a linear model" << endl;
+    gemma::out() << "  8: fit a linear mixed model" << endl;
+    gemma::out() << "  9: fit a multivariate linear mixed model" << endl;
+    gemma::out() << " 10: fit a Bayesian sparse linear mixed model" << endl;
+    gemma::out() << " 11: obtain predicted values" << endl;
+    gemma::out() << " 12: calculate snp variance covariance" << endl;
+    gemma::out() << " 13: note" << endl;
+    gemma::out() << " 14: debug options" << endl;
+    gemma::out() << endl;
   }
 
   if (option == 1) {
-    cout << " QUICK GUIDE" << endl;
-    cout << " to generate a relatedness matrix: " << endl;
-    cout << "         ./gemma -bfile [prefix] -gk [num] -o [prefix]" << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -gk [num] -o [prefix]"
+    gemma::out() << " QUICK GUIDE" << endl;
+    gemma::out() << " to generate a relatedness matrix: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -gk [num] -o [prefix]" << endl;
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -gk [num] -o [prefix]"
          << endl;
-    cout << " to generate the S matrix: " << endl;
-    cout << "         ./gemma -bfile [prefix] -gs -o [prefix]" << endl;
-    cout << "         ./gemma -p [filename] -g [filename] -gs -o [prefix]"
+    gemma::out() << " to generate the S matrix: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -gs -o [prefix]" << endl;
+    gemma::out() << "         ./gemma -p [filename] -g [filename] -gs -o [prefix]"
          << endl;
-    cout << "         ./gemma -bfile [prefix] -cat [filename] -gs -o [prefix]"
+    gemma::out() << "         ./gemma -bfile [prefix] -cat [filename] -gs -o [prefix]"
          << endl;
-    cout << "         ./gemma -p [filename] -g [filename] -cat [filename] -gs "
+    gemma::out() << "         ./gemma -p [filename] -g [filename] -cat [filename] -gs "
             "-o [prefix]"
          << endl;
-    cout << "         ./gemma -bfile [prefix] -sample [num] -gs -o [prefix]"
+    gemma::out() << "         ./gemma -bfile [prefix] -sample [num] -gs -o [prefix]"
          << endl;
-    cout << "         ./gemma -p [filename] -g [filename] -sample [num] -gs -o "
+    gemma::out() << "         ./gemma -p [filename] -g [filename] -sample [num] -gs -o "
             "[prefix]"
          << endl;
-    cout << " to generate the q vector: " << endl;
-    cout << "         ./gemma -beta [filename] -gq -o [prefix]" << endl;
-    cout << "         ./gemma -beta [filename] -cat [filename] -gq -o [prefix]"
+    gemma::out() << " to generate the q vector: " << endl;
+    gemma::out() << "         ./gemma -beta [filename] -gq -o [prefix]" << endl;
+    gemma::out() << "         ./gemma -beta [filename] -cat [filename] -gq -o [prefix]"
          << endl;
-    cout << " to generate the ldsc weigthts: " << endl;
-    cout << "         ./gemma -beta [filename] -gw -o [prefix]" << endl;
-    cout << "         ./gemma -beta [filename] -cat [filename] -gw -o [prefix]"
+    gemma::out() << " to generate the ldsc weigthts: " << endl;
+    gemma::out() << "         ./gemma -beta [filename] -gw -o [prefix]" << endl;
+    gemma::out() << "         ./gemma -beta [filename] -cat [filename] -gw -o [prefix]"
          << endl;
-    cout << " to perform eigen decomposition of the relatedness matrix: "
+    gemma::out() << " to perform eigen decomposition of the relatedness matrix: "
          << endl;
-    cout << "         ./gemma -bfile [prefix] -k [filename] -eigen -o [prefix]"
+    gemma::out() << "         ./gemma -bfile [prefix] -k [filename] -eigen -o [prefix]"
          << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -k [filename] -eigen "
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -k [filename] -eigen "
             "-o [prefix]"
          << endl;
-    cout << " to estimate variance components: " << endl;
-    cout << "         ./gemma -bfile [prefix] -k [filename] -vc [num] -o "
+    gemma::out() << " to estimate variance components: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -k [filename] -vc [num] -o "
             "[prefix]"
          << endl;
-    cout << "         ./gemma -p [filename] -k [filename] -vc [num] -o [prefix]"
+    gemma::out() << "         ./gemma -p [filename] -k [filename] -vc [num] -o [prefix]"
          << endl;
-    cout << "         ./gemma -bfile [prefix] -mk [filename] -vc [num] -o "
+    gemma::out() << "         ./gemma -bfile [prefix] -mk [filename] -vc [num] -o "
             "[prefix]"
          << endl;
-    cout
+    gemma::out()
         << "         ./gemma -p [filename] -mk [filename] -vc [num] -o [prefix]"
         << endl;
-    cout << "         ./gemma -beta [filename] -cor [filename] -vc [num] -o "
+    gemma::out() << "         ./gemma -beta [filename] -cor [filename] -vc [num] -o "
             "[prefix]"
          << endl;
-    cout << "         ./gemma -beta [filename] -cor [filename] -cat [filename] "
+    gemma::out() << "         ./gemma -beta [filename] -cor [filename] -cat [filename] "
             "-vc [num] -o [prefix]"
          << endl;
-    cout << "         options for the above two commands: -crt -windowbp [num]"
+    gemma::out() << "         options for the above two commands: -crt -windowbp [num]"
          << endl;
-    cout << "         ./gemma -mq [filename] -ms [filename] -mv [filename] -vc "
+    gemma::out() << "         ./gemma -mq [filename] -ms [filename] -mv [filename] -vc "
             "[num] -o [prefix]"
          << endl;
-    cout << "         or with summary statistics, replace bfile with mbfile, "
+    gemma::out() << "         or with summary statistics, replace bfile with mbfile, "
             "or g or mg; vc=1 for HE weights and vc=2 for LDSC weights"
          << endl;
-    cout << "         ./gemma -beta [filename] -bfile [filename] -cat "
+    gemma::out() << "         ./gemma -beta [filename] -bfile [filename] -cat "
             "[filename] -wsnp [filename] -wcat [filename] -vc [num] -o [prefix]"
          << endl;
-    cout << "         ./gemma -beta [filename] -bfile [filename] -cat "
+    gemma::out() << "         ./gemma -beta [filename] -bfile [filename] -cat "
             "[filename] -wsnp [filename] -wcat [filename] -ci [num] -o [prefix]"
          << endl;
-    cout << " to fit a linear mixed model: " << endl;
-    cout << "         ./gemma -bfile [prefix] -k [filename] -lmm [num] -o "
+    gemma::out() << " to fit a linear mixed model: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -k [filename] -lmm [num] -o "
             "[prefix]"
          << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -a [filename] -k "
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -a [filename] -k "
             "[filename] -lmm [num] -o [prefix]"
          << endl;
-    cout << " to fit a linear mixed model to test g by e effects: " << endl;
-    cout << "         ./gemma -bfile [prefix] -gxe [filename] -k [filename] "
+    gemma::out() << " to fit a linear mixed model to test g by e effects: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -gxe [filename] -k [filename] "
             "-lmm [num] -o [prefix]"
          << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -a [filename] -gxe "
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -a [filename] -gxe "
             "[filename] -k [filename] -lmm [num] -o [prefix]"
          << endl;
-    cout << " to fit a univariate linear mixed model with different residual "
+    gemma::out() << " to fit a univariate linear mixed model with different residual "
             "weights for different individuals: "
          << endl;
-    cout << "         ./gemma -bfile [prefix] -widv [filename] -k [filename] "
+    gemma::out() << "         ./gemma -bfile [prefix] -widv [filename] -k [filename] "
             "-lmm [num] -o [prefix]"
          << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -a [filename] "
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -a [filename] "
             "-widv [filename] -k [filename] -lmm [num] -o [prefix]"
          << endl;
-    cout << " to fit a multivariate linear mixed model: " << endl;
-    cout << "         ./gemma -bfile [prefix] -k [filename] -lmm [num] -n "
+    gemma::out() << " to fit a multivariate linear mixed model: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -k [filename] -lmm [num] -n "
             "[pheno cols...] -o [prefix]"
          << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -a [filename] -k "
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -a [filename] -k "
             "[filename] -lmm [num] -n [pheno cols...] -o [prefix]"
          << endl;
-    cout << " to fit a Bayesian sparse linear mixed model: " << endl;
-    cout << "         ./gemma -bfile [prefix] -bslmm [num] -o [prefix]" << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -a [filename] -bslmm "
+    gemma::out() << " to fit a Bayesian sparse linear mixed model: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -bslmm [num] -o [prefix]" << endl;
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -a [filename] -bslmm "
             "[num] -o [prefix]"
          << endl;
-    cout << " to obtain predicted values: " << endl;
-    cout << "         ./gemma -bfile [prefix] -epm [filename] -emu [filename] "
+    gemma::out() << " to obtain predicted values: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -epm [filename] -emu [filename] "
             "-ebv [filename] -k [filename] -predict [num] -o [prefix]"
          << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -epm [filename] -emu "
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -epm [filename] -emu "
             "[filename] -ebv [filename] -k [filename] -predict [num] -o "
             "[prefix]"
          << endl;
-    cout << " to calculate correlations between SNPs: " << endl;
-    cout << "         ./gemma -bfile [prefix] -calccor -o [prefix]" << endl;
-    cout << "         ./gemma -g [filename] -p [filename] -calccor -o [prefix]"
+    gemma::out() << " to calculate correlations between SNPs: " << endl;
+    gemma::out() << "         ./gemma -bfile [prefix] -calccor -o [prefix]" << endl;
+    gemma::out() << "         ./gemma -g [filename] -p [filename] -calccor -o [prefix]"
          << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 2) {
-    cout << " FILE I/O RELATED OPTIONS" << endl;
-    cout << " -bfile    [prefix]       "
+    gemma::out() << " FILE I/O RELATED OPTIONS" << endl;
+    gemma::out() << " -bfile    [prefix]       "
          << " specify input PLINK binary ped file prefix." << endl;
-    cout << "          requires: *.fam, *.bim and *.bed files" << endl;
-    cout << "          missing value: -9" << endl;
-    cout << "          effect allele (allele1): .bim column 5; genotypes count its "
+    gemma::out() << "          requires: *.fam, *.bim and *.bed files" << endl;
+    gemma::out() << "          missing value: -9" << endl;
+    gemma::out() << "          effect allele (allele1): .bim column 5; genotypes count its "
             "copies"
          << endl;
-    cout << " -vcf      [filename]     "
+    gemma::out() << " -vcf      [filename]     "
          << " VCF, bgzipped VCF or BCF genotypes (needs a GEMMA built with htslib,"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " make WITH_HTSLIB=1). allele1 = ALT; value FORMAT/DS if the header"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " defines it, else GT; multi-allelic, symbolic and monomorphic records"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " skipped; CHROM/POS from the records (no -a). Requires -ids and -p" << endl;
-    cout << " -pfile    [prefix]       "
+    gemma::out() << " -pfile    [prefix]       "
          << " PLINK 2 genotypes PREFIX.pgen + .pvar (or .bim) + .psam (or .fam); needs"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " a GEMMA built with pgenlib (make WITH_PGEN=1). allele1 = ALT; value the"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " ALT dosage if stored, else the hard call; multi-allelic records skipped;"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " rows of -p are the .psam samples in order; CHROM/POS from the .pvar (no -a)"
          << endl;
-    cout << " -ids      [filename|vcf] "
+    gemma::out() << " -ids      [filename|vcf] "
          << " with -vcf: one VCF sample ID per phenotype row, in the row order of -p"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " and -c; vcf: the phenotype rows are the VCF samples in header order"
          << endl;
-    cout << " -vcf-field [DS|GT]       "
+    gemma::out() << " -vcf-field [DS|GT]       "
          << " with -vcf: read FORMAT/DS or FORMAT/GT (default: DS if defined, else GT)"
          << endl;
-    cout << " -vcf-haploid [1|2]       "
+    gemma::out() << " -vcf-haploid [1|2]       "
          << " with -vcf: haploid calls (e.g. male X) as 0/1 ALT copies (default) or 0/2"
          << endl;
-    cout << " -vcf-pass                "
+    gemma::out() << " -vcf-pass                "
          << " with -vcf: use only records with FILTER PASS or . (default: all records)"
          << endl;
-    cout << " -g        [filename]     "
+    gemma::out() << " -g        [filename]     "
          << " specify input BIMBAM mean genotype file name" << endl;
-    cout << "          format: rs#1, allele1, allele0, genotype for individual "
+    gemma::out() << "          format: rs#1, allele1, allele0, genotype for individual "
             "1, genotype for individual 2, ..."
          << endl;
-    cout << "                  rs#2, allele1, allele0, genotype for individual "
+    gemma::out() << "                  rs#2, allele1, allele0, genotype for individual "
             "1, genotype for individual 2, ..."
          << endl;
-    cout << "          genotypes are the expected number of copies of allele1, "
+    gemma::out() << "          genotypes are the expected number of copies of allele1, "
             "the effect allele"
          << endl;
-    cout << "          beta and af in the output refer to allele1, which GEMMA "
+    gemma::out() << "          beta and af in the output refer to allele1, which GEMMA "
             "never recodes,"
          << endl;
-    cout << "          even when it is the major allele (the log counts such SNPs)"
+    gemma::out() << "          even when it is the major allele (the log counts such SNPs)"
          << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: NA" << endl;
-    cout << " -p        [filename]     "
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out() << " -p        [filename]     "
          << " specify input BIMBAM-style phenotype file name (when used with PLINK .fam phenotypes are ignored)" << endl;
-    cout << "          format: phenotype for individual 1" << endl;
-    cout << "                  phenotype for individual 2" << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: NA" << endl;
-    cout << " -a        [filename]     "
+    gemma::out() << "          format: phenotype for individual 1" << endl;
+    gemma::out() << "                  phenotype for individual 2" << endl;
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out() << " -a        [filename]     "
          << " specify input BIMBAM SNP annotation file name (optional)" << endl;
-    cout << "          format: rs#1, base_position, chr_number" << endl;
-    cout << "                  rs#2, base_position, chr_number" << endl;
-    cout << "                  ..." << endl;
+    gemma::out() << "          format: rs#1, base_position, chr_number" << endl;
+    gemma::out() << "                  rs#2, base_position, chr_number" << endl;
+    gemma::out() << "                  ..." << endl;
 
-    cout << " -gxe      [filename]     "
+    gemma::out() << " -gxe      [filename]     "
          << " specify input file that contains a column of environmental "
             "factor for g by e tests"
          << endl;
-    cout << "          format: variable for individual 1" << endl;
-    cout << "                  variable for individual 2" << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: NA" << endl;
-    cout << " -widv   [filename]     "
+    gemma::out() << "          format: variable for individual 1" << endl;
+    gemma::out() << "                  variable for individual 2" << endl;
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out() << " -widv   [filename]     "
          << " weight file contains a column of positive values to be used "
          << "as weights for residuals---each weight corresponds to an "
          << "individual, in which a high weight corresponds to high "
@@ -540,134 +540,134 @@ void GEMMA::PrintHelp(size_t option) {
          << "individual out. Used by -lmm 1-5 and 9 with -k (univariate and "
          << "multivariate LMM, -gxe, -n-each); other analyses stop with an error"
          << endl;
-    cout << "          format: variable for individual 1" << endl;
-    cout << "                  variable for individual 2" << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: NA" << endl;
-    cout << " -k        [filename]     "
+    gemma::out() << "          format: variable for individual 1" << endl;
+    gemma::out() << "                  variable for individual 2" << endl;
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out() << " -k        [filename]     "
          << " specify input kinship/relatedness matrix file name" << endl;
-    cout << " -mk       [filename]     "
+    gemma::out() << " -mk       [filename]     "
          << " specify input file which contains a list of kinship/relatedness "
             "matrices"
          << endl;
-    cout << " -u        [filename]     "
+    gemma::out() << " -u        [filename]     "
          << " specify input file containing the eigen vectors of the "
             "kinship/relatedness matrix"
          << endl;
-    cout << " -d        [filename]     "
+    gemma::out() << " -d        [filename]     "
          << " specify input file containing the eigen values of the "
             "kinship/relatedness matrix"
          << endl;
-    cout << " -c        [filename]     "
+    gemma::out() << " -c        [filename]     "
          << " specify input covariates file name (optional)" << endl;
-    cout << " -cat      [filename]     "
+    gemma::out() << " -cat      [filename]     "
          << " specify input category file name (optional), which contains rs "
             "cat1 cat2 ..."
          << endl;
-    cout << " -beta     [filename]     "
+    gemma::out() << " -beta     [filename]     "
          << " specify input beta file name (optional), which contains rs beta "
             "se_beta n_total (or n_mis and n_obs) estimates from a lm model"
          << endl;
-    cout << " -cor      [filename]     "
+    gemma::out() << " -cor      [filename]     "
          << " specify input correlation file name (optional), which contains "
             "rs window_size correlations from snps"
          << endl;
-    cout << "          missing value: NA" << endl;
-    cout << "          note: the intercept (a column of 1s) may need to be "
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out() << "          note: the intercept (a column of 1s) may need to be "
             "included"
          << endl;
-    cout << " -epm      [filename]     "
+    gemma::out() << " -epm      [filename]     "
          << " specify input estimated parameter file name" << endl;
-    cout << " -en [n1] [n2] [n3] [n4]  "
+    gemma::out() << " -en [n1] [n2] [n3] [n4]  "
          << " specify values for the input estimated parameter file (with a "
             "header)"
          << endl;
-    cout << "          options: n1: rs column number" << endl;
-    cout << "                   n2: estimated alpha column number (0 to ignore)"
+    gemma::out() << "          options: n1: rs column number" << endl;
+    gemma::out() << "                   n2: estimated alpha column number (0 to ignore)"
          << endl;
-    cout << "                   n3: estimated beta column number (0 to ignore)"
+    gemma::out() << "                   n3: estimated beta column number (0 to ignore)"
          << endl;
-    cout << "                   n4: estimated gamma column number (0 to ignore)"
+    gemma::out() << "                   n4: estimated gamma column number (0 to ignore)"
          << endl;
-    cout << "          default: 2 5 6 7 if -ebv is not specified; 2 0 6 7 if "
+    gemma::out() << "          default: 2 5 6 7 if -ebv is not specified; 2 0 6 7 if "
             "-ebv is specified"
          << endl;
-    cout << " -ebv      [filename]     "
+    gemma::out() << " -ebv      [filename]     "
          << " specify input estimated random effect (breeding value) file name"
          << endl;
-    cout << "          format: value for individual 1" << endl;
-    cout << "                  value for individual 2" << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: NA" << endl;
-    cout << " -emu      [filename]     "
+    gemma::out() << "          format: value for individual 1" << endl;
+    gemma::out() << "                  value for individual 2" << endl;
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out() << " -emu      [filename]     "
          << " specify input log file name containing estimated mean" << endl;
-    cout << " -mu       [num]          "
+    gemma::out() << " -mu       [num]          "
          << " specify input estimated mean value" << endl;
-    cout << " -gene     [filename]     "
+    gemma::out() << " -gene     [filename]     "
          << " specify input gene expression file name" << endl;
-    cout << "          format: header" << endl;
-    cout << "                  gene1, count for individual 1, count for "
+    gemma::out() << "          format: header" << endl;
+    gemma::out() << "                  gene1, count for individual 1, count for "
             "individual 2, ..."
          << endl;
-    cout << "                  gene2, count for individual 1, count for "
+    gemma::out() << "                  gene2, count for individual 1, count for "
             "individual 2, ..."
          << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: not allowed" << endl;
-    cout << " -r        [filename]     "
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: not allowed" << endl;
+    gemma::out() << " -r        [filename]     "
          << " specify input total read count file name" << endl;
-    cout << "          format: total read count for individual 1" << endl;
-    cout << "                  total read count for individual 2" << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: NA" << endl;
-    cout
+    gemma::out() << "          format: total read count for individual 1" << endl;
+    gemma::out() << "                  total read count for individual 2" << endl;
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out()
         << " -snps     [filename]     "
         << " specify input snps file name to only analyze a certain set of snps"
         << endl;
-    cout << "          format: rs#1" << endl;
-    cout << "                  rs#2" << endl;
-    cout << "                  ..." << endl;
-    cout << "          missing value: NA" << endl;
-    cout << " -silence                 "
+    gemma::out() << "          format: rs#1" << endl;
+    gemma::out() << "                  rs#2" << endl;
+    gemma::out() << "                  ..." << endl;
+    gemma::out() << "          missing value: NA" << endl;
+    gemma::out() << " -silence                 "
          << " silent terminal display" << endl;
-    cout << " -km       [num]          "
+    gemma::out() << " -km       [num]          "
          << " specify input kinship/relatedness file type (default 1)." << endl;
-    cout << "          options: 1: \"n by n matrix\" format" << endl;
-    cout << "                   2: \"id  id  value\" format" << endl;
-    cout << " -n        [num]          "
+    gemma::out() << "          options: 1: \"n by n matrix\" format" << endl;
+    gemma::out() << "                   2: \"id  id  value\" format" << endl;
+    gemma::out() << " -n        [num]          "
          << " specify phenotype column in the phenotype/*.fam file (optional; "
             "default 1)"
          << endl;
-    cout << " -pace     [num]          "
+    gemma::out() << " -pace     [num]          "
          << " specify terminal display update pace (default 1,000 SNPs or "
             "1,000 iterations)."
          << endl;
-    cout << " -outdir   [path]         "
+    gemma::out() << " -outdir   [path]         "
          << " specify output directory path (default \"./output/\")" << endl;
-    cout << " -o        [prefix]       "
+    gemma::out() << " -o        [prefix]       "
          << " specify output file prefix (default \"result\")" << endl;
-    cout << "          output: prefix.cXX.txt or prefix.sXX.txt from "
+    gemma::out() << "          output: prefix.cXX.txt or prefix.sXX.txt from "
             "kinship/relatedness matrix estimation"
          << endl;
-    cout << "          output: prefix.assoc.txt and prefix.log.txt form "
+    gemma::out() << "          output: prefix.assoc.txt and prefix.log.txt form "
             "association tests"
          << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 3) {
-    cout << " SNP QC OPTIONS" << endl;
-    cout << " -miss     [num]          "
+    gemma::out() << " SNP QC OPTIONS" << endl;
+    gemma::out() << " -miss     [num]          "
          << " specify missingness threshold (default 0.05)" << endl;
-    cout << " -maf      [num]          "
+    gemma::out() << " -maf      [num]          "
          << " specify minor allele frequency threshold (default 0.01)" << endl;
-    cout << " -hwe      [num]          "
+    gemma::out() << " -hwe      [num]          "
          << " specify HWE test p value threshold (default 0; no test)" << endl;
-    cout << " -r2       [num]          "
+    gemma::out() << " -r2       [num]          "
          << " specify r-squared threshold (default 0.9999)" << endl;
-    cout << " -notsnp                  "
+    gemma::out() << " -notsnp                  "
          << " minor allele frequency cutoff is not used" << endl;
-    cout << " SNPs are removed in this order: not in the -snps list, missingness,"
+    gemma::out() << " SNPs are removed in this order: not in the -snps list, missingness,"
          << endl
          << " minor allele frequency, monomorphic, HWE, r-squared with the"
          << endl
@@ -676,390 +676,390 @@ void GEMMA::PrintHelp(size_t option) {
          << " per chromosome. To switch a filter off: -miss 1, -maf 0, -hwe 0"
          << endl
          << " (default), -r2 1. Monomorphic SNPs are always removed." << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 4) {
-    cout << " RELATEDNESS MATRIX (K) CALCULATION OPTIONS" << endl;
-    cout << " -loco     [chr]          "
+    gemma::out() << " RELATEDNESS MATRIX (K) CALCULATION OPTIONS" << endl;
+    gemma::out() << " -loco     [chr]          "
          << " leave one chromosome out (LOCO) by name (BIMBAM: requires -a; "
             "PLINK: .bim chromosomes)"
          << endl;
-    cout << " -a        [filename]     "
+    gemma::out() << " -a        [filename]     "
          << " specify input BIMBAM SNP annotation file name (LOCO only)"
          << endl;
-    cout << " -gk       [num]          "
+    gemma::out() << " -gk       [num]          "
          << " specify which type of kinship/relatedness matrix to generate "
             "(default 1)"
          << endl;
-    cout << "          options: 1: centered XX^T/p" << endl;
-    cout << "                   2: standardized XX^T/p" << endl;
-    cout << "          note: non-polymorphic SNPs are excluded " << endl;
-    cout << " -kbin                    "
+    gemma::out() << "          options: 1: centered XX^T/p" << endl;
+    gemma::out() << "                   2: standardized XX^T/p" << endl;
+    gemma::out() << "          note: non-polymorphic SNPs are excluded " << endl;
+    gemma::out() << " -kbin                    "
          << " write K as a binary file (prefix.cXX.bin / .sXX.bin: exact doubles,"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " lower triangle: 4 n^2 bytes, about 1/4 of the text file); -k reads both"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " formats. Results can differ from the text K in the last digits (the"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " text file has 10 significant digits)" << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 5) {
-    cout << " EIGEN-DECOMPOSITION OPTIONS" << endl;
-    cout << " -eigen                   "
+    gemma::out() << " EIGEN-DECOMPOSITION OPTIONS" << endl;
+    gemma::out() << " -eigen                   "
          << " specify to perform eigen decomposition of the loaded relatedness "
             "matrix"
          << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 6) {
-    cout << " VARIANCE COMPONENT ESTIMATION OPTIONS" << endl;
-    cout << " -vc                      "
+    gemma::out() << " VARIANCE COMPONENT ESTIMATION OPTIONS" << endl;
+    gemma::out() << " -vc                      "
          << " specify to perform variance component estimation for the loaded "
             "relatedness matrix/matrices"
          << endl;
-    cout
+    gemma::out()
         << "          options (with kinship file):   1: HE regression (default)"
         << endl;
-    cout << "                                         2: REML" << endl;
-    cout << "          options (with beta/cor files): 1: Centered genotypes "
+    gemma::out() << "                                         2: REML" << endl;
+    gemma::out() << "          options (with beta/cor files): 1: Centered genotypes "
             "(default)"
          << endl;
-    cout << "                                         2: Standardized genotypes"
+    gemma::out() << "                                         2: Standardized genotypes"
          << endl;
-    cout << "                                         -crt -windowbp [num]"
+    gemma::out() << "                                         -crt -windowbp [num]"
          << " specify the window size based on bp (default 1000000; 1Mb)"
          << endl;
-    cout << "                                         -crt -windowcm [num]"
+    gemma::out() << "                                         -crt -windowcm [num]"
          << " specify the window size based on cm (default 0)" << endl;
-    cout << "                                         -crt -windowns [num]"
+    gemma::out() << "                                         -crt -windowns [num]"
          << " specify the window size based on number of snps (default 0)"
          << endl;
-    cout << " -ci       [num]          "
+    gemma::out() << " -ci       [num]          "
          << " with summary statistics: algorithm for the standard errors (default 1;"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " 1: MQS-HEW, 2: MQS-LDW)" << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 7) {
-    cout << " LINEAR MODEL OPTIONS" << endl;
-    cout << " -lm       [num]         "
+    gemma::out() << " LINEAR MODEL OPTIONS" << endl;
+    gemma::out() << " -lm       [num]         "
          << " specify analysis options (default 1)." << endl;
-    cout << "          options: 1: Wald test" << endl;
-    cout << "                   2: Likelihood ratio test" << endl;
-    cout << "                   3: Score test" << endl;
-    cout << "                   4: 1-3" << endl;
-    cout << endl;
+    gemma::out() << "          options: 1: Wald test" << endl;
+    gemma::out() << "                   2: Likelihood ratio test" << endl;
+    gemma::out() << "                   3: Score test" << endl;
+    gemma::out() << "                   4: 1-3" << endl;
+    gemma::out() << endl;
   }
 
   if (option == 8) {
-    cout << " LINEAR MIXED MODEL OPTIONS" << endl;
-    cout << " -lmm      [num]         "
+    gemma::out() << " LINEAR MIXED MODEL OPTIONS" << endl;
+    gemma::out() << " -lmm      [num]         "
          << " specify analysis options (default 1)." << endl;
-    cout << "          options: 1: Wald test" << endl;
-    cout << "                   2: Likelihood ratio test" << endl;
-    cout << "                   3: Score test" << endl;
-    cout << "                   4: 1-3" << endl;
-    cout << "                   5: Parameter estimation in the null model only" << endl;
-    cout << "                   9: same as option 2, but with additive effect"
+    gemma::out() << "          options: 1: Wald test" << endl;
+    gemma::out() << "                   2: Likelihood ratio test" << endl;
+    gemma::out() << "                   3: Score test" << endl;
+    gemma::out() << "                   4: 1-3" << endl;
+    gemma::out() << "                   5: Parameter estimation in the null model only" << endl;
+    gemma::out() << "                   9: same as option 2, but with additive effect"
          << endl;
-    cout << " -lmin     [num]          "
+    gemma::out() << " -lmin     [num]          "
          << " specify minimal value for lambda (default 1e-5)" << endl;
-    cout << " -lmax     [num]          "
+    gemma::out() << " -lmax     [num]          "
          << " specify maximum value for lambda (default 1e+5)" << endl;
-    cout
+    gemma::out()
          << " -region   [num]          "
          << " specify the number of regions used to evaluate lambda (default 10)"
          << endl;
-    cout << " -loco     [chr]          "
+    gemma::out() << " -loco     [chr]          "
          << " leave one chromosome out (LOCO) by name (BIMBAM: requires -a; "
             "PLINK: .bim chromosomes)"
          << endl;
-    cout << " -loco all                "
+    gemma::out() << " -loco all                "
          << " LOCO for every chromosome in one run (-lmm 1-4/9, one phenotype, "
             "no -k):"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " computes each chromosome's relatedness matrix (as -gk 1) from the "
             "SNPs"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " on the other chromosomes and writes one .assoc.txt; per-chromosome "
             "null"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " models in <prefix>.loco.txt. Chromosomes: -a annotation (BIMBAM) or "
             ".bim"
          << endl;
-    cout << " -loco-gk  [num]          "
+    gemma::out() << " -loco-gk  [num]          "
          << " with -loco all: relatedness matrix type, 1 centred (as -gk 1, default) "
             "or 2"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " standardised (as -gk 2)" << endl;
-    cout << " -threads  [num]          "
+    gemma::out() << " -threads  [num]          "
          << " number of threads for the per-SNP tests (default: OMP_NUM_THREADS"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " if set, else 1). Any -threads above 1 give the same results; -threads 1"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " uses the BLAS threads in the per-SNP tests too (as 0.98.5). With one BLAS"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " thread every -threads setting gives the same results" << endl;
-    cout << " -blas-threads [num]      "
+    gemma::out() << " -blas-threads [num]      "
          << " number of OpenBLAS threads for the work outside the per-SNP tests"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " (kinship, eigendecomposition, UtX, BSLMM; default: the environment's,"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " OPENBLAS_NUM_THREADS, else OpenBLAS's own). Inside the per-SNP tests"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " BLAS runs in one thread when -threads > 1. BSLMM results depend on it"
          << endl;
-    cout << " -n-each   [cols]         "
+    gemma::out() << " -n-each   [cols]         "
          << " univariate LMM for each listed phenotype column in one run, e.g."
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " -n-each 1-100 (lists and ranges). Genotypes, K's eigendecomposition and"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " UtX are computed once. Output prefix.p<col>.assoc.txt (identical to a run"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " with -n <col>) and prefix.pheno_null.txt (null models). The phenotypes"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " must have the same missing individuals. -n 1 2 is the multivariate LMM"
          << endl;
-    cout << " -mem-limit [size]        "
+    gemma::out() << " -mem-limit [size]        "
          << " memory budget for the genotype blocks of -lmm, multivariate -lmm and"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " -loco all, e.g. 8G or 512M (plain number: GB). Block = (size - 2 n^2 x 8"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " bytes) / (2 n x 8) SNPs, at most 20,000 (n: analysed individuals). The"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " default budget is 2 GB for the blocks. Results do not depend on it" << endl;
-    cout << " -checks                  "
+    gemma::out() << " -checks                  "
          << " also write prefix.checks.txt: chr, rs, ps, status (ok, flagged, failed)"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " and reasons of each SNP result. The counts are always printed at the end"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " of -lmm, -loco, -n-each and multivariate -lmm runs (## checks: ...)" << endl;
-    cout << " -precise-cov             "
+    gemma::out() << " -precise-cov             "
          << " univariate -lmm 1-4 and 9 (also -n-each, -loco all): centre the phenotype"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " and covariates (when -c has an intercept) and use an orthonormal basis of"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " the covariates (QR); same results in exact arithmetic, fewer digits lost"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " for a shifted phenotype or nearly collinear covariates (opt-in, new in 1.0.1)"
          << endl;
-    cout << " -ml-contrast             "
+    gemma::out() << " -ml-contrast             "
          << " univariate -lmm 2, 3, 4 and 9 (also -n-each, -loco all): ML on contrasts;"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " remove the directions of null(K) that the covariates span (the intercept"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " with a centred K) before the ML fits, so the ML likelihood is bounded;"
          << endl;
-    cout << "                          "
+    gemma::out() << "                          "
          << " changes l_mle, p_lrt, p_score, logl_H1 (opt-in, new in 1.0.1)" << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 9) {
-    cout << " MULTIVARIATE LINEAR MIXED MODEL OPTIONS" << endl;
-    cout << " -n [pheno cols...] - range of phenotypes" << endl;
-    cout << " -pnr				     "
+    gemma::out() << " MULTIVARIATE LINEAR MIXED MODEL OPTIONS" << endl;
+    gemma::out() << " -n [pheno cols...] - range of phenotypes" << endl;
+    gemma::out() << " -pnr				     "
          << " specify the pvalue threshold to use the Newton-Raphson's method "
             "(default 0.001)"
          << endl;
-    cout << " -emi				     "
+    gemma::out() << " -emi				     "
          << " specify the maximum number of iterations for the PX-EM method in "
             "the null (default 10000)"
          << endl;
-    cout << " -nri				     "
+    gemma::out() << " -nri				     "
          << " specify the maximum number of iterations for the "
             "Newton-Raphson's method in the null (default 100)"
          << endl;
-    cout << " -emp				     "
+    gemma::out() << " -emp				     "
          << " specify the precision for the PX-EM method in the null (default "
             "0.0001)"
          << endl;
-    cout << " -nrp				     "
+    gemma::out() << " -nrp				     "
          << " specify the precision for the Newton-Raphson's method in the "
             "null (default 0.0001)"
          << endl;
-    cout << " -crt				     "
+    gemma::out() << " -crt				     "
          << " specify to output corrected pvalues for these pvalues that are "
             "below the -pnr threshold"
          << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 10) {
-    cout << " MULTI-LOCUS ANALYSIS OPTIONS" << endl;
-    cout << " -bslmm	  [num]			 "
+    gemma::out() << " MULTI-LOCUS ANALYSIS OPTIONS" << endl;
+    gemma::out() << " -bslmm	  [num]			 "
          << " specify analysis options (default 1)." << endl;
-    cout << "          options: 1: BSLMM" << endl;
-    cout << "                   2: standard ridge regression/GBLUP (no mcmc)"
+    gemma::out() << "          options: 1: BSLMM" << endl;
+    gemma::out() << "                   2: standard ridge regression/GBLUP (no mcmc)"
          << endl;
-    cout << "                   3: probit BSLMM (requires 0/1 phenotypes)"
+    gemma::out() << "                   3: probit BSLMM (requires 0/1 phenotypes)"
          << endl;
-    cout
+    gemma::out()
         << "                   4: BSLMM with DAP for Hyper Parameter Estimation"
         << endl;
-    cout << "                   5: BSLMM with DAP for Fine Mapping" << endl;
+    gemma::out() << "                   5: BSLMM with DAP for Fine Mapping" << endl;
 
-    cout << "   MCMC OPTIONS" << endl;
-    cout << "   Prior" << endl;
-    cout << " -hmin     [num]          "
+    gemma::out() << "   MCMC OPTIONS" << endl;
+    gemma::out() << "   Prior" << endl;
+    gemma::out() << " -hmin     [num]          "
          << " specify minimum value for h (default 0)" << endl;
-    cout << " -hmax     [num]          "
+    gemma::out() << " -hmax     [num]          "
          << " specify maximum value for h (default 1)" << endl;
-    cout << " -rmin     [num]          "
+    gemma::out() << " -rmin     [num]          "
          << " specify minimum value for rho (default 0)" << endl;
-    cout << " -rmax     [num]          "
+    gemma::out() << " -rmax     [num]          "
          << " specify maximum value for rho (default 1)" << endl;
-    cout << " -pmin     [num]          "
+    gemma::out() << " -pmin     [num]          "
          << " specify minimum value for log10(pi) (default log10(1/p), where p "
             "is the number of analyzed SNPs )"
          << endl;
-    cout << " -pmax     [num]          "
+    gemma::out() << " -pmax     [num]          "
          << " specify maximum value for log10(pi) (default log10(1) )" << endl;
-    cout << " -smin     [num]          "
+    gemma::out() << " -smin     [num]          "
          << " specify minimum value for |gamma| (default 0)" << endl;
-    cout << " -smax     [num]          "
+    gemma::out() << " -smax     [num]          "
          << " specify maximum value for |gamma| (default 300)" << endl;
 
-    cout << "   Proposal" << endl;
-    cout << " -gmean    [num]          "
+    gemma::out() << "   Proposal" << endl;
+    gemma::out() << " -gmean    [num]          "
          << " specify the mean for the geometric distribution (default: 2000)"
          << endl;
-    cout << " -hscale   [num]          "
+    gemma::out() << " -hscale   [num]          "
          << " specify the step size scale for the proposal distribution of h "
             "(value between 0 and 1, default min(10/sqrt(n),1) )"
          << endl;
-    cout << " -rscale   [num]          "
+    gemma::out() << " -rscale   [num]          "
          << " specify the step size scale for the proposal distribution of rho "
             "(value between 0 and 1, default min(10/sqrt(n),1) )"
          << endl;
-    cout << " -pscale   [num]          "
+    gemma::out() << " -pscale   [num]          "
          << " specify the step size scale for the proposal distribution of "
             "log10(pi) (value between 0 and 1, default min(5/sqrt(n),1) )"
          << endl;
 
-    cout << "   Others" << endl;
-    cout << " -w        [num]          "
+    gemma::out() << "   Others" << endl;
+    gemma::out() << " -w        [num]          "
          << " specify burn-in steps (default 100,000)" << endl;
-    cout << " -s        [num]          "
+    gemma::out() << " -s        [num]          "
          << " specify sampling steps (default 1,000,000)" << endl;
-    cout << " -rpace    [num]          "
+    gemma::out() << " -rpace    [num]          "
          << " specify recording pace, record one state in every [num] steps "
             "(default 10)"
          << endl;
-    cout << " -wpace    [num]          "
+    gemma::out() << " -wpace    [num]          "
          << " specify writing pace, write values down in every [num] recorded "
             "steps (default 1000)"
          << endl;
-    cout << " -seed     [num]          "
+    gemma::out() << " -seed     [num]          "
          << " specify random seed (a random seed is generated by default)"
          << endl;
-    cout << " -mh       [num]          "
+    gemma::out() << " -mh       [num]          "
          << " specify number of MH steps in each iteration (default 10)"
          << endl;
-    cout << "          requires: 0/1 phenotypes and -bslmm 3 option" << endl;
-    cout << endl;
+    gemma::out() << "          requires: 0/1 phenotypes and -bslmm 3 option" << endl;
+    gemma::out() << endl;
   }
 
   if (option == 11) {
-    cout << " PREDICTION OPTIONS" << endl;
-    cout << " -predict  [num]			 "
+    gemma::out() << " PREDICTION OPTIONS" << endl;
+    gemma::out() << " -predict  [num]			 "
          << " specify prediction options (default 1)." << endl;
-    cout << "          options: 1: predict for individuals with missing "
+    gemma::out() << "          options: 1: predict for individuals with missing "
             "phenotypes"
          << endl;
-    cout << "                   2: predict for individuals with missing "
+    gemma::out() << "                   2: predict for individuals with missing "
             "phenotypes, and convert the predicted values to probability "
             "scale. Use only for files fitted with -bslmm 3 option"
          << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 12) {
-    cout << " CALC CORRELATION OPTIONS" << endl;
-    cout << " -calccor       			 " << endl;
-    cout << " -windowbp       [num]            "
+    gemma::out() << " CALC CORRELATION OPTIONS" << endl;
+    gemma::out() << " -calccor       			 " << endl;
+    gemma::out() << " -windowbp       [num]            "
          << " specify the window size based on bp (default 1000000; 1Mb)"
          << endl;
-    cout << " -windowcm       [num]            "
+    gemma::out() << " -windowcm       [num]            "
          << " specify the window size based on cm (default 0; not used)"
          << endl;
-    cout << " -windowns       [num]            "
+    gemma::out() << " -windowns       [num]            "
          << " specify the window size based on number of snps (default 0; not "
             "used)"
          << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 13) {
-    cout << " NOTE" << endl;
-    cout << " 1. Only individuals with non-missing phenotoypes and covariates "
+    gemma::out() << " NOTE" << endl;
+    gemma::out() << " 1. Only individuals with non-missing phenotoypes and covariates "
             "will be analyzed."
          << endl;
-    cout << " 2. Missing genotoypes will be repalced with the mean genotype of "
+    gemma::out() << " 2. Missing genotoypes will be repalced with the mean genotype of "
             "that SNP."
          << endl;
-    cout << " 3. For lmm analysis, memory should be large enough to hold the "
+    gemma::out() << " 3. For lmm analysis, memory should be large enough to hold the "
             "relatedness matrix and to perform eigen decomposition."
          << endl;
-    cout << " 4. For multivariate lmm analysis, use a large -pnr for each snp "
+    gemma::out() << " 4. For multivariate lmm analysis, use a large -pnr for each snp "
             "will increase computation time dramatically."
          << endl;
-    cout << " 5. For bslmm analysis, in addition to 3, memory should be large "
+    gemma::out() << " 5. For bslmm analysis, in addition to 3, memory should be large "
             "enough to hold the whole genotype matrix."
          << endl;
-    cout << endl;
+    gemma::out() << endl;
   }
 
   if (option == 14) {
-    cout << " DEBUG OPTIONS" << endl;
-    cout << " -check                   enable checks (slower)" << endl;
-    cout << " -no-fpe-check            disable hardware floating point checking" << endl;
-    cout << " -strict                  strict mode will stop when there is a problem" << endl;
-    cout << " -silence                 silent terminal display" << endl;
-    cout << " -debug                   debug output" << endl;
-    cout << " -debug-data              debug data output" << endl;
-    cout << " -nind       [num]        read up to num individuals" << endl;
-    cout << " -issue      [num]        enable tests relevant to issue tracker" << endl;
-    cout << " -legacy                  run gemma in legacy mode" << endl;
-    cout << endl;
+    gemma::out() << " DEBUG OPTIONS" << endl;
+    gemma::out() << " -check                   enable checks (slower)" << endl;
+    gemma::out() << " -no-fpe-check            disable hardware floating point checking" << endl;
+    gemma::out() << " -strict                  strict mode will stop when there is a problem" << endl;
+    gemma::out() << " -silence                 silent terminal display" << endl;
+    gemma::out() << " -debug                   debug output" << endl;
+    gemma::out() << " -debug-data              debug data output" << endl;
+    gemma::out() << " -nind       [num]        read up to num individuals" << endl;
+    gemma::out() << " -issue      [num]        enable tests relevant to issue tracker" << endl;
+    gemma::out() << " -legacy                  run gemma in legacy mode" << endl;
+    gemma::out() << endl;
   }
 
-  cout << "The GEMMA software is distributed under the GNU General Public v3" << endl;
-  cout << "   -license    show license information" << endl;
-  cout <<
+  gemma::out() << "The GEMMA software is distributed under the GNU General Public v3" << endl;
+  gemma::out() << "   -license    show license information" << endl;
+  gemma::out() <<
     "   see also https://xiangzhou.github.io/, https://github.com/genetics-statistics" << endl;
   return;
 }
@@ -1486,7 +1486,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-gk") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1502,7 +1502,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-gs") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1518,7 +1518,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-gq") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1534,7 +1534,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-gw") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1558,7 +1558,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-eigen") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1574,7 +1574,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-calccor") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1590,7 +1590,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-vc") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1606,7 +1606,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-ci") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1630,7 +1630,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
         s += atof(str.c_str());
       }
       if (s == 1) {
-        cout << "summation of pve equals one." << endl;
+        gemma::out() << "summation of pve equals one." << endl;
       }
     } else if (strcmp(argv[i], "-blocks") == 0) {
       if (argv[i + 1] == NULL || argv[i + 1][0] == '-') {
@@ -1645,7 +1645,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-lm") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1661,7 +1661,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-fa") == 0 || strcmp(argv[i], "-lmm") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1762,7 +1762,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-bslmm") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -1922,7 +1922,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
     } else if (strcmp(argv[i], "-predict") == 0) {
       if (cPar.a_mode != 0) {
         cPar.error = true;
-        cout << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
+        gemma::out() << "error! only one of -gk -gs -eigen -vc -lm -lmm -bslmm "
                 "-predict -calccor options is allowed."
              << endl;
         break;
@@ -2056,7 +2056,7 @@ void GEMMA::Assign(int argc, char **argv, PARAM &cPar) {
       debug_set_legacy_mode(true);
       warning_msg("you are running in legacy mode - support may drop in future versions of gemma");
     } else {
-      cout << "error! unrecognized option: " << argv[i] << endl;
+      gemma::out() << "error! unrecognized option: " << argv[i] << endl;
       cPar.error = true;
       continue;
     }
@@ -2128,14 +2128,14 @@ void apply_blas_threads(const PARAM &cPar) {
     source = (e && atoi(e) > 0) ? "OPENBLAS_NUM_THREADS"
                                 : "OpenBLAS default: OMP_NUM_THREADS or the CPU count";
   }
-  cout << "## threads: per-SNP tests " << cPar.n_threads << " (-threads), BLAS "
+  gemma::out() << "## threads: per-SNP tests " << cPar.n_threads << " (-threads), BLAS "
        << openblas_get_num_threads() << " (" << source << ")" << endl;
 #else
   if (cPar.n_blas_threads > 0)
     warning_msg("this GEMMA was not built with OpenBLAS; -blas-threads "
                 << cPar.n_blas_threads
                 << " is ignored (set your BLAS library's own thread variable)");
-  cout << "## threads: per-SNP tests " << cPar.n_threads
+  gemma::out() << "## threads: per-SNP tests " << cPar.n_threads
        << " (-threads), BLAS: set by the BLAS library" << endl;
 #endif
 }
@@ -2147,15 +2147,15 @@ void GEMMA::BatchRun(PARAM &cPar) {
   // if (is_check_mode()) enable_segfpe(); // fast NaN checking by default
 
   // Read Files.
-  cout << "Reading Files ... " << endl;
+  gemma::out() << "Reading Files ... " << endl;
   cPar.ReadFiles();
   if (cPar.error == true) {
-    cout << "error! fail to read files. " << endl;
+    gemma::out() << "error! fail to read files. " << endl;
     return;
   }
   cPar.CheckData();
   if (cPar.error == true) {
-    cout << "error! fail to check data. " << endl;
+    gemma::out() << "error! fail to check data. " << endl;
     return;
   }
 
@@ -2183,7 +2183,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
     // add breeding value if needed
     if (!cPar.file_kin.empty() && !cPar.file_ebv.empty()) {
-      cout << "Adding Breeding Values ... " << endl;
+      gemma::out() << "Adding Breeding Values ... " << endl;
 
       gsl_matrix *G = gsl_matrix_safe_alloc(cPar.ni_total, cPar.ni_total);
       gsl_vector *u_hat = gsl_vector_safe_alloc(cPar.ni_test);
@@ -2202,7 +2202,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       ReadFile_kin(cPar.file_kin, indicator_all, cPar.mapID2num, cPar.k_mode,
                    cPar.error, G);
       if (cPar.error == true) {
-        cout << "error! fail to read kinship/relatedness file. " << endl;
+        gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
         return;
       }
 
@@ -2269,14 +2269,14 @@ void GEMMA::BatchRun(PARAM &cPar) {
     ReadFile_kin(cPar.file_kin, cPar.indicator_idv, cPar.mapID2num, cPar.k_mode,
                  cPar.error, G);
     if (cPar.error == true) {
-      cout << "error! fail to read kinship/relatedness file. " << endl;
+      gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
       return;
     }
     // This is not so elegant. Reads twice to select on idv and then cvt
     ReadFile_kin(cPar.file_kin, cPar.indicator_cvt, cPar.mapID2num, cPar.k_mode,
                  cPar.error, G_full);
     if (cPar.error == true) {
-      cout << "error! fail to read kinship/relatedness file. " << endl;
+      gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
       return;
     }
 
@@ -2286,7 +2286,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
     validate_K(G);
 
     // eigen-decomposition and calculate trace_G
-    cout << "Start Eigen-Decomposition..." << endl;
+    gemma::out() << "Start Eigen-Decomposition..." << endl;
     time_start = gemma_clock();
     cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
     // write(eval,"eval zeroed");
@@ -2312,8 +2312,8 @@ void GEMMA::BatchRun(PARAM &cPar) {
       CalcLmmVgVeBeta(eval, UtW, &UtY_col.vector, lambda, vg, ve, beta,
                       se_beta);
 
-      cout << "REMLE estimate for vg in the null model = " << vg << endl;
-      cout << "REMLE estimate for ve in the null model = " << ve << endl;
+      gemma::out() << "REMLE estimate for vg in the null model = " << vg << endl;
+      gemma::out() << "REMLE estimate for ve in the null model = " << ve << endl;
       cPar.vg_remle_null = vg;
       cPar.ve_remle_null = ve;
 
@@ -2341,19 +2341,19 @@ void GEMMA::BatchRun(PARAM &cPar) {
                         cPar.em_prec, cPar.nr_prec, cPar.l_min, cPar.l_max,
                         cPar.n_region, Vg, Ve, B, se_B);
 
-      cout << "REMLE estimate for Vg in the null model: " << endl;
+      gemma::out() << "REMLE estimate for Vg in the null model: " << endl;
       for (size_t i = 0; i < Vg->size1; i++) {
         for (size_t j = 0; j <= i; j++) {
-          cout << tab(j) << gsl_matrix_get(Vg, i, j);
+          gemma::out() << tab(j) << gsl_matrix_get(Vg, i, j);
         }
-        cout << endl;
+        gemma::out() << endl;
       }
-      cout << "REMLE estimate for Ve in the null model: " << endl;
+      gemma::out() << "REMLE estimate for Ve in the null model: " << endl;
       for (size_t i = 0; i < Ve->size1; i++) {
         for (size_t j = 0; j <= i; j++) {
-          cout << tab(j) << gsl_matrix_get(Ve, i, j);
+          gemma::out() << tab(j) << gsl_matrix_get(Ve, i, j);
         }
-        cout << endl;
+        gemma::out() << endl;
       }
       cPar.Vg_remle_null.clear();
       cPar.Ve_remle_null.clear();
@@ -2386,7 +2386,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
     cPRDT.CopyFromParam(cPar);
 
-    cout << "Predicting Missing Phentypes ... " << endl;
+    gemma::out() << "Predicting Missing Phentypes ... " << endl;
     time_start = gemma_clock();
     cPRDT.MvnormPrdt(Y_hat, H_full, Y_full);
     cPar.time_opt = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
@@ -2410,7 +2410,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
   // Generate Kinship matrix (optionally using LOCO)
   if (cPar.a_mode == M_KIN || cPar.a_mode == M_KIN2) {
-    cout << "Calculating Relatedness Matrix ... " << endl;
+    gemma::out() << "Calculating Relatedness Matrix ... " << endl;
     check_K_rare_snps(cPar);
 
     gsl_matrix *G = gsl_matrix_safe_alloc(cPar.ni_total, cPar.ni_total);
@@ -2422,7 +2422,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
     cPar.time_G = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
     if (cPar.error == true) {
-      cout << "error! fail to calculate relatedness matrix. " << endl;
+      gemma::out() << "error! fail to calculate relatedness matrix. " << endl;
       return;
     }
 
@@ -2441,7 +2441,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
   // Compute the LDSC weights (not implemented yet)
   if (cPar.a_mode == 72) {
-    cout << "Calculating Weights ... " << endl;
+    gemma::out() << "Calculating Weights ... " << endl;
 
     VARCOV cVarcov;
     cVarcov.CopyFromParam(cPar);
@@ -2460,7 +2460,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
   // Compute the S matrix (and its variance), that is used for
   // variance component estimation using summary statistics.
   if (cPar.a_mode == 25 || cPar.a_mode == 26) {
-    cout << "Calculating the S Matrix ... " << endl;
+    gemma::out() << "Calculating the S Matrix ... " << endl;
 
     gsl_matrix *S = gsl_matrix_safe_alloc(cPar.n_vc * 2, cPar.n_vc);
     gsl_vector *ns = gsl_vector_safe_alloc(cPar.n_vc + 1);
@@ -2492,7 +2492,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
                &ns_vec.vector);
     cPar.time_G = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
     if (cPar.error == true) {
-      cout << "error! fail to calculate the S matrix. " << endl;
+      gemma::out() << "error! fail to calculate the S matrix. " << endl;
       return;
     }
 
@@ -2532,17 +2532,17 @@ void GEMMA::BatchRun(PARAM &cPar) {
     ReadFile_beta(cPar.file_beta, cPar.mapRS2cat, mapRS2weight, vec_cat, vec_ni,
                   vec_weight, vec_z2, cPar.ni_total, cPar.ns_total,
                   cPar.ns_test);
-    cout << "## number of total individuals = " << cPar.ni_total << endl;
-    cout << "## number of total SNPs/var = " << cPar.ns_total << endl;
-    cout << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
-    cout << "## number of variance components = " << cPar.n_vc << endl;
-    cout << "Calculating the q vector ... " << endl;
+    gemma::out() << "## number of total individuals = " << cPar.ni_total << endl;
+    gemma::out() << "## number of total SNPs/var = " << cPar.ns_total << endl;
+    gemma::out() << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
+    gemma::out() << "## number of variance components = " << cPar.n_vc << endl;
+    gemma::out() << "Calculating the q vector ... " << endl;
     Calcq(cPar.n_block, vec_cat, vec_ni, vec_weight, vec_z2, Vq, q,
           &s_vec.vector);
     cPar.time_G = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
 
     if (cPar.error == true) {
-      cout << "error! fail to calculate the q vector. " << endl;
+      gemma::out() << "error! fail to calculate the q vector. " << endl;
       return;
     }
 
@@ -2665,11 +2665,11 @@ void GEMMA::BatchRun(PARAM &cPar) {
                     vec_weight, vec_z2, cPar.ni_study, cPar.ns_study,
                     cPar.ns_test);
 
-      cout << "Study Panel: " << endl;
-      cout << "## number of total individuals = " << cPar.ni_study << endl;
-      cout << "## number of total SNPs/var = " << cPar.ns_study << endl;
-      cout << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
-      cout << "## number of variance components = " << cPar.n_vc << endl;
+      gemma::out() << "Study Panel: " << endl;
+      gemma::out() << "## number of total individuals = " << cPar.ni_study << endl;
+      gemma::out() << "## number of total SNPs/var = " << cPar.ns_study << endl;
+      gemma::out() << "## number of analyzed SNPs/var = " << cPar.ns_test << endl;
+      gemma::out() << "## number of variance components = " << cPar.n_vc << endl;
 
       // compute q
       Calcq(cPar.n_block, vec_cat, vec_ni, vec_weight, vec_z2, Vq, q,
@@ -2681,7 +2681,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
                  &s_vec.vector);
       cPar.time_G += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
       if (cPar.error == true) {
-        cout << "error! fail to calculate the S matrix. " << endl;
+        gemma::out() << "error! fail to calculate the S matrix. " << endl;
         return;
       }
 
@@ -2713,7 +2713,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
                    &s_vec.vector);
         cPar.time_G += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
         if (cPar.error == true) {
-          cout << "error! fail to calculate the S matrix. " << endl;
+          gemma::out() << "error! fail to calculate the S matrix. " << endl;
           return;
         }
 
@@ -2750,7 +2750,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         string file_name;
         igzstream infile(cPar.file_mstudy.c_str(), igzstream::in);
         if (!infile) {
-          cout << "error! fail to open mstudy file: " << cPar.file_study
+          gemma::out() << "error! fail to open mstudy file: " << cPar.file_study
                << endl;
           return;
         }
@@ -2804,10 +2804,10 @@ void GEMMA::BatchRun(PARAM &cPar) {
                       cPar.ni_ref);
       }
 
-      cout << "## number of variance components = " << cPar.n_vc << endl;
-      cout << "## number of individuals in the sample = " << cPar.ni_study
+      gemma::out() << "## number of variance components = " << cPar.n_vc << endl;
+      gemma::out() << "## number of individuals in the sample = " << cPar.ni_study
            << endl;
-      cout << "## number of individuals in the reference = " << cPar.ni_ref
+      gemma::out() << "## number of individuals in the reference = " << cPar.ni_ref
            << endl;
 
       CalcVCss(Vq, &S_mat.matrix, &Svar_mat.matrix, q, s_study, cPar.ni_study,
@@ -2847,7 +2847,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         ReadFile_mk(cPar.file_mk, cPar.indicator_idv, cPar.mapID2num,
                     cPar.k_mode, cPar.error, G);
         if (cPar.error == true) {
-          cout << "error! fail to read kinship/relatedness file. " << endl;
+          gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
           return;
         }
 
@@ -2869,7 +2869,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         ReadFile_kin(cPar.file_kin, cPar.indicator_idv, cPar.mapID2num,
                      cPar.k_mode, cPar.error, G);
         if (cPar.error == true) {
-          cout << "error! fail to read kinship/relatedness file. " << endl;
+          gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
           return;
         }
 
@@ -2989,7 +2989,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
     cPar.UpdateSNPnZ(mapRS2wA, mapRS2A1, mapRS2z, w, z, vec_cat);
 
     // compute an n by k matrix of X_iWz
-    cout << "Calculating Xz ... " << endl;
+    gemma::out() << "Calculating Xz ... " << endl;
 
     gsl_matrix_set_zero(Xz);
     gsl_vector_set_all(w1, 1);
@@ -3011,7 +3011,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
     if (cPar.a_mode == 66) {
       gsl_matrix_safe_memcpy(XWz, Xz);
     } else if (cPar.a_mode == 67) {
-      cout << "Calculating XWz ... " << endl;
+      gemma::out() << "Calculating XWz ... " << endl;
 
       gsl_matrix_set_zero(XWz);
 
@@ -3031,7 +3031,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       }
     }
     // compute an p by k matrix of X_j^TWX_iWz
-    cout << "Calculating XtXWz ... " << endl;
+    gemma::out() << "Calculating XtXWz ... " << endl;
     gsl_matrix_set_zero(XtXWz);
 
     if (!cPar.file_bfile.empty()) {
@@ -3082,7 +3082,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       cPar.precise_cov_centred = pcov.centred;
     }
     cPar.SetSnpBlock();
-    cout << "## genotype block = " << cPar.snp_block << " SNPs" << endl;
+    gemma::out() << "## genotype block = " << cPar.snp_block << " SNPs" << endl;
     LocoAll(cPar, Y, W);
     gsl_matrix_safe_free(Y);
     gsl_matrix_safe_free(W);
@@ -3092,7 +3092,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
     write(cPar.a_mode, "Mode");
     if (cPar.a_mode != M_EIGEN) {
       cPar.SetSnpBlock();
-      cout << "## genotype block = " << cPar.snp_block << " SNPs" << endl;
+      gemma::out() << "## genotype block = " << cPar.snp_block << " SNPs" << endl;
     }
     gsl_matrix *Y = gsl_matrix_safe_alloc(cPar.ni_test, cPar.n_ph);
     enforce_msg(Y, "allocate Y"); // just to be sure
@@ -3130,7 +3130,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
                    cPar.k_mode, cPar.error, G);
       debug_msg("Read K/GRM file");
       if (cPar.error == true) {
-        cout << "error! fail to read kinship/relatedness file. " << endl;
+        gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
         return;
       }
       check_K_near_identical(G);
@@ -3147,7 +3147,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       }
 
       // eigen-decomposition and calculate trace_G - main track
-      cout << "Start Eigen-Decomposition..." << endl;
+      gemma::out() << "Start Eigen-Decomposition..." << endl;
       time_start = gemma_clock();
 
       if (cPar.a_mode == M_EIGEN) {
@@ -3166,13 +3166,13 @@ void GEMMA::BatchRun(PARAM &cPar) {
     } else {
       ReadFile_eigenU(cPar.file_ku, cPar.error, U);
       if (cPar.error == true) {
-        cout << "error! fail to read the U file. " << endl;
+        gemma::out() << "error! fail to read the U file. " << endl;
         return;
       }
 
       ReadFile_eigenD(cPar.file_kd, cPar.error, eval);
       if (cPar.error == true) {
-        cout << "error! fail to read the D file. " << endl;
+        gemma::out() << "error! fail to read the D file. " << endl;
         return;
       }
 
@@ -3455,7 +3455,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         ReadFile_kin(cPar.file_kin, cPar.indicator_idv, cPar.mapID2num,
                      cPar.k_mode, cPar.error, G);
         if (cPar.error == true) {
-          cout << "error! fail to read kinship/relatedness file. " << endl;
+          gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
           return;
         }
 
@@ -3467,7 +3467,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       }
 
       // eigen-decomposition and calculate trace_G
-      cout << "Start Eigen-Decomposition..." << endl;
+      gemma::out() << "Start Eigen-Decomposition..." << endl;
       time_start = gemma_clock();
 
       cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
@@ -3490,7 +3490,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
       cPar.PrintSummary();
 
       // Creat and calcualte UtX, use a large memory
-      cout << "Calculating UtX..." << endl;
+      gemma::out() << "Calculating UtX..." << endl;
       time_start = gemma_clock();
       CalcUtX(U, UtX);
       cPar.time_UtX = (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
@@ -3566,7 +3566,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
           ReadFile_kin(cPar.file_kin, cPar.indicator_idv, cPar.mapID2num,
                        cPar.k_mode, cPar.error, G);
           if (cPar.error == true) {
-            cout << "error! fail to read kinship/relatedness file. " << endl;
+            gemma::out() << "error! fail to read kinship/relatedness file. " << endl;
             return;
           }
 
@@ -3579,7 +3579,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         }
 
         // eigen-decomposition and calculate trace_G
-        cout << "Start Eigen-Decomposition..." << endl;
+        gemma::out() << "Start Eigen-Decomposition..." << endl;
         time_start = gemma_clock();
         cPar.trace_G = EigenDecomp_Zeroed(G, U, eval, 0);
         cPar.time_eigen =
@@ -3600,7 +3600,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
         cPar.PrintSummary();
 
         // Creat and calcualte UtX, use a large memory
-        cout << "Calculating UtX..." << endl;
+        gemma::out() << "Calculating UtX..." << endl;
         time_start = gemma_clock();
         CalcUtX(U, UtX);
         cPar.time_UtX =
@@ -3638,7 +3638,7 @@ void GEMMA::BatchRun(PARAM &cPar) {
 
       cPar.ns_test = vec_rs.size();
       if (wab.size() != BF[0][0].size()) {
-        cout << "error! hyp and bf files dimension do not match" << endl;
+        gemma::out() << "error! hyp and bf files dimension do not match" << endl;
       }
 
       // load annotations
@@ -3653,11 +3653,11 @@ void GEMMA::BatchRun(PARAM &cPar) {
         kd = 0;
       }
 
-      cout << "## number of blocks = " << BF.size() << endl;
-      cout << "## number of analyzed SNPs/var = " << vec_rs.size() << endl;
-      cout << "## grid size for hyperparameters = " << wab.size() << endl;
-      cout << "## number of continuous annotations = " << kc << endl;
-      cout << "## number of discrete annotations = " << kd << endl;
+      gemma::out() << "## number of blocks = " << BF.size() << endl;
+      gemma::out() << "## number of analyzed SNPs/var = " << vec_rs.size() << endl;
+      gemma::out() << "## grid size for hyperparameters = " << wab.size() << endl;
+      gemma::out() << "## number of continuous annotations = " << kc << endl;
+      gemma::out() << "## number of discrete annotations = " << kd << endl;
 
       // DAP_EstimateHyper (const size_t kc, const size_t kd, const
       // vector<string> &vec_rs, const vector<double> &vec_sa2, const
@@ -3703,7 +3703,7 @@ void GEMMA::WriteLog(int argc, char **argv, PARAM &cPar) {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing log file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing log file: " << file_str.c_str() << endl;
     return;
   }
 

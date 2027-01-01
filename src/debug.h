@@ -31,6 +31,7 @@
 #include <string>
 
 #include "gsl/gsl_matrix.h"
+#include "gemma_log.h"
 
 void gemma_gsl_error_handler (const char * reason,
                               const char * file,
@@ -160,15 +161,15 @@ size_t warning_count();
 void write_warning_summary(std::ostream &out, bool log_format);
 
 #define warning_at_msg(__file,__line,msg) do { std::ostringstream w__; w__ << msg; \
-    cerr << "**** WARNING: " << w__.str() << " in " << __file << " at line " << __line << endl; \
+    gemma::err() << "**** WARNING: " << w__.str() << " in " << __file << " at line " << __line << endl; \
     record_warning(w__.str()); } while (0)
 
 inline void warnfail_at_msg(bool strict, const char *__function, const char *__file, int __line, const char *msg) {
   if (strict)
-    std::cerr << "**** STRICT FAIL: ";
+    gemma::err() << "**** STRICT FAIL: ";
   else
-    std::cerr << "**** WARNING: ";
-  std::cerr << msg << " in " << __file << " at line " << __line << " in " << __function << std::endl;
+    gemma::err() << "**** WARNING: ";
+  gemma::err() << msg << " in " << __file << " at line " << __line << " in " << __function << std::endl;
   if (strict)
     std::raise(SIGINT); // keep stack trace for gdb
 }
@@ -197,14 +198,14 @@ void parse_position(const char *file, size_t line);
 void parse_position_clear();
 std::string parse_where(); // "<file>, line <n>" or "" if no position is set
 
-#define info_msg(msg) if (!is_quiet_mode()) cerr << "**** INFO: " << msg << "." << endl;
+#define info_msg(msg) if (!is_quiet_mode()) gemma::err() << "**** INFO: " << msg << "." << endl;
 #define msg(msg) info_msg(msg);
 
 #if defined NDEBUG
   #define __SHOW_FUNC __func__
 
   #define warning_msg(msg) do { std::ostringstream w__; w__ << msg; \
-      cerr << "**** WARNING: " << w__.str() << endl; record_warning(w__.str()); } while (0)
+      gemma::err() << "**** WARNING: " << w__.str() << endl; record_warning(w__.str()); } while (0)
   #define debug_msg(msg)
   #define assert_issue(is_issue, expr)
 
@@ -213,9 +214,9 @@ std::string parse_where(); // "<file>, line <n>" or "" if no position is set
   #define __SHOW_FUNC __func__
 
   #define warning_msg(msg) do { std::ostringstream w__; w__ << msg; \
-      cerr << "**** WARNING: " << w__.str() << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl; \
+      gemma::err() << "**** WARNING: " << w__.str() << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl; \
       record_warning(w__.str()); } while (0)
-  #define debug_msg(msg) (is_debug_mode() && cerr << "**** DEBUG: " << msg << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl);
+  #define debug_msg(msg) (is_debug_mode() && gemma::err() << "**** DEBUG: " << msg << " in " << __FILE__ << " at line " << __LINE__ << " in " << __func__ << endl);
   #define assert_issue(is_issue, expr) \
     ((is_issue) ? enforce_msg(expr,"FAIL: ISSUE assert") : __ASSERT_VOID_CAST(0))
 

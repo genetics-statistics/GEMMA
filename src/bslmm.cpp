@@ -44,6 +44,7 @@
 #include "lmm.h"
 #include "mathfunc.h"
 #include "param.h"
+#include "gemma_log.h"
 
 using namespace std;
 
@@ -120,7 +121,7 @@ void BSLMM::WriteBV(const gsl_vector *bv) {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -147,7 +148,7 @@ void BSLMM::WriteParam(vector<pair<double, double>> &beta_g,
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -197,7 +198,7 @@ void BSLMM::WriteParam(const gsl_vector *alpha) {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -248,11 +249,11 @@ void BSLMM::WriteResult(const int flag, const gsl_matrix *Result_hyp,
     outfile_gamma.open(file_gamma.c_str(), ofstream::out);
     outfile_hyp.open(file_hyp.c_str(), ofstream::out);
     if (!outfile_gamma) {
-      cout << "error writing file: " << file_gamma << endl;
+      gemma::out() << "error writing file: " << file_gamma << endl;
       return;
     }
     if (!outfile_hyp) {
-      cout << "error writing file: " << file_hyp << endl;
+      gemma::out() << "error writing file: " << file_hyp << endl;
       return;
     }
 
@@ -266,11 +267,11 @@ void BSLMM::WriteResult(const int flag, const gsl_matrix *Result_hyp,
     outfile_gamma.open(file_gamma.c_str(), ofstream::app);
     outfile_hyp.open(file_hyp.c_str(), ofstream::app);
     if (!outfile_gamma) {
-      cout << "error writing file: " << file_gamma << endl;
+      gemma::out() << "error writing file: " << file_gamma << endl;
       return;
     }
     if (!outfile_hyp) {
-      cout << "error writing file: " << file_hyp << endl;
+      gemma::out() << "error writing file: " << file_hyp << endl;
       return;
     }
 
@@ -439,10 +440,10 @@ void BSLMM::InitialMCMC(const gsl_matrix *UtX, const gsl_vector *Uty,
     cHyp.logp = logp_max;
   }
 
-  cout << "initial value of h = " << cHyp.h << endl;
-  cout << "initial value of rho = " << cHyp.rho << endl;
-  cout << "initial value of pi = " << exp(cHyp.logp) << endl;
-  cout << "initial value of |gamma| = " << cHyp.n_gamma << endl;
+  gemma::out() << "initial value of h = " << cHyp.h << endl;
+  gemma::out() << "initial value of rho = " << cHyp.rho << endl;
+  gemma::out() << "initial value of pi = " << exp(cHyp.logp) << endl;
+  gemma::out() << "initial value of |gamma| = " << cHyp.n_gamma << endl;
 
   return;
 }
@@ -779,7 +780,7 @@ double BSLMM::ProposeGamma(const vector<size_t> &rank_old,
 
   rank_new.clear();
   if (cHyp_old.n_gamma != rank_old.size()) {
-    cout << "size wrong" << endl;
+    gemma::out() << "size wrong" << endl;
   }
 
   if (cHyp_old.n_gamma != 0) {
@@ -1149,7 +1150,7 @@ void BSLMM::MCMC(const gsl_matrix *U, const gsl_matrix *UtX,
       }
     }
   }
-  cout << endl;
+  gemma::out() << endl;
 
   w_col = w % w_pace;
   WriteResult(1, Result_hyp, Result_gamma, w_col);
@@ -1832,10 +1833,10 @@ void BSLMM::MCMC(const gsl_matrix *X, const gsl_vector *y) {
       }
     }
   }
-  cout << endl;
+  gemma::out() << endl;
 
-  cout << "time on selecting Xgamma: " << time_set << endl;
-  cout << "time on calculating posterior: " << time_post << endl;
+  gemma::out() << "time on selecting Xgamma: " << time_set << endl;
+  gemma::out() << "time on calculating posterior: " << time_post << endl;
 
   w_col = w % w_pace;
   WriteResult(1, Result_hyp, Result_gamma, w_col);

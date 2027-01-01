@@ -165,11 +165,11 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
       if (chr_index.find(kv.second) == chr_index.end())
         skipped.insert(kv.second);
     for (auto &chr : skipped)
-      cout << "## LOCO: chromosome " << chr
+      gemma::out() << "## LOCO: chromosome " << chr
            << " has no tested SNPs; skipped (#145)" << endl;
   }
   if (runs > chrs.size())
-    cout << "## LOCO: the genotype file is not sorted by chromosome; it is read once "
+    gemma::out() << "## LOCO: the genotype file is not sorted by chromosome; it is read once "
             "more for each chromosome" << endl;
 
   GenoReader src(cPar.file_geno, cPar.file_bfile, cPar.ni_total);
@@ -180,7 +180,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
   gsl_matrix_set_zero(S);
 
   // Pass 1: S over all tested SNPs with a chromosome.
-  cout << "LOCO: calculating the " << (standardise ? "standardised" : "centred")
+  gemma::out() << "LOCO: calculating the " << (standardise ? "standardised" : "centred")
        << " relatedness sums over " << all.size() << " SNPs on " << chrs.size()
        << " chromosome(s) ..." << endl;
   gemma_clock_t t0 = gemma_clock();
@@ -221,9 +221,9 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
   check_conditioning(W, Y); // output checks (v09); the same W and y for every chromosome
   for (auto &C : chrs) {
     const size_t pc = C.snps.size();
-    cout << "LOCO: chromosome " << C.chr << " (" << pc << " SNPs)" << endl;
+    gemma::out() << "LOCO: chromosome " << C.chr << " (" << pc << " SNPs)" << endl;
     if (p == pc) {
-      cout << "## LOCO: chromosome " << C.chr << ": no SNPs on other chromosomes for "
+      gemma::out() << "## LOCO: chromosome " << C.chr << ": no SNPs on other chromosomes for "
            << "the relatedness matrix; skipped" << endl;
       loco_out << C.chr << "\t" << pc << "\t0\tskipped: no other chromosomes" << endl;
       continue;
@@ -337,7 +337,7 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
   cPar.beta_remle_null.clear();
   cPar.se_beta_remle_null.clear();
   if (src.reopened())
-    cout << "## LOCO: the genotype file was read " << src.reopened() + 2 << " times"
+    gemma::out() << "## LOCO: the genotype file was read " << src.reopened() + 2 << " times"
          << endl;
 
   gsl_matrix_safe_free(Xk);

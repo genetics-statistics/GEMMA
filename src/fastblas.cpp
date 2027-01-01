@@ -108,23 +108,23 @@ void fast_cblas_dgemm(const enum CBLAS_ORDER Order,
     }
     #endif
 
-    cout << scientific << setprecision(3) << "* RowMajor " << Order << "\t" ;
-    cout << "transA " << TransA << "\t" ;
-    cout << "transB " << TransB << "\t" ;
-    cout << "m " << M << "\t" ;
-    cout << "n " << N << "\t" ;
-    cout << "k " << K << "\n" ;
-    cout << "* lda " << lda << "\t" ;
-    cout << "ldb " << ldb << "\t" ;
-    cout << "ldc " << ldc << "\t" ;
-    cout << "alpha " << alpha << "\t" ;
-    cout << "beta " << beta << "\n" ;
-    cout << "* A03 " << A[3] << "\t" ;
-    cout << "B03 " << B[3] << "\t" ;
-    cout << "C03 " << C[3] << "\t" ;
-    cout << "Asum " << sum(A,M,K) << "\t" ;
-    cout << "Bsum " << sum(B,K,N) << "\n" ;
-    cout << "Csum " << sum(C,M,N) << "\n" ;
+    gemma::out() << scientific << setprecision(3) << "* RowMajor " << Order << "\t" ;
+    gemma::out() << "transA " << TransA << "\t" ;
+    gemma::out() << "transB " << TransB << "\t" ;
+    gemma::out() << "m " << M << "\t" ;
+    gemma::out() << "n " << N << "\t" ;
+    gemma::out() << "k " << K << "\n" ;
+    gemma::out() << "* lda " << lda << "\t" ;
+    gemma::out() << "ldb " << ldb << "\t" ;
+    gemma::out() << "ldc " << ldc << "\t" ;
+    gemma::out() << "alpha " << alpha << "\t" ;
+    gemma::out() << "beta " << beta << "\n" ;
+    gemma::out() << "* A03 " << A[3] << "\t" ;
+    gemma::out() << "B03 " << B[3] << "\t" ;
+    gemma::out() << "C03 " << C[3] << "\t" ;
+    gemma::out() << "Asum " << sum(A,M,K) << "\t" ;
+    gemma::out() << "Bsum " << sum(B,K,N) << "\n" ;
+    gemma::out() << "Csum " << sum(C,M,N) << "\n" ;
   }
 #endif // NDEBUG
 
@@ -185,7 +185,7 @@ static size_t dgemm_block_size() {
     const char *e = getenv("GEMMA_DGEMM_BLOCK");
     if (e != NULL && atol(e) > 0 && (size_t)atol(e) < block) {
       block = (size_t)atol(e);
-      cerr << "**** INFO: GEMMA_DGEMM_BLOCK=" << block
+      gemma::err() << "**** INFO: GEMMA_DGEMM_BLOCK=" << block
            << ": matrix products are split into blocks of at most " << block
            << " (testing)" << endl;
     }
