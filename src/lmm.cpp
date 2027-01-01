@@ -57,6 +57,7 @@
 #include "checks.h"
 #include "lmm.h"
 #include "mathfunc.h"
+#include "gemma_error.h"
 
 #define P_YY_MIN 0.00000001
 // The floor of y'Py in LogL_f/LogRL_f (round-off control) is min(P_YY_MIN,
@@ -1258,26 +1259,35 @@ void LMM::TestBatch(const gsl_matrix *UtXlarge, size_t l,
   const int nt = n_threads > 1 ? n_threads : 1;
   test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
   gemma_clock_t time_start = gemma_clock();
+  gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
   {
     SingleThreadedBlas blas1(nt > 1);
 #pragma omp parallel num_threads(nt) if (nt > 1)
     {
-      gsl_vector *Utx = gsl_vector_safe_alloc(UtXlarge->size1);
-      gsl_matrix *Uab = gsl_matrix_safe_alloc(UtXlarge->size1, n_index);
-      gsl_matrix_set_zero(Uab);
-      CalcUab(UtW, Uty, Uab); // covariate and phenotype parts; TestSnp adds the SNP's
+      gsl_vector *Utx = NULL;
+      gsl_matrix *Uab = NULL;
+      perr.run(-1, [&] {
+        Utx = gsl_vector_safe_alloc(UtXlarge->size1);
+        Uab = gsl_matrix_safe_alloc(UtXlarge->size1, n_index);
+        gsl_matrix_set_zero(Uab);
+        CalcUab(UtW, Uty, Uab); // covariate and phenotype parts; TestSnp adds the SNP's
+      });
 #pragma omp for schedule(dynamic, 8)
-      for (long i = 0; i < (long)l; i++) {
-        gsl_vector_const_view col = gsl_matrix_const_column(UtXlarge, i);
-        gsl_vector_memcpy(Utx, &col.vector);
-        GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
-        res[i] = TestSnp(eval, UtW, Uty, Utx, Uab, rs[i]);
-        gsl_snp_take(n_err[i], first_err[i]);
-      }
-      gsl_vector_safe_free(Utx);
-      gsl_matrix_safe_free(Uab);
+      for (long i = 0; i < (long)l; i++)
+        perr.run(i, [&] {
+          gsl_vector_const_view col = gsl_matrix_const_column(UtXlarge, i);
+          gsl_vector_memcpy(Utx, &col.vector);
+          GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+          res[i] = TestSnp(eval, UtW, Uty, Utx, Uab, rs[i]);
+          gsl_snp_take(n_err[i], first_err[i]);
+        });
+      if (Utx)
+        gsl_vector_safe_free(Utx);
+      if (Uab)
+        gsl_matrix_safe_free(Uab);
     }
   }
+  perr.rethrow();
   time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   for (size_t i = 0; i < l; i++) {
     gsl_snp_merge(n_err[i], first_err[i]);
@@ -1365,29 +1375,40 @@ void LMM::TestGxeBatch(const gsl_matrix *U, const gsl_vector *eval,
   const int nt = n_threads > 1 ? n_threads : 1;
   test_report_snp_threads("LMM", nt); // test hook (-DGEMMA_TESTING)
   gemma_clock_t time_start = gemma_clock();
+  gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
   {
     SingleThreadedBlas blas1(nt > 1);
 #pragma omp parallel num_threads(nt) if (nt > 1)
     {
-      gsl_vector *x = gsl_vector_safe_alloc(X->size1);
-      gsl_vector *Utx = gsl_vector_safe_alloc(U->size2);
-      gsl_matrix *Uab = gsl_matrix_safe_alloc(U->size2, n_index);
-      gsl_matrix *UtWe = gsl_matrix_safe_alloc(UtW_expand->size1, UtW_expand->size2);
-      gsl_matrix_memcpy(UtWe, UtW_expand);
+      gsl_vector *x = NULL, *Utx = NULL;
+      gsl_matrix *Uab = NULL, *UtWe = NULL;
+      perr.run(-1, [&] {
+        x = gsl_vector_safe_alloc(X->size1);
+        Utx = gsl_vector_safe_alloc(U->size2);
+        Uab = gsl_matrix_safe_alloc(U->size2, n_index);
+        UtWe = gsl_matrix_safe_alloc(UtW_expand->size1, UtW_expand->size2);
+        gsl_matrix_memcpy(UtWe, UtW_expand);
+      });
 #pragma omp for schedule(dynamic, 8)
-      for (long i = 0; i < (long)l; i++) {
-        gsl_vector_const_view col = gsl_matrix_const_column(X, i);
-        gsl_vector_memcpy(x, &col.vector);
-        GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
-        res[i] = TestGxeSnp(U, eval, Uty, env, x, x_mean[i], UtWe, Utx, Uab, rs[i]);
-        gsl_snp_take(n_err[i], first_err[i]);
-      }
-      gsl_vector_safe_free(x);
-      gsl_vector_safe_free(Utx);
-      gsl_matrix_safe_free(Uab);
-      gsl_matrix_safe_free(UtWe);
+      for (long i = 0; i < (long)l; i++)
+        perr.run(i, [&] {
+          gsl_vector_const_view col = gsl_matrix_const_column(X, i);
+          gsl_vector_memcpy(x, &col.vector);
+          GslSnpScope gsl_snp_scope; // GSL errors in this SNP are counted (#275)
+          res[i] = TestGxeSnp(U, eval, Uty, env, x, x_mean[i], UtWe, Utx, Uab, rs[i]);
+          gsl_snp_take(n_err[i], first_err[i]);
+        });
+      if (x)
+        gsl_vector_safe_free(x);
+      if (Utx)
+        gsl_vector_safe_free(Utx);
+      if (Uab)
+        gsl_matrix_safe_free(Uab);
+      if (UtWe)
+        gsl_matrix_safe_free(UtWe);
     }
   }
+  perr.rethrow();
   time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   for (size_t i = 0; i < l; i++) {
     gsl_snp_merge(n_err[i], first_err[i]);
@@ -1725,10 +1746,14 @@ void LMM::ConvertBimbamLines(const std::vector<std::string> &lines, size_t l,
   const int nt = n_threads > 1 ? n_threads : 1;
   std::vector<char> bad(l, 0);
   const bool strict = is_strict_mode();
+  gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
   for (long k = 0; k < (long)l; k++)
-    bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, true, strict,
-                               X->data + k, X->tda);
+    perr.run(k, [&] {
+      bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, true,
+                                 strict, X->data + k, X->tda);
+    });
+  perr.rethrow();
   for (size_t k = 0; k < l; k++)
     if (bad[k])
       ConvertBimbamSerial(lines[k], X, k, infilen);
@@ -1737,10 +1762,14 @@ void LMM::ConvertBimbamLines(const std::vector<std::string> &lines, size_t l,
 void LMM::ConvertPlinkRows(const unsigned char *rows, size_t n_bit, size_t l,
                            gsl_matrix *X) {
   const int nt = n_threads > 1 ? n_threads : 1;
+  gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
   for (long k = 0; k < (long)l; k++)
-    plink_row_to_x(rows + (size_t)k * n_bit, ni_total, indicator_idv, ni_test,
-                   X->data + k, X->tda);
+    perr.run(k, [&] {
+      plink_row_to_x(rows + (size_t)k * n_bit, ni_total, indicator_idv, ni_test,
+                     X->data + k, X->tda);
+    });
+  perr.rethrow();
 }
 
 void LMM::TestColumns(const gsl_matrix *U, gsl_matrix *Xlarge, gsl_matrix *UtXlarge,

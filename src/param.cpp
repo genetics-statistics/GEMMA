@@ -46,6 +46,7 @@
 #include "param.h"
 #include "lmm.h" // LMM_BATCH_SIZE
 #include "fastblas.h"
+#include "gemma_error.h"
 
 using namespace std;
 
@@ -1310,13 +1311,13 @@ void PARAM::CheckData(void) {
       continue;
     for (size_t i = rf.first->size(); i < indicator_idv.size(); i++)
       if (indicator_idv[i]) {
-        cerr << "ERROR: the " << rf.second << " has " << rf.first->size()
+        std::ostringstream text;
+        text << "ERROR: the " << rf.second << " has " << rf.first->size()
              << " rows, but the phenotype file has " << indicator_pheno.size()
              << " rows and individual " << i + 1 << " (row " << i + 1
              << ") is analysed. Rows are matched to individuals by position: give "
-             << "one row per individual of the phenotype file (NA for missing)."
-             << endl;
-        exit(EXIT_FAILURE);
+             << "one row per individual of the phenotype file (NA for missing).\n";
+        gemma::stop(text.str());
       }
   }
 
