@@ -40,6 +40,7 @@ public:
   string file_geno;
   string file_out;
   string path_out;
+  gemma::Results *results = nullptr; // library layer (1.1): no files when set
 
   // LMM-related parameters.
   double l_min;

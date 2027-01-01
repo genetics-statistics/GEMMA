@@ -83,6 +83,7 @@ void LMM::CopyFromParam(PARAM &cPar) {
   file_geno = cPar.file_geno;
   file_out = cPar.file_out;
   path_out = cPar.path_out;
+  results = cPar.results;
   file_gene = cPar.file_gene;
 
   l_min = cPar.l_min;
@@ -134,9 +135,79 @@ void LMM::CopyToParam(PARAM &cPar) {
   return;
 }
 
+// Library layer (1.1): the rows and columns of <prefix>.assoc.txt as data, at full
+// precision (results->assoc); the same SNPs and column names as WriteFiles.
+void LMM::CollectResults() {
+  gemma::SnpTable &t = results->assoc;
+  t = gemma::SnpTable();
+  std::vector<std::string> names;
+  if (a_mode != M_LMM2) {
+    names.push_back("beta");
+    names.push_back("se");
+  }
+  if (a_mode != M_LMM3 && a_mode != M_LMM9)
+    names.push_back("logl_H1");
+  switch (a_mode) {
+  case M_LMM1:
+    names.push_back("l_remle");
+    names.push_back("p_wald");
+    break;
+  case M_LMM2:
+  case M_LMM9:
+    names.push_back("l_mle");
+    names.push_back("p_lrt");
+    break;
+  case M_LMM3:
+    names.push_back("p_score");
+    break;
+  case M_LMM4:
+    for (const char *c : {"l_remle", "l_mle", "p_wald", "p_lrt", "p_score"})
+      names.push_back(c);
+    break;
+  }
+  for (auto &n : names)
+    t.column(n);
+  auto add = [&](const SUMSTAT &st) {
+    for (auto &n : names) {
+      double v = n == "beta" ? st.beta : n == "se" ? st.se : n == "logl_H1" ? st.logl_H1
+               : n == "l_remle" ? st.lambda_remle : n == "l_mle" ? st.lambda_mle
+               : n == "p_wald" ? st.p_wald : n == "p_lrt" ? st.p_lrt : st.p_score;
+      t.col[n].push_back(v);
+    }
+  };
+  if (!file_gene.empty()) {
+    for (size_t k = 0; k < sumStat.size(); ++k) {
+      t.rs.push_back(snpInfo[k].rs_number);
+      add(sumStat[k]);
+    }
+    return;
+  }
+  const bool process_gwasnps = setGWASnps.size();
+  size_t k = 0;
+  for (size_t i = 0; i < snpInfo.size(); ++i) {
+    if (indicator_snp[i] == 0)
+      continue;
+    if (process_gwasnps && setGWASnps.count(snpInfo[i].rs_number) == 0)
+      continue;
+    const SNPINFO &s = snpInfo[i];
+    t.chr.push_back(s.chr);
+    t.rs.push_back(s.rs_number);
+    t.ps.push_back(s.base_position);
+    t.n_miss.push_back((double)s.n_miss);
+    t.allele1.push_back(s.a_minor);
+    t.allele0.push_back(s.a_major);
+    t.af.push_back(s.maf);
+    add(sumStat[k++]);
+  }
+}
+
 void LMM::WriteFiles() {
   string file_str;
   debug_msg("LMM::WriteFiles");
+  if (results) { // library layer (1.1): data instead of a file
+    CollectResults();
+    return;
+  }
 
   file_str = path_out + "/" + file_out;
   file_str += ".assoc.txt";

@@ -56,6 +56,7 @@ void BSLMM::CopyFromParam(PARAM &cPar) {
   file_geno = cPar.file_geno;
   file_out = cPar.file_out;
   path_out = cPar.path_out;
+  results = cPar.results;
 
   l_min = cPar.h_min;
   l_max = cPar.h_max;
@@ -114,8 +115,39 @@ void BSLMM::CopyToParam(PARAM &cPar) {
   return;
 }
 
+// Library layer (1.1): per-SNP rows of <prefix>.param.txt as data (results->param).
+// alpha: per-SNP alpha; beta/gamma: the two values WriteParam writes (0 if none).
+static void collect_param(gemma::Results &r, const vector<SNPINFO> &snpInfo,
+                          const vector<int> &indicator_snp, size_t ns_total,
+                          const gsl_vector *alpha, const vector<double> &beta,
+                          const vector<double> &gamma) {
+  gemma::SnpTable &t = r.param;
+  t = gemma::SnpTable();
+  vector<double> &a = t.column("alpha"), &b = t.column("beta"), &g = t.column("gamma");
+  size_t k = 0;
+  for (size_t i = 0; i < ns_total; ++i) {
+    if (indicator_snp[i] == 0)
+      continue;
+    t.chr.push_back(snpInfo[i].chr);
+    t.rs.push_back(snpInfo[i].rs_number);
+    t.ps.push_back(snpInfo[i].base_position);
+    t.n_miss.push_back((double)snpInfo[i].n_miss);
+    a.push_back(gsl_vector_get(alpha, k));
+    b.push_back(beta[k]);
+    g.push_back(gamma[k]);
+    k++;
+  }
+}
+
 void BSLMM::WriteBV(const gsl_vector *bv) {
   string file_str;
+  if (results) { // library layer (1.1)
+    results->bv.clear();
+    size_t t = 0;
+    for (size_t i = 0; i < ni_total; ++i)
+      results->bv.push_back(indicator_idv[i] == 0 ? nan("") : gsl_vector_get(bv, t++));
+    return;
+  }
   file_str = path_out + "/" + file_out;
   file_str += ".bv.txt";
 
@@ -143,6 +175,16 @@ void BSLMM::WriteBV(const gsl_vector *bv) {
 void BSLMM::WriteParam(vector<pair<double, double>> &beta_g,
                        const gsl_vector *alpha, const size_t w) {
   string file_str;
+  if (results) { // library layer (1.1)
+    vector<double> b, g;
+    for (size_t t = 0; t < alpha->size; ++t) {
+      const bool any = beta_g[t].second != 0;
+      b.push_back(any ? beta_g[t].first / beta_g[t].second : 0.0);
+      g.push_back(any ? beta_g[t].second / (double)w : 0.0);
+    }
+    collect_param(*results, snpInfo, indicator_snp, ns_total, alpha, b, g);
+    return;
+  }
   file_str = path_out + "/" + file_out;
   file_str += ".param.txt";
 
@@ -193,6 +235,11 @@ void BSLMM::WriteParam(vector<pair<double, double>> &beta_g,
 
 void BSLMM::WriteParam(const gsl_vector *alpha) {
   string file_str;
+  if (results) { // library layer (1.1)
+    vector<double> zero(alpha->size, 0.0);
+    collect_param(*results, snpInfo, indicator_snp, ns_total, alpha, zero, zero);
+    return;
+  }
   file_str = path_out + "/" + file_out;
   file_str += ".param.txt";
 
@@ -238,6 +285,23 @@ void BSLMM::WriteParam(const gsl_vector *alpha) {
 void BSLMM::WriteResult(const int flag, const gsl_matrix *Result_hyp,
                         const gsl_matrix *Result_gamma, const size_t w_col) {
   string file_gamma, file_hyp;
+  if (results) { // library layer (1.1): the rows of <prefix>.hyp.txt
+    if (flag == 0) {
+      results->hyp.clear();
+      results->hyp_names = {"h", "pve", "rho", "pge", "pi", "n_gamma"};
+      return;
+    }
+    const size_t w = w_col == 0 ? w_pace : w_col;
+    for (size_t i = 0; i < w; ++i) {
+      vector<double> row;
+      for (size_t j = 0; j < 4; ++j)
+        row.push_back(gsl_matrix_get(Result_hyp, i, j));
+      row.push_back(exp(gsl_matrix_get(Result_hyp, i, 4)));
+      row.push_back((double)(int)gsl_matrix_get(Result_hyp, i, 5));
+      results->hyp.push_back(row);
+    }
+    return;
+  }
   file_gamma = path_out + "/" + file_out;
   file_gamma += ".gamma.txt";
   file_hyp = path_out + "/" + file_out;

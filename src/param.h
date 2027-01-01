@@ -29,6 +29,7 @@
 #include <map>
 #include <set>
 #include <vector>
+#include "gemma_results.h"
 
 #define K_BATCH_SIZE 20000 // #snps used for batched K
 #define DEFAULT_PACE 1000  // for display only
@@ -232,6 +233,9 @@ public:
                       // regions; 0 = keep the environment's
   size_t mem_limit;   // -mem-limit (v08): bytes; 0 = none (default block budget)
   bool kbin;          // -kbin (v08): write the relatedness matrix as a binary file
+  // library layer (1.1): results go here instead of files (gemma_results.h); null for
+  // the command line
+  gemma::Results *results = nullptr;
   bool checks_file;   // -checks (v09): write prefix.checks.txt next to each *.assoc.txt
   // VCF/BCF input (v09, vcf.h): -vcf, -ids, -vcf-field, -vcf-haploid, -vcf-pass
   string file_vcf, file_ids, vcf_field;

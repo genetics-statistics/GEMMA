@@ -2236,8 +2236,23 @@ void PARAM::WriteVar(const string suffix) {
   return;
 }
 
+// Library layer (1.1): a matrix or vector that would be written as <prefix>.<suffix>.txt
+static void collect_matrix(gemma::Results &r, const gsl_matrix *m, const string &suffix) {
+  gemma::Matrix &o = r.matrices[suffix];
+  o.nrow = m->size1;
+  o.ncol = m->size2;
+  o.x.resize(o.nrow * o.ncol);
+  for (size_t j = 0; j < o.ncol; ++j)
+    for (size_t i = 0; i < o.nrow; ++i)
+      o.x[i + j * o.nrow] = gsl_matrix_get(m, i, j);
+}
+
 void PARAM::WriteMatrix(const gsl_matrix *matrix_U, const string suffix) {
   string file_str;
+  if (results) {
+    collect_matrix(*results, matrix_U, suffix);
+    return;
+  }
   file_str = path_out + "/" + file_out;
   file_str += ".";
   file_str += suffix;
@@ -2265,6 +2280,13 @@ void PARAM::WriteMatrix(const gsl_matrix *matrix_U, const string suffix) {
 
 void PARAM::WriteVector(const gsl_vector *vector_D, const string suffix) {
   string file_str;
+  if (results) { // library layer (1.1)
+    vector<double> &v = results->vectors[suffix];
+    v.assign(vector_D->size, 0.0);
+    for (size_t i = 0; i < vector_D->size; ++i)
+      v[i] = gsl_vector_get(vector_D, i);
+    return;
+  }
   file_str = path_out + "/" + file_out;
   file_str += ".";
   file_str += suffix;
@@ -2907,6 +2929,10 @@ void PARAM::SetSnpBlock() {
 // lower triangle), uint64 n, then the n (n + 1) / 2 doubles K[i][j], j <= i, row by row;
 // little-endian (as written on x86-64/ARM64). Read by ReadFile_kin (gemma_io.cpp).
 void PARAM::WriteMatrixBinary(const gsl_matrix *K, const string suffix) {
+  if (results) { // library layer (1.1)
+    collect_matrix(*results, K, suffix);
+    return;
+  }
   const string file_str = path_out + "/" + file_out + "." + suffix + ".bin";
   ofstream out(file_str.c_str(), ofstream::out | ofstream::binary);
   enforce_msg(out, ("cannot write " + file_str).c_str());
