@@ -2116,7 +2116,7 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
   vector<pair<double, double>> lambda_lh;
 
   // Evaluate first-order derivates in different intervals.
-  assert(l_max > l_min);
+  assert(l_max >= l_min); // == : BSLMM -hmin == -hmax (its h range is the LRT lambda range)
   double lambda_l, lambda_h,
       lambda_interval = safe_log(l_max / l_min) / (double)n_region;
   double dev1_l, dev1_h, logf_l, logf_h;
