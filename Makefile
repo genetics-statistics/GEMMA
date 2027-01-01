@@ -73,6 +73,7 @@ WITH_ATLAS             =                  # In place of OpenBlas(?)
 WITH_LAPACK            =                  # Force linking LAPACK (if OpenBlas lacks it)
 WITH_GSLCBLAS          =                  # Force linking gslcblas (if OpenBlas lacks it)
 WITH_GFORTRAN          =                  # Add -lgfortran (if OpenBlas does not pull it in)
+WITH_CBLAS_SHIM        =                  # CBLAS from src/cblas_shim.cpp over Fortran BLAS (R package)
 OPENBLAS_LEGACY        =                  # Using older OpenBlas
 FORCE_STATIC           =                  # Static linking of libraries
 GCC_FLAGS              = -DHAVE_INLINE -pthread -Wall -std=gnu++11 # extra flags -Wl,--allow-multiple-definition
@@ -196,6 +197,12 @@ ifdef TESTING
   CPPFLAGS += -DGEMMA_TESTING
 endif
 
+# make WITH_CBLAS_SHIM=1: define the double-precision CBLAS functions in src/cblas_shim.cpp
+# on top of the Fortran BLAS (dgemm_ etc.), as the R package does with R's BLAS
+ifdef WITH_CBLAS_SHIM
+  CPPFLAGS += -DGEMMA_CBLAS_SHIM
+endif
+
 ifdef SHOW_COMPILER_WARNINGS
   CPPFLAGS += -Wall
 endif
@@ -284,7 +291,7 @@ UNITTEST_OBJS = $(TEST_SRC_DIR)/unittests-main.o $(TEST_SRC_DIR)/unittests-math.
                 $(TEST_SRC_DIR)/unittests-precise-cov.o $(TEST_SRC_DIR)/unittests-ml-contrast.o \
                 $(TEST_SRC_DIR)/unittests-error.o $(TEST_SRC_DIR)/unittests-log.o \
                 $(TEST_SRC_DIR)/unittests-memfs.o $(TEST_SRC_DIR)/unittests-results.o \
-                $(TEST_SRC_DIR)/unittests-api.o
+                $(TEST_SRC_DIR)/unittests-api.o $(TEST_SRC_DIR)/unittests-cblas.o
 $(UNITTEST_OBJS): CPPFLAGS += -isystem $(CATCH_INCLUDE_PATH)
 
 ./bin/unittests-gemma: $(UNITTEST_OBJS) $(OBJS)
