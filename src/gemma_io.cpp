@@ -54,6 +54,7 @@
 #include "geno_reader.h"
 #include "lapack.h"
 #include "mathfunc.h"
+#include "gemma_error.h"
 
 using namespace std;
 
@@ -1144,20 +1145,23 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
     }
     if (l == 0)
       break;
+    gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel for num_threads(nt) schedule(static, 16) if (nt > 1)
-    for (long k = 0; k < (long)l; ++k) {
+    for (long k = 0; k < (long)l; ++k)
+      perr.run(k, [&] {
 #ifdef _OPENMP
-      FirstPassWork &w = *work[omp_get_thread_num()];
+        FirstPassWork &w = *work[omp_get_thread_num()];
 #else
-      FirstPassWork &w = *work[0];
+        FirstPassWork &w = *work[0];
 #endif
-      stat[k] = FirstPassStat();
-      if (first_pass_bimbam_line(lines[k], setSnps, indicator_idv, ni_test, w.genotype,
-                                 w.miss, stat[k]) &&
-          stat[k].in_snps && r2_on)
-        first_pass_r2(W, WtWi, w.genotype, w.miss, stat[k].maf, w.Wtx, w.WtWiWtx,
-                      stat[k]);
-    }
+        stat[k] = FirstPassStat();
+        if (first_pass_bimbam_line(lines[k], setSnps, indicator_idv, ni_test,
+                                   w.genotype, w.miss, stat[k]) &&
+            stat[k].in_snps && r2_on)
+          first_pass_r2(W, WtWi, w.genotype, w.miss, stat[k].maf, w.Wtx, w.WtWiWtx,
+                        stat[k]);
+      });
+    perr.rethrow();
     // apply the filters in file order, as v0.98.5
     for (size_t k = 0; k < l; ++k) {
       parse_position(infilen, ++line_no);
@@ -1370,8 +1374,10 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
       infile.read(reinterpret_cast<char *>(rows.data() + l * n_bit), n_bit);
       ts[l++] = t;
     }
+    gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel for num_threads(nt) schedule(static, 16) if (nt > 1)
-    for (long k = 0; k < (long)l; ++k) {
+    for (long k = 0; k < (long)l; ++k)
+      perr.run(k, [&] {
 #ifdef _OPENMP
       FirstPassWork &w = *work[omp_get_thread_num()];
 #else
@@ -1415,7 +1421,8 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
       st.parsed = true;
       if (r2_on)
         first_pass_r2(W, WtWi, w.genotype, w.miss, st.maf, w.Wtx, w.WtWiWtx, st);
-    }
+      });
+    perr.rethrow();
     // apply the filters in SNP order, as v0.98.5
     size_t k = 0;
     for (size_t t = t0; t < t1; ++t) {

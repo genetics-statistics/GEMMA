@@ -69,6 +69,7 @@
 #include "lmm.h"
 #include "loco.h"
 #include "mathfunc.h"
+#include "gemma_error.h"
 
 using namespace std;
 
@@ -87,15 +88,18 @@ void add_kinship(GenoReader &src, const GenoBlock &r, size_t l, size_t ni_total,
   for (size_t s0 = 0; s0 < l; s0 += Xk->size2) {
     const size_t b = std::min((size_t)Xk->size2, l - s0);
     vector<char> bad(b, 0);
+    gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
-    for (long k = 0; k < (long)b; k++) {
-      if (src.plink())
-        kin_plink(r.rows.data() + (s0 + k) * src.n_bit(), ni_total, standardise,
-                  Xk->data + k, Xk->tda);
-      else
-        bad[k] = !kin_bimbam(r.lines[s0 + k], ni_total, strict, standardise,
-                             Xk->data + k, Xk->tda);
-    }
+    for (long k = 0; k < (long)b; k++)
+      perr.run(k, [&] {
+        if (src.plink())
+          kin_plink(r.rows.data() + (s0 + k) * src.n_bit(), ni_total, standardise,
+                    Xk->data + k, Xk->tda);
+        else
+          bad[k] = !kin_bimbam(r.lines[s0 + k], ni_total, strict, standardise,
+                               Xk->data + k, Xk->tda);
+      });
+    perr.rethrow();
     for (size_t k = 0; k < b; k++)
       if (bad[k])
         kin_bimbam_serial(r.lines[s0 + k], ni_total, src.file(), standardise,

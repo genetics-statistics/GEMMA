@@ -71,6 +71,7 @@ extern "C" {
 #include "varcov.h"
 #include "vc.h"
 #include "debug.h"
+#include "gemma_error.h"
 #include "version.h"
 
 using namespace std;
@@ -88,27 +89,25 @@ void gemma_gsl_error_handler (const char * reason,
     gsl_snp_record_error(reason, file, line);
     return;
   }
-  cerr << "GSL ERROR: " << reason << " in " << file
-       << " at line " << line << " errno " << gsl_errno <<endl;
+  // library layer (1.1): printed as before, then thrown as gemma::Error (exit status 1)
+  std::ostringstream text;
+  text << "GSL ERROR: " << reason << " in " << file
+       << " at line " << line << " errno " << gsl_errno << "\n";
   if (error_stage_what()) { // e.g. the mvLMM per-SNP tests (1.0.1)
-    cerr << "**** FAILED: a numerical error occurred in " << error_stage_what()
+    text << "**** FAILED: a numerical error occurred in " << error_stage_what()
          << ", so GEMMA stops.";
     if (error_stage_hint())
-      cerr << " " << error_stage_hint();
-    cerr << " Rerun with -debug for details." << endl;
-    if (is_debug_mode())
-      std::raise(SIGINT);
-    exit(EXIT_FAILURE);
+      text << " " << error_stage_hint();
+    text << " Rerun with -debug for details.\n";
+    gemma::stop(text.str(), EXIT_FAILURE, true);
   }
-  cerr << "**** FAILED: a numerical error occurred outside the per-SNP tests "
+  text << "**** FAILED: a numerical error occurred outside the per-SNP tests "
        << "(while reading or preparing the data, the relatedness matrix, the "
        << "eigen-decomposition or the null model), so GEMMA stops. Check the "
        << "phenotype (enough variance and individuals), the covariates (not "
        << "collinear) and the relatedness matrix (matching individuals, positive "
-       << "semi-definite); rerun with -debug for details." << endl;
-  if (is_debug_mode())
-    std::raise(SIGINT); // keep the stack trace for gdb
-  exit(EXIT_FAILURE);
+       << "semi-definite); rerun with -debug for details.\n";
+  gemma::stop(text.str(), EXIT_FAILURE, true); // -debug: SIGINT for gdb
 }
 
 // Stop if a univariate null model (no SNP) that the requested tests use could not be
@@ -142,16 +141,17 @@ static void check_null_model(PARAM &cPar, const gsl_vector *y) {
     m += gsl_vector_get(y, i) / y->size;
   for (size_t i = 0; i < y->size; i++)
     v += pow(gsl_vector_get(y, i) - m, 2) / (y->size > 1 ? y->size - 1 : 1);
-  cerr << "**** FAILED: the null model (without SNPs) could not be fitted: "
+  std::ostringstream text;
+  text << "**** FAILED: the null model (without SNPs) could not be fitted: "
        << "REML log-likelihood " << cPar.logl_remle_H0 << " (lambda "
        << cPar.l_remle_null << "), MLE log-likelihood " << cPar.logl_mle_H0
        << " (lambda " << cPar.l_mle_null << "). Every SNP test depends on it, "
-       << "so GEMMA stops." << endl
+       << "so GEMMA stops.\n"
        << "     The phenotype has " << y->size << " analysed individuals and "
        << "variance " << v << ". Check that the phenotype varies, that the "
        << "covariates are not collinear and do not explain it completely, and "
-       << "that the relatedness matrix matches the individuals (#275)." << endl;
-  exit(EXIT_FAILURE);
+       << "that the relatedness matrix matches the individuals (#275).\n";
+  gemma::stop(text.str());
 }
 
 // Pre-flight check of K (#72): pairs of analysed individuals whose relatedness
@@ -2166,11 +2166,12 @@ void GEMMA::BatchRun(PARAM &cPar) {
     if (cPar.ni_total == cPar.ni_test) {
       // nobody to predict: every SNP used to be reported as missing for all
       // individuals and every prediction was NA (#254)
-      cerr << "**** FAILED: -predict found no individuals to predict. It predicts "
+      std::ostringstream text;
+      text << "**** FAILED: -predict found no individuals to predict. It predicts "
            << "the phenotypes of the individuals whose value is NA in the "
            << "phenotype file (-p), and every one of the " << cPar.ni_total
-           << " individuals has a value." << endl;
-      exit(EXIT_FAILURE);
+           << " individuals has a value.\n";
+      gemma::stop(text.str());
     }
     y_prdt = gsl_vector_safe_alloc(cPar.ni_total - cPar.ni_test);
 

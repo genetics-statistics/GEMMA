@@ -40,6 +40,7 @@
 #include "gsl/gsl_vector.h"
 
 #include "debug.h"
+#include "gemma_error.h"
 #include "mathfunc.h"
 
 static bool debug_mode      = false;
@@ -108,25 +109,26 @@ ErrorStage::~ErrorStage() {
 const char *error_stage_what() { return stage_what; }
 const char *error_stage_hint() { return stage_hint; }
 
+// Library layer (1.1): the text is printed as before (gemma::stop) and the error is
+// thrown as gemma::Error; main() exits with status 1.
 void gemma_fatal(const std::string &msg, const char *__file, int __line,
                  const char *__function) {
   std::cout.flush();
-  std::cerr << "ERROR: " << msg << std::endl;
+  std::ostringstream text;
+  text << "ERROR: " << msg << "\n";
   if (__file) {
-    std::cerr << "       (GEMMA source " << __file << " line " << __line;
+    text << "       (GEMMA source " << __file << " line " << __line;
     if (__function)
-      std::cerr << ", " << __function;
-    std::cerr << ")" << std::endl;
+      text << ", " << __function;
+    text << ")\n";
   }
   if (stage_what) {
-    std::cerr << "       The error occurred in " << stage_what << ".";
+    text << "       The error occurred in " << stage_what << ".";
     if (stage_hint)
-      std::cerr << " " << stage_hint;
-    std::cerr << std::endl;
+      text << " " << stage_hint;
+    text << "\n";
   }
-  if (is_debug_mode())
-    std::raise(SIGINT); // keep the stack trace for gdb
-  exit(EXIT_FAILURE);
+  gemma::stop(text.str(), EXIT_FAILURE, true);
 }
 
 static std::string parse_file;

@@ -19,6 +19,7 @@
 #include "gemma.h"
 #include "checks.h"
 #include "debug.h"
+#include "gemma_error.h"
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -29,7 +30,7 @@
 
 using namespace std;
 
-int main(int argc, char *argv[]) {
+static int gemma_main(int argc, char *argv[]) {
   GEMMA cGemma;
   PARAM cPar;
 
@@ -115,4 +116,14 @@ int main(int argc, char *argv[]) {
   write_checks_summary(cerr);
 
   return EXIT_SUCCESS;
+}
+
+// Library layer (1.1): a fatal error is thrown as gemma::Error after its text was
+// printed to stderr; the exit status is the one GEMMA always used (1).
+int main(int argc, char *argv[]) {
+  try {
+    return gemma_main(argc, argv);
+  } catch (const gemma::Error &e) {
+    return e.exit_code();
+  }
 }

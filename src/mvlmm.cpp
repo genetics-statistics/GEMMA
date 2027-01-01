@@ -51,6 +51,7 @@
 #include "mathfunc.h"
 #include "lmm.h"
 #include "mvlmm.h"
+#include "gemma_error.h"
 
 using namespace std;
 
@@ -3042,6 +3043,7 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
   if (nt > 1)
     openblas_set_num_threads(1);
 #endif
+  gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel num_threads(nt) if (nt > 1)
   {
     ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // per thread (1.0.1)
@@ -3072,7 +3074,8 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
     double crt_a, crt_b, crt_c;
 
 #pragma omp for schedule(dynamic, 4)
-    for (long k = 0; k < (long)l; k++) {
+    for (long k = 0; k < (long)l; k++)
+      perr.run(k, [&] {
       if (k == 0)
         test_forced_mvlmm_failure(); // test hook (-DGEMMA_TESTING)
       gsl_vector_const_view UtXlarge_col = gsl_matrix_const_column(UtXlarge, k);
@@ -3154,7 +3157,7 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
       }
       MPHSUMSTAT SNPs = {v_beta, p_wald, p_lrt, p_score, v_Vg, v_Ve, v_Vbeta};
       res[k] = SNPs;
-    }
+      });
 
     gsl_matrix_free(U_hat);
     gsl_matrix_free(E_hat);
@@ -3179,6 +3182,7 @@ void MVLMM::TestBatch(const gsl_matrix *UtXlarge, size_t l, const gsl_vector *ev
   if (nt > 1)
     openblas_set_num_threads(blas_prev);
 #endif
+  perr.rethrow();
   time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   for (size_t k = 0; k < l; k++)
     sumStat.push_back(res[k]);
@@ -3471,10 +3475,14 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   // lines -> columns off, off + 1, ... of Xlarge (v08: called per sub-block of lines)
   auto convert_lines = [&](const std::vector<std::string> &lines, size_t l, size_t off) {
     std::vector<char> bad(l, 0);
+    gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
     for (long k = 0; k < (long)l; k++)
-      bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, false,
-                                 false, Xlarge->data + off + k, Xlarge->tda);
+      perr.run(k, [&] {
+        bad[k] = !bimbam_line_to_x(lines[k], ni_total, indicator_idv, ni_test, false,
+                                   false, Xlarge->data + off + k, Xlarge->tda);
+      });
+    perr.rethrow();
     for (size_t k = 0; k < l; k++)
       if (bad[k])
         convert_serial(lines[k], off + k);
@@ -3819,10 +3827,14 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   const int nt = n_threads > 1 ? n_threads : 1;
   std::vector<unsigned char> rows((size_t)n_bit * msize);
   auto batch_compute = [&](size_t l) {
+    gemma::ParallelErrors perr; // a fatal error in a worker is rethrown below (1.1)
 #pragma omp parallel for num_threads(nt) schedule(dynamic, 64) if (nt > 1)
     for (long k = 0; k < (long)l; k++)
-      plink_row_to_x(rows.data() + (size_t)k * n_bit, ni_total, indicator_idv, ni_test,
-                     Xlarge->data + k, Xlarge->tda);
+      perr.run(k, [&] {
+        plink_row_to_x(rows.data() + (size_t)k * n_bit, ni_total, indicator_idv,
+                       ni_test, Xlarge->data + k, Xlarge->tda);
+      });
+    perr.rethrow();
 
     gsl_matrix_view Xlarge_sub =
         gsl_matrix_submatrix(Xlarge, 0, 0, Xlarge->size1, l);
