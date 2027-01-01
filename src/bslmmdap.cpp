@@ -224,7 +224,7 @@ void ReadFile_cat(const string &file_cat, const vector<string> &vec_rs,
 
   // Read header.
   HEADER header;
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_io(line, header);
 
   // Use the header to determine the number of categories.

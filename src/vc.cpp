@@ -664,7 +664,7 @@ void ReadFile_cor(const string &file_cor, const set<string> &setSnps,
   HEADER header;
 
   // Header.
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_vc(line, header);
 
   if (header.n_col == 0) {
@@ -824,7 +824,7 @@ void ReadFile_beta(const bool flag_priorscale, const string &file_beta,
 
   // Read header.
   HEADER header;
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_vc(line, header);
 
   if (header.n_col == 0) {
@@ -1058,7 +1058,7 @@ void ReadFile_cor(const string &file_cor, const vector<string> &vec_rs,
   // Header.
   HEADER header;
 
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_vc(line, header);
 
   while (!safeGetline(infile, line).eof()) {
@@ -2243,7 +2243,7 @@ bool BimbamXwz(const string &file_geno, const int display_pace,
   gsl_vector_mul(wz, w);
 
   for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     if (t % display_pace == 0 || t == (indicator_snp.size() - 1)) {
       ProgressBar("Reading SNPs  ", t, indicator_snp.size() - 1);
     }
@@ -2496,7 +2496,7 @@ bool BimbamXtXwz(const string &file_geno, const int display_pace,
   gsl_vector *geno_miss = gsl_vector_alloc(ni_test);
 
   for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     if (t % display_pace == 0 || t == (indicator_snp.size() - 1)) {
       ProgressBar("Reading SNPs  ", t, indicator_snp.size() - 1);
     }
