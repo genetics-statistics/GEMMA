@@ -1423,7 +1423,7 @@ void BSLMM::SetXgamma(const gsl_matrix *X, const gsl_matrix *X_old,
       i_new = 0;
       i_add = 0;
       for (size_t i = 0; i < rank_union.size(); i++) {
-        if (mapRank2in_remove.count(rank_old[i_old]) != 0) {
+        if (i_old < rank_old.size() && mapRank2in_remove.count(rank_old[i_old]) != 0) {
           i_old++;
           continue;
         }
@@ -1454,7 +1454,7 @@ void BSLMM::SetXgamma(const gsl_matrix *X, const gsl_matrix *X_old,
         j_new = i_new;
         j_add = i_add;
         for (size_t j = i; j < rank_union.size(); j++) {
-          if (mapRank2in_remove.count(rank_old[j_old]) != 0) {
+          if (j_old < rank_old.size() && mapRank2in_remove.count(rank_old[j_old]) != 0) {
             j_old++;
             continue;
           }
