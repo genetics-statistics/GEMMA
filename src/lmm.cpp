@@ -2060,6 +2060,7 @@ void MatrixCalcLR(const gsl_matrix *U, const gsl_matrix *UtX,
   gsl_vector *w = gsl_vector_safe_alloc(Uty->size);
   gsl_matrix *Utw = gsl_matrix_safe_alloc(Uty->size, 1);
   gsl_matrix *Uab = gsl_matrix_safe_alloc(Uty->size, 6);
+  gsl_matrix_set_zero(Uab); // as every other Uab: CalcUab(null) leaves the genotype columns unset
 
   gsl_vector_set_all(w, 1.0);
   gsl_vector_view Utw_col = gsl_matrix_column(Utw, 0);
