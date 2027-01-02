@@ -5,9 +5,11 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <limits>
 #include <string>
+#include <unistd.h> // mkstemp, close (macOS)
 #include <vector>
 
 #include "gemma_io.h"
