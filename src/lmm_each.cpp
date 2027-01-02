@@ -67,7 +67,7 @@ void LmmEach(PARAM &cPar, const gsl_matrix *U, const gsl_vector *eval, const gsl
   vector<vector<string>> cond;  // their output-check conditioning reasons
   gsl_vector *beta = gsl_vector_safe_alloc(W->size2);
   gsl_vector *se_beta = gsl_vector_safe_alloc(W->size2);
-  cout << "## -n-each: " << np << " phenotypes" << endl;
+  gemma::out() << "## -n-each: " << np << " phenotypes" << endl;
   for (size_t k = 0; k < np; k++) {
     Yk[k] = gsl_matrix_safe_alloc(n, 1);
     UtYk[k] = gsl_matrix_safe_alloc(n, 1);
@@ -156,7 +156,7 @@ void LmmEach(PARAM &cPar, const gsl_matrix *U, const gsl_vector *eval, const gsl
       t_opt += l->time_opt;
     cPar.time_opt = t_opt;
   }
-  cout << "## -n-each: " << lmm.size() << " of " << np << " phenotypes tested; null "
+  gemma::out() << "## -n-each: " << lmm.size() << " of " << np << " phenotypes tested; null "
        << "models in " << null_file << endl;
   // the null-model log values differ per phenotype: see <prefix>.pheno_null.txt
   cPar.l_mle_null = cPar.l_remle_null = nan("");

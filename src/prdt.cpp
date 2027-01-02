@@ -36,6 +36,7 @@
 #include "lapack.h"
 #include "mathfunc.h"
 #include "prdt.h"
+#include "gemma_log.h"
 
 using namespace std;
 
@@ -82,7 +83,7 @@ void PRDT::WriteFiles(gsl_vector *y_prdt) {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -108,7 +109,7 @@ void PRDT::WriteFiles(gsl_matrix *Y_full) {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -170,7 +171,7 @@ void PRDT::AddBV(gsl_matrix *G, const gsl_vector *u_hat, gsl_vector *y_prdt) {
   }
 
   // matrix operations to get u_prdt
-  cout << "Start Eigen-Decomposition..." << endl;
+  gemma::out() << "Start Eigen-Decomposition..." << endl;
   gemma_clock_t time_start = gemma_clock();
   EigenDecomp(Goo, U, eval, 0);
   for (size_t i = 0; i < eval->size; i++) {
@@ -208,7 +209,7 @@ void PRDT::AnalyzeBimbam(gsl_vector *y_prdt) {
   debug_msg("entering");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return;
   }
 
@@ -274,7 +275,7 @@ void PRDT::AnalyzeBimbam(gsl_vector *y_prdt) {
     }
 
     if (x->size == n_miss) {
-      cout << "snp " << rs << " has missing genotype for all "
+      gemma::out() << "snp " << rs << " has missing genotype for all "
            << "individuals and will be ignored." << endl;
       continue;
     }
@@ -296,7 +297,7 @@ void PRDT::AnalyzeBimbam(gsl_vector *y_prdt) {
 
     ns_test++;
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(x);
   gsl_vector_free(x_miss);
@@ -312,7 +313,7 @@ void PRDT::AnalyzePlink(gsl_vector *y_prdt) {
   string file_bed = file_bfile + ".bed";
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return;
   }
 
@@ -411,7 +412,7 @@ void PRDT::AnalyzePlink(gsl_vector *y_prdt) {
     }
 
     if (x->size == n_miss) {
-      cout << "snp " << rs << " has missing genotype for all "
+      gemma::out() << "snp " << rs << " has missing genotype for all "
            << "individuals and will be ignored." << endl;
       continue;
     }
@@ -433,7 +434,7 @@ void PRDT::AnalyzePlink(gsl_vector *y_prdt) {
 
     ns_test++;
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(x);
 

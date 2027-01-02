@@ -34,6 +34,10 @@
 #include <iostream>
 #include <zlib.h>
 
+namespace gemma {
+class MemReader; // in-memory files of the library layer (gemma_memfs.h, GEMMA 1.1)
+}
+
 #ifdef GZSTREAM_NAMESPACE
 namespace GZSTREAM_NAMESPACE {
 #endif
@@ -51,11 +55,12 @@ private:
   char buffer[bufferSize]; // data buffer
   char opened;             // open/close state of stream
   int mode;                // I/O mode
+  gemma::MemReader *mem;   // GEMMA 1.1: reading an in-memory file (else null)
 
   int flush_buffer();
 
 public:
-  gzstreambuf() : opened(0) {
+  gzstreambuf() : opened(0), mem(0) {
     setp(buffer, buffer + (bufferSize - 1));
     setg(buffer + 4,  // beginning of putback area
          buffer + 4,  // read position

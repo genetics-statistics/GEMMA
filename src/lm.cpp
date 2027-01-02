@@ -44,6 +44,7 @@
 #include "gzstream.h"
 #include "lapack.h"
 #include "lm.h"
+#include "gemma_log.h"
 
 using namespace std;
 
@@ -88,7 +89,7 @@ void LM::WriteFiles() {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -292,7 +293,7 @@ void LM::AnalyzeGene(const gsl_matrix *W, const gsl_vector *x) {
   debug_msg("entering");
   ifstream infile(file_gene.c_str(), ifstream::in);
   if (!infile) {
-    cout << "error reading gene expression file:" << file_gene << endl;
+    gemma::out() << "error reading gene expression file:" << file_gene << endl;
     return;
   }
 
@@ -363,7 +364,7 @@ void LM::AnalyzeGene(const gsl_matrix *W, const gsl_vector *x) {
     SUMSTAT SNPs = {beta, se, 0.0, 0.0, p_wald, p_lrt, p_score, -0.0 };
     sumStat.push_back(SNPs);
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(y);
 
@@ -383,7 +384,7 @@ void LM::AnalyzeBimbam(const gsl_matrix *W, const gsl_vector *y) {
   debug_msg("entering");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return;
   }
 
@@ -476,7 +477,7 @@ void LM::AnalyzeBimbam(const gsl_matrix *W, const gsl_vector *y) {
     SUMSTAT SNPs = {beta, se, 0.0, 0.0, p_wald, p_lrt, p_score, -0.0};
     sumStat.push_back(SNPs);
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(x);
   gsl_vector_free(x_miss);
@@ -498,7 +499,7 @@ void LM::AnalyzePlink(const gsl_matrix *W, const gsl_vector *y) {
   string file_bed = file_bfile + ".bed";
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return;
   }
 
@@ -619,7 +620,7 @@ void LM::AnalyzePlink(const gsl_matrix *W, const gsl_vector *y) {
 
     time_opt += (gemma_clock() - time_start) / (double(CLOCKS_PER_SEC) * 60.0);
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_free(x);
 

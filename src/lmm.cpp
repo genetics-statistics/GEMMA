@@ -58,6 +58,7 @@
 #include "lmm.h"
 #include "mathfunc.h"
 #include "gemma_error.h"
+#include "gemma_log.h"
 
 #define P_YY_MIN 0.00000001
 // The floor of y'Py in LogL_f/LogRL_f (round-off control) is min(P_YY_MIN,
@@ -142,7 +143,7 @@ void LMM::WriteFiles() {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -1583,7 +1584,7 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
   debug_msg(file_gene);
   igzstream infile(file_gene.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading gene expression file:" << file_gene << endl;
+    gemma::out() << "error reading gene expression file:" << file_gene << endl;
     return;
   }
 
@@ -1685,7 +1686,7 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
     SUMSTAT SNPs = {beta, se, lambda_remle, lambda_mle, p_wald, p_lrt, p_score, logl_H1};
     sumStat.push_back(SNPs);
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_safe_free(y);
   gsl_vector_safe_free(Uty);
@@ -1876,7 +1877,7 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   const auto num_snps = indicator_snp.size();
   enforce_msg(num_snps > 0,"Zero SNPs to process - data corrupt?");
   if (num_snps < 50) {
-    cerr << num_snps << " SNPs" << endl;
+    gemma::err() << num_snps << " SNPs" << endl;
     warning_msg("very few SNPs processed");
   }
 
@@ -1921,7 +1922,7 @@ void LMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
     batch_rs.clear();
   }
   ProgressBar("Reading SNPs", num_snps - 1, num_snps - 1);
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_matrix_safe_free(Uab);
   gsl_matrix_safe_free(Xlarge);
@@ -1971,7 +1972,7 @@ void LMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
     TestColumns(U, Xlarge, UtXlarge, blk.size(), batch_rs, eval, UtW, Uty);
     batch_rs.clear();
   }
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_matrix_free(Uab);
 
@@ -2025,7 +2026,7 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
 
   if (func_name != 'R' && func_name != 'L' && func_name != 'r' &&
       func_name != 'l') {
-    cout << "func_name only takes 'R' or 'L': 'R' for "
+    gemma::out() << "func_name only takes 'R' or 'L': 'R' for "
          << "log-restricted likelihood, 'L' for log-likelihood." << endl;
     return;
   }
@@ -2261,7 +2262,7 @@ void CalcLambda(const char func_name, const gsl_vector *eval,
 
   if (func_name != 'R' && func_name != 'L' && func_name != 'r' &&
       func_name != 'l') {
-    cout << "func_name only takes 'R' or 'L': 'R' for "
+    gemma::out() << "func_name only takes 'R' or 'L': 'R' for "
          << "log-restricted likelihood, 'L' for log-likelihood." << endl;
     return;
   }
@@ -2392,7 +2393,7 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   auto infilen = file_geno.c_str();
   igzstream infile(infilen, igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return;
   }
 
@@ -2489,7 +2490,7 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   }
   if (nb > 0)
     TestGxeBatch(U, eval, UtW_expand, Uty, env, Xblock, block_mean, block_rs, nb);
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_safe_free(x);
   gsl_vector_safe_free(x_miss);
@@ -2513,7 +2514,7 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   debug_msg(file_bed);
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return;
   }
 
@@ -2638,7 +2639,7 @@ void LMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   }
   if (nb > 0)
     TestGxeBatch(U, eval, UtW_expand, Uty, env, Xblock, block_mean, block_rs, nb);
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_vector_safe_free(x);
   gsl_vector_safe_free(Utx);

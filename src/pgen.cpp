@@ -435,7 +435,7 @@ void pgen_to_bimbam(PARAM &cPar) {
     m << ", " << with_commas(n_noalt) << " with ALT . skipped";
   cPar.vcf_log.push_back(m.str());
   for (auto &s : cPar.vcf_log)
-    cout << "## " << s << endl;
+    gemma::out() << "## " << s << endl;
   if (n_multi)
     warning_msg(with_commas(n_multi) + " multi-allelic pgen records skipped; split them "
                 "first (plink2 --pfile " + pre + " --make-pgen multiallelics=- --out NEW), or "

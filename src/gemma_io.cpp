@@ -54,6 +54,7 @@
 #include "geno_reader.h"
 #include "lapack.h"
 #include "mathfunc.h"
+#include "gemma_memfs.h"
 #include "gemma_error.h"
 
 using namespace std;
@@ -70,13 +71,13 @@ void ProgressBar(string str, double p, double total, double ratio) {
   // cout << p << "/" << total << endl;
   assert(barsize < 101); // corrupted data somehow
   if (barsize > 0) {
-    cout << std::string(barsize,'=');
+    gemma::out() << std::string(barsize,'=');
   }
-  cout << std::string(50-barsize,' ');
-  cout << setprecision(0) << fixed << " " << progress << "%";
+  gemma::out() << std::string(50-barsize,' ');
+  gemma::out() << setprecision(0) << fixed << " " << progress << "%";
   if (ratio != -1.0)
-    cout << setprecision(2) << "    " << ratio;
-  cout << "\r" << flush;
+    gemma::out() << setprecision(2) << "    " << ratio;
+  gemma::out() << "\r" << flush;
 }
 
 
@@ -271,7 +272,7 @@ bool ReadFile_snps(const string file_snps, set<string> &setSnps) {
 
   igzstream infile(file_snps.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open snps file: " << file_snps << endl;
+    gemma::out() << "error! fail to open snps file: " << file_snps << endl;
     return false;
   }
 
@@ -299,7 +300,7 @@ bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps) {
 
   igzstream infile(file_snps.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open snps file: " << file_snps << endl;
+    gemma::out() << "error! fail to open snps file: " << file_snps << endl;
     return false;
   }
 
@@ -312,7 +313,7 @@ bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps) {
   ReadHeader_io(line, header);
 
   if (header.rs_col == 0 && (header.chr_col == 0 || header.pos_col == 0)) {
-    cout << "missing rs id in the header" << endl;
+    gemma::out() << "missing rs id in the header" << endl;
   }
 
   while (!safeGetline(infile, line).eof()) {
@@ -353,9 +354,9 @@ bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps) {
 // Read log file.
 bool ReadFile_log(const string &file_log, double &pheno_mean) {
   debug_msg("ReadFile_log");
-  ifstream infile(file_log.c_str(), ifstream::in);
+  gemma::itextstream infile(file_log.c_str(), ifstream::in); // or in memory (1.1)
   if (!infile) {
-    cout << "error! fail to open log file: " << file_log << endl;
+    gemma::out() << "error! fail to open log file: " << file_log << endl;
     return false;
   }
 
@@ -402,7 +403,7 @@ bool ReadFile_anno(const string &file_anno, map<string, string> &mapRS2chr,
   // igzstream also reads uncompressed files (#190: gzipped -a files failed)
   igzstream infile(file_anno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error opening annotation file: " << file_anno << endl;
+    gemma::out() << "error opening annotation file: " << file_anno << endl;
     return false;
   }
 
@@ -469,7 +470,7 @@ bool ReadFile_column(const string &file_pheno, vector<int> &indicator_idv,
 
   igzstream infile(file_pheno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open phenotype file: " << file_pheno << endl;
+    gemma::out() << "error! fail to open phenotype file: " << file_pheno << endl;
     return false;
   }
 
@@ -515,7 +516,7 @@ bool ReadFile_pheno(const string &file_pheno,
 
   igzstream infile(file_pheno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open phenotype file: " << file_pheno << endl;
+    gemma::out() << "error! fail to open phenotype file: " << file_pheno << endl;
     return false;
   }
 
@@ -577,9 +578,9 @@ bool ReadFile_cvt(const string &file_cvt, vector<int> &indicator_cvt,
   debug_msg("entered");
   indicator_cvt.clear();
 
-  ifstream infile(file_cvt.c_str(), ifstream::in);
+  gemma::itextstream infile(file_cvt.c_str(), ifstream::in); // or in memory (1.1)
   if (!infile) {
-    cout << "error! fail to open covariates file: " << file_cvt << endl;
+    gemma::out() << "error! fail to open covariates file: " << file_cvt << endl;
     return false;
   }
 
@@ -628,7 +629,7 @@ bool ReadFile_cvt(const string &file_cvt, vector<int> &indicator_cvt,
         n_cvt = cvt[i].size();
       }
       if (flag_na != 0 && n_cvt != cvt[i].size()) {
-        cout << "error! number of covariates in row " << i
+        gemma::out() << "error! number of covariates in row " << i
              << " do not match other rows." << endl;
         return false;
       }
@@ -648,7 +649,7 @@ bool ReadFile_bim(const string &file_bim, vector<SNPINFO> &snpInfo) {
 
   ifstream infile(file_bim.c_str(), ifstream::in);
   if (!infile) {
-    cout << "error opening .bim file: " << file_bim << endl;
+    gemma::out() << "error opening .bim file: " << file_bim << endl;
     return false;
   }
 
@@ -697,7 +698,7 @@ bool ReadFile_fam(const string &file_fam, vector<vector<int>> &indicator_pheno,
 
   igzstream infile(file_fam.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error opening .fam file: " << file_fam << endl;
+    gemma::out() << "error opening .fam file: " << file_fam << endl;
     return false;
   }
 
@@ -1104,7 +1105,7 @@ bool ReadFile_geno(const string &file_geno, const set<string> &setSnps,
 
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return false;
   }
 
@@ -1331,7 +1332,7 @@ bool ReadFile_bed(const string &file_bed, const set<string> &setSnps,
 
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return false;
   }
   check_bed_layout(infile, file_bed, ns_total, indicator_idv.size());
@@ -1713,7 +1714,7 @@ void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
   }
   igzstream infile(file_kin.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open kinship file: " << file_kin << endl;
+    gemma::out() << "error! fail to open kinship file: " << file_kin << endl;
     error = true;
     return;
   }
@@ -1800,7 +1801,7 @@ void ReadFile_kin(const string &file_kin, vector<int> &indicator_idv,
 
       Cov_d = gsl_matrix_get(G, n_id1, n_id2);
       if (Cov_d != 0 && Cov_d != d) {
-        cerr << "error! redundant and unequal terms in the "
+        gemma::err() << "error! redundant and unequal terms in the "
              << "kinship file, for id1 = " << id1 << " and id2 = " << id2
              << endl;
         fail_msg("");
@@ -1824,7 +1825,7 @@ void ReadFile_mk(const string &file_mk, vector<int> &indicator_idv,
   debug_msg("entered");
   igzstream infile(file_mk.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open file: " << file_mk << endl;
+    gemma::out() << "error! fail to open file: " << file_mk << endl;
     error = true;
     return;
   }
@@ -1849,7 +1850,7 @@ void ReadFile_eigenU(const string &file_ku, bool &error, gsl_matrix *U) {
   debug_msg("entered");
   igzstream infile(file_ku.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open the U file: " << file_ku << endl;
+    gemma::out() << "error! fail to open the U file: " << file_ku << endl;
     error = true;
     return;
   }
@@ -1864,7 +1865,7 @@ void ReadFile_eigenU(const string &file_ku, bool &error, gsl_matrix *U) {
 
   while (safe_get_line(infile, line)) {
     if (i_row == n_row) {
-      cout << "error! number of rows in the U file is larger "
+      gemma::out() << "error! number of rows in the U file is larger "
            << "than expected." << endl;
       error = true;
     }
@@ -1873,7 +1874,7 @@ void ReadFile_eigenU(const string &file_ku, bool &error, gsl_matrix *U) {
     ch_ptr = strtok((char *)line.c_str(), " ,\t");
     while (ch_ptr != NULL) {
       if (i_col == n_col) {
-        cout << "error! number of columns in the U file "
+        gemma::out() << "error! number of columns in the U file "
              << "is larger than expected, for row = " << i_row << endl;
         error = true;
       }
@@ -1898,7 +1899,7 @@ void ReadFile_eigenD(const string &file_kd, bool &error, gsl_vector *eval) {
   debug_msg("entered");
   igzstream infile(file_kd.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open the D file: " << file_kd << endl;
+    gemma::out() << "error! fail to open the D file: " << file_kd << endl;
     error = true;
     return;
   }
@@ -1913,7 +1914,7 @@ void ReadFile_eigenD(const string &file_kd, bool &error, gsl_vector *eval) {
 
   while (safe_get_line(infile, line)) {
     if (i_row == n_row) {
-      cout << "error! number of rows in the D file is larger "
+      gemma::out() << "error! number of rows in the D file is larger "
            << "than expected." << endl;
       error = true;
     }
@@ -1923,7 +1924,7 @@ void ReadFile_eigenD(const string &file_kd, bool &error, gsl_vector *eval) {
 
     ch_ptr = strtok(NULL, " ,\t");
     if (ch_ptr != NULL) {
-      cout << "error! number of columns in the D file is larger "
+      gemma::out() << "error! number of columns in the D file is larger "
            << "than expected, for row = " << i_row << endl;
       error = true;
     }
@@ -1988,8 +1989,8 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
       // ascertain the number of genotype fields match
       uint token_num = tokens.size();
       if (token_num != ni_total+3) {
-        cerr << line << endl;
-        cerr << token_num-3 << " != " << ni_total << endl;
+        gemma::err() << line << endl;
+        gemma::err() << token_num-3 << " != " << ni_total << endl;
         warning_msg("Columns in geno file do not match # individuals in phenotypes");
       }
       enforce_msg(token_num <= ni_total + 3,"not enough genotype fields for marker");
@@ -2083,7 +2084,7 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
     write(matrix_kin,"K updated");
   }
   ProgressBar("Reading SNPs", 100, 100);
-  cout << endl;
+  gemma::out() << endl;
 
   write(matrix_kin,"K prescaled");
 
@@ -2123,7 +2124,7 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
   debug_msg("entered");
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return false;
   }
 
@@ -2219,7 +2220,7 @@ bool PlinkKin(const string &file_bed, vector<int> &indicator_snp,
     fast_eigen_dgemm("N", "T", 1.0, Xlarge, Xlarge, 1.0, matrix_kin);
   }
 
-  cout << endl;
+  gemma::out() << endl;
 
   gsl_matrix_scale(matrix_kin, 1.0 / (double)ns_test);
 
@@ -2247,7 +2248,7 @@ bool ReadFile_geno(const string file_geno, vector<int> &indicator_idv,
   debug_msg("entered");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return false;
   }
 
@@ -2357,7 +2358,7 @@ bool ReadFile_geno(const string &file_geno, vector<int> &indicator_idv,
   debug_msg("entered");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return false;
   }
 
@@ -2465,7 +2466,7 @@ bool ReadFile_bed(const string &file_bed, vector<int> &indicator_idv,
   debug_msg("entered");
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return false;
   }
 
@@ -2596,7 +2597,7 @@ bool ReadFile_bed(const string &file_bed, vector<int> &indicator_idv,
   debug_msg("entered");
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return false;
   }
 
@@ -2731,9 +2732,9 @@ bool ReadFile_est(const string &file_est, const vector<size_t> &est_column,
   debug_msg("entered");
   mapRS2est.clear();
 
-  ifstream infile(file_est.c_str(), ifstream::in);
+  gemma::itextstream infile(file_est.c_str(), ifstream::in); // or in memory (1.1)
   if (!infile) {
-    cout << "error opening estimated parameter file: " << file_est << endl;
+    gemma::out() << "error opening estimated parameter file: " << file_est << endl;
     return false;
   }
 
@@ -2782,7 +2783,7 @@ bool ReadFile_est(const string &file_est, const vector<size_t> &est_column,
     if (mapRS2est.count(rs) == 0) {
       mapRS2est[rs] = d;
     } else {
-      cout << "the same SNP occurs more than once in estimated "
+      gemma::out() << "the same SNP occurs more than once in estimated "
            << "parameter file: " << rs << endl;
       return false;
     }
@@ -2797,7 +2798,7 @@ bool CountFileLines(const string &file_input, size_t &n_lines) {
   debug_msg("entered");
   igzstream infile(file_input.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open file: " << file_input << endl;
+    gemma::out() << "error! fail to open file: " << file_input << endl;
     return false;
   }
 
@@ -2817,7 +2818,7 @@ bool ReadFile_gene(const string &file_gene, vector<double> &vec_read,
 
   igzstream infile(file_gene.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open gene expression file: " << file_gene << endl;
+    gemma::out() << "error! fail to open gene expression file: " << file_gene << endl;
     return false;
   }
 
@@ -2851,7 +2852,7 @@ bool ReadFile_gene(const string &file_gene, vector<double> &vec_read,
     }
 
     if (t != n_idv) {
-      cout << "error! number of columns doesn't match in row: " << ng_total
+      gemma::out() << "error! number of columns doesn't match in row: " << ng_total
            << endl;
       return false;
     }
@@ -2964,133 +2965,133 @@ bool ReadHeader_io(const string &line, HEADER &header) {
       if (header.rs_col == 0) {
         header.rs_col = header.coln + 1;
       } else {
-        cout << "error! more than two rs columns in the file." << endl;
+        gemma::out() << "error! more than two rs columns in the file." << endl;
         n_error++;
       }
     } else if (chr_set.count(type) != 0) {
       if (header.chr_col == 0) {
         header.chr_col = header.coln + 1;
       } else {
-        cout << "error! more than two chr columns in the file." << endl;
+        gemma::out() << "error! more than two chr columns in the file." << endl;
         n_error++;
       }
     } else if (pos_set.count(type) != 0) {
       if (header.pos_col == 0) {
         header.pos_col = header.coln + 1;
       } else {
-        cout << "error! more than two pos columns in the file." << endl;
+        gemma::out() << "error! more than two pos columns in the file." << endl;
         n_error++;
       }
     } else if (cm_set.count(type) != 0) {
       if (header.cm_col == 0) {
         header.cm_col = header.coln + 1;
       } else {
-        cout << "error! more than two cm columns in the file." << endl;
+        gemma::out() << "error! more than two cm columns in the file." << endl;
         n_error++;
       }
     } else if (a1_set.count(type) != 0) {
       if (header.a1_col == 0) {
         header.a1_col = header.coln + 1;
       } else {
-        cout << "error! more than two allele1 columns in the file." << endl;
+        gemma::out() << "error! more than two allele1 columns in the file." << endl;
         n_error++;
       }
     } else if (a0_set.count(type) != 0) {
       if (header.a0_col == 0) {
         header.a0_col = header.coln + 1;
       } else {
-        cout << "error! more than two allele0 columns in the file." << endl;
+        gemma::out() << "error! more than two allele0 columns in the file." << endl;
         n_error++;
       }
     } else if (z_set.count(type) != 0) {
       if (header.z_col == 0) {
         header.z_col = header.coln + 1;
       } else {
-        cout << "error! more than two z columns in the file." << endl;
+        gemma::out() << "error! more than two z columns in the file." << endl;
         n_error++;
       }
     } else if (beta_set.count(type) != 0) {
       if (header.beta_col == 0) {
         header.beta_col = header.coln + 1;
       } else {
-        cout << "error! more than two beta columns in the file." << endl;
+        gemma::out() << "error! more than two beta columns in the file." << endl;
         n_error++;
       }
     } else if (sebeta_set.count(type) != 0) {
       if (header.sebeta_col == 0) {
         header.sebeta_col = header.coln + 1;
       } else {
-        cout << "error! more than two se_beta columns in the file." << endl;
+        gemma::out() << "error! more than two se_beta columns in the file." << endl;
         n_error++;
       }
     } else if (chisq_set.count(type) != 0) {
       if (header.chisq_col == 0) {
         header.chisq_col = header.coln + 1;
       } else {
-        cout << "error! more than two z columns in the file." << endl;
+        gemma::out() << "error! more than two z columns in the file." << endl;
         n_error++;
       }
     } else if (p_set.count(type) != 0) {
       if (header.p_col == 0) {
         header.p_col = header.coln + 1;
       } else {
-        cout << "error! more than two p columns in the file." << endl;
+        gemma::out() << "error! more than two p columns in the file." << endl;
         n_error++;
       }
     } else if (n_set.count(type) != 0) {
       if (header.n_col == 0) {
         header.n_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_total columns in the file." << endl;
+        gemma::out() << "error! more than two n_total columns in the file." << endl;
         n_error++;
       }
     } else if (nmis_set.count(type) != 0) {
       if (header.nmis_col == 0) {
         header.nmis_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_mis columns in the file." << endl;
+        gemma::out() << "error! more than two n_mis columns in the file." << endl;
         n_error++;
       }
     } else if (nobs_set.count(type) != 0) {
       if (header.nobs_col == 0) {
         header.nobs_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_obs columns in the file." << endl;
+        gemma::out() << "error! more than two n_obs columns in the file." << endl;
         n_error++;
       }
     } else if (ncase_set.count(type) != 0) {
       if (header.ncase_col == 0) {
         header.ncase_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_case columns in the file." << endl;
+        gemma::out() << "error! more than two n_case columns in the file." << endl;
         n_error++;
       }
     } else if (ncontrol_set.count(type) != 0) {
       if (header.ncontrol_col == 0) {
         header.ncontrol_col = header.coln + 1;
       } else {
-        cout << "error! more than two n_control columns in the file." << endl;
+        gemma::out() << "error! more than two n_control columns in the file." << endl;
         n_error++;
       }
     } else if (ws_set.count(type) != 0) {
       if (header.ws_col == 0) {
         header.ws_col = header.coln + 1;
       } else {
-        cout << "error! more than two window_size columns in the file." << endl;
+        gemma::out() << "error! more than two window_size columns in the file." << endl;
         n_error++;
       }
     } else if (af_set.count(type) != 0) {
       if (header.af_col == 0) {
         header.af_col = header.coln + 1;
       } else {
-        cout << "error! more than two af columns in the file." << endl;
+        gemma::out() << "error! more than two af columns in the file." << endl;
         n_error++;
       }
     } else if (cor_set.count(type) != 0) {
       if (header.cor_col == 0) {
         header.cor_col = header.coln + 1;
       } else {
-        cout << "error! more than two cor columns in the file." << endl;
+        gemma::out() << "error! more than two cor columns in the file." << endl;
         n_error++;
       }
     } else {
@@ -3113,15 +3114,15 @@ bool ReadHeader_io(const string &line, HEADER &header) {
   }
 
   if (header.cor_col != 0 && header.cor_col != header.coln) {
-    cout << "error! the cor column should be the last column." << endl;
+    gemma::out() << "error! the cor column should be the last column." << endl;
     n_error++;
   }
 
   if (header.rs_col == 0) {
     if (header.chr_col != 0 && header.pos_col != 0) {
-      cout << "missing an rs column. rs id will be replaced by chr:pos" << endl;
+      gemma::out() << "missing an rs column. rs id will be replaced by chr:pos" << endl;
     } else {
-      cout << "error! missing an rs column." << endl;
+      gemma::out() << "error! missing an rs column." << endl;
       n_error++;
     }
   }
@@ -3143,7 +3144,7 @@ bool ReadFile_cat(const string &file_cat, map<string, size_t> &mapRS2cat,
 
   igzstream infile(file_cat.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open category file: " << file_cat << endl;
+    gemma::out() << "error! fail to open category file: " << file_cat << endl;
     return false;
   }
 
@@ -3229,7 +3230,7 @@ bool ReadFile_mcat(const string &file_mcat, map<string, size_t> &mapRS2cat,
 
   igzstream infile(file_mcat.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open mcategory file: " << file_mcat << endl;
+    gemma::out() << "error! fail to open mcategory file: " << file_mcat << endl;
     return false;
   }
 
@@ -3267,7 +3268,7 @@ bool BimbamKinUncentered(const string &file_geno, const set<string> ksnps,
   debug_msg("BimbamKinUncentered");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return false;
   }
 
@@ -3416,7 +3417,7 @@ bool BimbamKinUncentered(const string &file_geno, const set<string> ksnps,
     }
   }
 
-  cout << endl;
+  gemma::out() << endl;
 
   for (size_t t = 0; t < n_vc; t++) {
     gsl_vector_set(vector_ns, t, ns_vec[t]);
@@ -3458,7 +3459,7 @@ bool PlinkKin(const string &file_bed, const int display_pace,
   debug_msg("entered");
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return false;
   }
 
@@ -3641,7 +3642,7 @@ bool PlinkKin(const string &file_bed, const int display_pace,
     }
   }
 
-  cout << endl;
+  gemma::out() << endl;
 
   for (size_t t = 0; t < n_vc; t++) {
     gsl_vector_set(vector_ns, t, ns_vec[t]);
@@ -3687,7 +3688,7 @@ bool MFILEKin(const size_t mfile_mode, const string &file_mfile,
 
   igzstream infile(file_mfile.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open mfile file: " << file_mfile << endl;
+    gemma::out() << "error! fail to open mfile file: " << file_mfile << endl;
     return false;
   }
 
@@ -3743,7 +3744,7 @@ bool MFILEKin(const size_t mfile_mode, const string &file_mfile,
       }
     }
   }
-  cout << endl;
+  gemma::out() << endl;
 
   infile.close();
   infile.clear();
@@ -3761,7 +3762,7 @@ bool ReadFile_wsnp(const string &file_wsnp, map<string, double> &mapRS2weight) {
 
   igzstream infile(file_wsnp.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open snp weight file: " << file_wsnp << endl;
+    gemma::out() << "error! fail to open snp weight file: " << file_wsnp << endl;
     return false;
   }
 
@@ -3788,7 +3789,7 @@ bool ReadFile_wsnp(const string &file_wcat, const size_t n_vc,
 
   igzstream infile(file_wcat.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open snp weight file: " << file_wcat << endl;
+    gemma::out() << "error! fail to open snp weight file: " << file_wcat << endl;
     return false;
   }
 
@@ -3830,7 +3831,7 @@ bool ReadFile_wsnp(const string &file_wcat, const size_t n_vc,
         weight[t] = atof(ch_ptr);
         t++;
         if (t > n_vc) {
-          cout << "error! Number of columns in the wcat file does not "
+          gemma::out() << "error! Number of columns in the wcat file does not "
                << "match that of cat file.";
           return false;
         }
@@ -3840,7 +3841,7 @@ bool ReadFile_wsnp(const string &file_wcat, const size_t n_vc,
     }
 
     if (t != n_vc) {
-      cout << "error! Number of columns in the wcat file does not "
+      gemma::out() << "error! Number of columns in the wcat file does not "
            << "match that of cat file.";
       return false;
     }
@@ -3880,7 +3881,7 @@ void ReadFile_beta(const string &file_beta,
 
   igzstream infile(file_beta.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open beta file: " << file_beta << endl;
+    gemma::out() << "error! fail to open beta file: " << file_beta << endl;
     return;
   }
 
@@ -3900,16 +3901,16 @@ void ReadFile_beta(const string &file_beta,
   if (header.n_col == 0) {
     if ((header.nobs_col == 0 && header.nmis_col == 0) &&
         (header.ncase_col == 0 && header.ncontrol_col == 0)) {
-      cout << "error! missing sample size in the beta file." << endl;
+      gemma::out() << "error! missing sample size in the beta file." << endl;
     } else {
-      cout << "total sample size will be replaced by obs/mis sample size."
+      gemma::out() << "total sample size will be replaced by obs/mis sample size."
            << endl;
     }
   }
 
   if (header.z_col == 0 && (header.beta_col == 0 || header.sebeta_col == 0) &&
       header.chisq_col == 0 && header.p_col == 0) {
-    cout << "error! missing z scores in the beta file." << endl;
+    gemma::out() << "error! missing z scores in the beta file." << endl;
   }
 
   while (!safeGetline(infile, line).eof()) {
@@ -4062,7 +4063,7 @@ void ReadFile_beta(const string &file_beta, const map<string, double> &mapRS2wA,
 
   igzstream infile(file_beta.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open beta file: " << file_beta << endl;
+    gemma::out() << "error! fail to open beta file: " << file_beta << endl;
     return;
   }
 
@@ -4083,15 +4084,15 @@ void ReadFile_beta(const string &file_beta, const map<string, double> &mapRS2wA,
   if (header.n_col == 0) {
     if ((header.nobs_col == 0 && header.nmis_col == 0) &&
         (header.ncase_col == 0 && header.ncontrol_col == 0)) {
-      cout << "error! missing sample size in the beta file." << endl;
+      gemma::out() << "error! missing sample size in the beta file." << endl;
     } else {
-      cout << "total sample size will be replaced by obs/mis sample size."
+      gemma::out() << "total sample size will be replaced by obs/mis sample size."
            << endl;
     }
   }
 
   if (header.z_col == 0 && (header.beta_col == 0 || header.sebeta_col == 0)) {
-    cout << "error! missing z scores in the beta file." << endl;
+    gemma::out() << "error! missing z scores in the beta file." << endl;
   }
 
   while (!safeGetline(infile, line).eof()) {
@@ -4377,7 +4378,7 @@ void ReadFile_vector(const string &file_vec, gsl_vector *vec) {
   debug_msg("entered");
   igzstream infile(file_vec.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open vector file: " << file_vec << endl;
+    gemma::out() << "error! fail to open vector file: " << file_vec << endl;
     return;
   }
 
@@ -4400,7 +4401,7 @@ void ReadFile_matrix(const string &file_mat, gsl_matrix *mat) {
   debug_msg("entered");
   igzstream infile(file_mat.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open matrix file: " << file_mat << endl;
+    gemma::out() << "error! fail to open matrix file: " << file_mat << endl;
     return;
   }
 
@@ -4428,7 +4429,7 @@ void ReadFile_matrix(const string &file_mat, gsl_matrix *mat1,
   debug_msg("entered");
   igzstream infile(file_mat.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open matrix file: " << file_mat << endl;
+    gemma::out() << "error! fail to open matrix file: " << file_mat << endl;
     return;
   }
 
@@ -4526,7 +4527,7 @@ void ReadFile_mstudy(const string &file_mstudy, gsl_matrix *Vq_mat,
 
   igzstream infile(file_mstudy.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open mstudy file: " << file_mstudy << endl;
+    gemma::out() << "error! fail to open mstudy file: " << file_mstudy << endl;
     return;
   }
 
@@ -4617,7 +4618,7 @@ void ReadFile_mref(const string &file_mref, gsl_matrix *S_mat,
 
   igzstream infile(file_mref.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open mref file: " << file_mref << endl;
+    gemma::out() << "error! fail to open mref file: " << file_mref << endl;
     return;
   }
 

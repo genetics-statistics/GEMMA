@@ -19,7 +19,7 @@
 #include "gemma_error.h"
 
 #include <csignal>
-#include <iostream>
+#include "gemma_log.h"
 
 #include "debug.h"
 
@@ -39,8 +39,8 @@ bool error_print_deferred() { return defer_print_ > 0; }
 
 void print_error_once(const std::string &text) {
   if (print_errors_ && !error_printed_.exchange(true)) {
-    std::cerr << text;
-    std::cerr.flush();
+    gemma::err() << text;
+    gemma::err().flush();
   }
 }
 

@@ -53,14 +53,14 @@ void lapack_cholesky_decomp(gsl_matrix *A) {
   char UPLO = 'L';
 
   if (N != (int)A->size2) {
-    cout << "Matrix needs to be symmetric and same dimension in "
+    gemma::out() << "Matrix needs to be symmetric and same dimension in "
          << "lapack_cholesky_decomp." << endl;
     return;
   }
 
   dpotrf_(&UPLO, &N, A->data, &LDA, &INFO);
   if (INFO != 0) {
-    cout << "Cholesky decomposition unsuccessful in "
+    gemma::out() << "Cholesky decomposition unsuccessful in "
          << "lapack_cholesky_decomp." << endl;
     return;
   }
@@ -74,7 +74,7 @@ void lapack_cholesky_solve(gsl_matrix *A, const gsl_vector *b, gsl_vector *x) {
   char UPLO = 'L';
 
   if (N != (int)A->size2 || N != LDB) {
-    cout << "Matrix needs to be symmetric and same dimension in "
+    gemma::out() << "Matrix needs to be symmetric and same dimension in "
          << "lapack_cholesky_solve." << endl;
     return;
   }
@@ -82,7 +82,7 @@ void lapack_cholesky_solve(gsl_matrix *A, const gsl_vector *b, gsl_vector *x) {
   gsl_vector_memcpy(x, b);
   dpotrs_(&UPLO, &N, &NRHS, A->data, &LDA, x->data, &LDB, &INFO);
   if (INFO != 0) {
-    cout << "Cholesky solve unsuccessful in lapack_cholesky_solve." << endl;
+    gemma::out() << "Cholesky solve unsuccessful in lapack_cholesky_solve." << endl;
     return;
   }
 
@@ -100,7 +100,7 @@ void lapack_dgemm(char *TransA, char *TransB, double alpha, const gsl_matrix *A,
     M = A->size2;
     K1 = A->size1;
   } else {
-    cout << "need 'N' or 'T' in lapack_dgemm" << endl;
+    gemma::out() << "need 'N' or 'T' in lapack_dgemm" << endl;
     return;
   }
 
@@ -111,16 +111,16 @@ void lapack_dgemm(char *TransA, char *TransB, double alpha, const gsl_matrix *A,
     N = B->size1;
     K2 = B->size2;
   } else {
-    cout << "need 'N' or 'T' in lapack_dgemm" << endl;
+    gemma::out() << "need 'N' or 'T' in lapack_dgemm" << endl;
     return;
   }
 
   if (K1 != K2) {
-    cout << "A and B not compatible in lapack_dgemm" << endl;
+    gemma::out() << "A and B not compatible in lapack_dgemm" << endl;
     return;
   }
   if (C->size1 != (size_t)M || C->size2 != (size_t)N) {
-    cout << "C not compatible in lapack_dgemm" << endl;
+    gemma::out() << "C not compatible in lapack_dgemm" << endl;
     return;
   }
 
@@ -155,7 +155,7 @@ void lapack_eigen_symmv(gsl_matrix *A, gsl_vector *eval, gsl_matrix *evec,
     char JOBZ = 'V', UPLO = 'L';
 
     if (N != (int)A->size2 || N != (int)eval->size) {
-      cout << "Matrix needs to be symmetric and same "
+      gemma::out() << "Matrix needs to be symmetric and same "
            << "dimension in lapack_eigen_symmv." << endl;
       return;
     }
@@ -164,7 +164,7 @@ void lapack_eigen_symmv(gsl_matrix *A, gsl_vector *eval, gsl_matrix *evec,
     double *WORK = new double[LWORK];
     dsyev_(&JOBZ, &UPLO, &N, A->data, &LDA, eval->data, WORK, &LWORK, &INFO);
     if (INFO != 0) {
-      cout << "Eigen decomposition unsuccessful in "
+      gemma::out() << "Eigen decomposition unsuccessful in "
            << "lapack_eigen_symmv." << endl;
       return;
     }
@@ -186,7 +186,7 @@ void lapack_eigen_symmv(gsl_matrix *A, gsl_vector *eval, gsl_matrix *evec,
     int IL = 0, IU = 0, M;
 
     if (N != (int)A->size2 || N != (int)eval->size) {
-      cout << "Matrix needs to be symmetric and same "
+      gemma::out() << "Matrix needs to be symmetric and same "
            << "dimension in lapack_eigen_symmv." << endl;
       return;
     }
@@ -211,7 +211,7 @@ void lapack_eigen_symmv(gsl_matrix *A, gsl_vector *eval, gsl_matrix *evec,
     // If info = -i, the i-th parameter had an illegal value.
     // If info = i, an internal error has occurred.
 
-    if (INFO != 0) cerr << "ERROR: value of INFO is " << INFO;
+    if (INFO != 0) gemma::err() << "ERROR: value of INFO is " << INFO;
     enforce_msg(INFO == 0, "lapack_eigen_symmv failed");
     LWORK = (int)WORK_temp[0];    // The dimension of the array work.
     LIWORK = (int)IWORK_temp[0];  // The dimension of the array iwork, lwork≥ max(1, 10n).
@@ -222,7 +222,7 @@ void lapack_eigen_symmv(gsl_matrix *A, gsl_vector *eval, gsl_matrix *evec,
     dsyevr_(&JOBZ, &RANGE, &UPLO, &N, A->data, &LDA, &VL, &VU, &IL, &IU,
             &ABSTOL, &M, eval->data, evec->data, &LDZ, ISUPPZ, WORK, &LWORK,
             IWORK, &LIWORK, &INFO);
-    if (INFO != 0) cerr << "ERROR: value of INFO is " << INFO;
+    if (INFO != 0) gemma::err() << "ERROR: value of INFO is " << INFO;
     enforce_msg(INFO == 0, "lapack_eigen_symmv failed");
 
     // if (is_check_mode()) enable_segfpe(); // reinstate fast NaN checking

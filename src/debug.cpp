@@ -113,7 +113,7 @@ const char *error_stage_hint() { return stage_hint; }
 // thrown as gemma::Error; main() exits with status 1.
 void gemma_fatal(const std::string &msg, const char *__file, int __line,
                  const char *__function) {
-  std::cout.flush();
+  gemma::out().flush();
   std::ostringstream text;
   text << "ERROR: " << msg << "\n";
   if (__file) {
@@ -234,7 +234,7 @@ const std::string &covariate_rank_note() { return covariate_rank_note_str; }
 
 void sighandler(int signum)
 {
-  cout << R"(
+  gemma::out() << R"(
 FATAL ERROR: GEMMA caused a floating point error which suggests machine boundaries were reached.
 
 You can disable floating point tests with the -no-check switch (use at your own risk!)
@@ -320,14 +320,14 @@ void disable_segfpe() {
 void write(const char *s, const char *msg) {
   if (!is_debug_data_mode() && !is_debug_dump_mode()) return;
   ofstream out(debug_dump_path + "debug-dump-" + msg + ".txt");
-  (is_debug_dump_mode() ? out : cout)
+  (is_debug_dump_mode() ? out : gemma::out())
           << s << ": " << msg << endl;
 }
 
 void write(const double d, const char *msg) {
   if (!is_debug_data_mode() && !is_debug_dump_mode()) return;
   ofstream out(debug_dump_path + "debug-dump-" + msg + ".txt");
-  (is_debug_dump_mode() ? out : cout)
+  (is_debug_dump_mode() ? out : gemma::out())
           << std::setprecision(6) << d << ": " << msg << endl;
 }
 
@@ -336,25 +336,25 @@ void write(const gsl_vector *v, const char *msg) {
   ofstream out(debug_dump_path + "debug-dump-" + msg + ".txt");
   if (is_debug_data_mode()) {
           if (msg)
-                  cout << "// " << msg << endl;
-          cout << "// vector size: " << v->size << endl;
-          cout << "double " << msg << "[] = {";
+                  gemma::out() << "// " << msg << endl;
+          gemma::out() << "// vector size: " << v->size << endl;
+          gemma::out() << "double " << msg << "[] = {";
   }
   for (size_t i=0; i < v->size; i++) {
-          (is_debug_dump_mode() ? out : cout)
+          (is_debug_dump_mode() ? out : gemma::out())
                   << gsl_vector_get(v,i)
                   << (is_debug_dump_mode() ? "\t" : ",");
   }
   if (is_debug_dump_mode())
           out << endl;
   else
-          cout << "}" << endl;
+          gemma::out() << "}" << endl;
 }
 
 void write(const gsl_matrix *m, const char *msg) {
   if (!is_debug_data_mode() && !is_debug_dump_mode()) return;
   if (msg && is_debug_data_mode())
-          cout << "// " << msg << endl;
+          gemma::out() << "// " << msg << endl;
   // Matrices are stored in row-major order, meaning that each row of
   // elements forms a contiguous block in memory. This is the standard
   // “C-language ordering” of two-dimensional arrays. The number of
@@ -365,26 +365,26 @@ void write(const gsl_matrix *m, const char *msg) {
   ofstream out(debug_dump_path + "debug-dump-" + msg + ".txt");
 
   if (is_debug_data_mode()) {
-          cout << "// matrix size: " << cols << " cols, " << rows << " rows," << tda << " tda" << endl;
-          cout << "double " << msg << "[] = {";
+          gemma::out() << "// matrix size: " << cols << " cols, " << rows << " rows," << tda << " tda" << endl;
+          gemma::out() << "double " << msg << "[] = {";
   }
   for (size_t row = 0; row < rows; row++) {
           for (size_t col = 0; col < cols; col++) {
                   // cout << "(" << i << "," << j << ")";
-                  (is_debug_dump_mode() ? out : cout)
+                  (is_debug_dump_mode() ? out : gemma::out())
                           << gsl_matrix_safe_get(m, row, col);
                   if (is_debug_dump_mode())
                           out << "\t";
                   else
-                          cout << ",";
+                          gemma::out() << ",";
           }
           if (is_debug_dump_mode())
                   out << endl;
           else
-                  cout << "// row " << row << endl;
+                  gemma::out() << "// row " << row << endl;
   }
   if (is_debug_data_mode())
-          cout << "}" << endl;
+          gemma::out() << "}" << endl;
 }
 
 /*
@@ -559,7 +559,7 @@ bool test_forced_fit_failure(const std::string &rs, char fit) {
       while (std::getline(ss, item, ','))
         if (!item.empty())
           s.insert(item);
-      std::cerr << "**** TESTING: forced fit failure for " << s.size()
+      gemma::err() << "**** TESTING: forced fit failure for " << s.size()
                 << " SNP(s) (GEMMA_TEST_FAIL_SNPS)" << std::endl;
     }
     return s;
@@ -579,7 +579,7 @@ void test_forced_mvlmm_failure() {
   }();
   if (mode.empty())
     return;
-  std::cerr << "**** TESTING: forced " << mode << " failure in the mvLMM per-SNP tests"
+  gemma::err() << "**** TESTING: forced " << mode << " failure in the mvLMM per-SNP tests"
             << std::endl;
   if (mode == "gsl")
     gsl_error("forced GSL error (GEMMA_TEST_MVLMM_FAIL)", __FILE__, __LINE__, GSL_EFAILED);
@@ -592,7 +592,7 @@ void test_report_snp_threads(const char *what, int n) {
   static std::once_flag once;
   if (std::getenv("GEMMA_TEST_REPORT_THREADS"))
     std::call_once(once, [&] {
-      std::cerr << "**** TESTING: " << what << " per-SNP tests in " << n
+      gemma::err() << "**** TESTING: " << what << " per-SNP tests in " << n
                 << " thread(s)" << std::endl;
     });
 }

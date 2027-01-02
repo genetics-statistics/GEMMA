@@ -46,6 +46,7 @@
 #include "logistic.h"
 #include "mathfunc.h"
 #include "param.h"
+#include "gemma_log.h"
 
 using namespace std;
 
@@ -106,7 +107,7 @@ void ReadFile_hyb(const string &file_hyp, vector<double> &vec_sa2,
 
   igzstream infile(file_hyp.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open hyp file: " << file_hyp << endl;
+    gemma::out() << "error! fail to open hyp file: " << file_hyp << endl;
     return;
   }
 
@@ -143,7 +144,7 @@ void ReadFile_bf(const string &file_bf, vector<string> &vec_rs,
 
   igzstream infile(file_bf.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open bf file: " << file_bf << endl;
+    gemma::out() << "error! fail to open bf file: " << file_bf << endl;
     return;
   }
 
@@ -184,7 +185,7 @@ void ReadFile_bf(const string &file_bf, vector<string> &vec_rs,
       bf_size = vec_bf.size();
     } else {
       if (bf_size != vec_bf.size()) {
-        cout << "error! unequal row size in bf file." << endl;
+        gemma::out() << "error! unequal row size in bf file." << endl;
       }
     }
 
@@ -212,7 +213,7 @@ void ReadFile_cat(const string &file_cat, const vector<string> &vec_rs,
                   size_t &kc, size_t &kd) {
   igzstream infile(file_cat.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error! fail to open category file: " << file_cat << endl;
+    gemma::out() << "error! fail to open category file: " << file_cat << endl;
     return;
   }
 
@@ -344,11 +345,11 @@ void BSLMMDAP::WriteResult(const gsl_matrix *Hyper, const gsl_matrix *BF) {
   outfile_hyp.open(file_hyp.c_str(), ofstream::out);
 
   if (!outfile_bf) {
-    cout << "error writing file: " << file_bf << endl;
+    gemma::out() << "error writing file: " << file_bf << endl;
     return;
   }
   if (!outfile_hyp) {
-    cout << "error writing file: " << file_hyp << endl;
+    gemma::out() << "error writing file: " << file_hyp << endl;
     return;
   }
 
@@ -425,15 +426,15 @@ void BSLMMDAP::WriteResult(const vector<string> &vec_rs,
   outfile_coef.open(file_coef.c_str(), ofstream::out);
 
   if (!outfile_gamma) {
-    cout << "error writing file: " << file_gamma << endl;
+    gemma::out() << "error writing file: " << file_gamma << endl;
     return;
   }
   if (!outfile_hyp) {
-    cout << "error writing file: " << file_hyp << endl;
+    gemma::out() << "error writing file: " << file_hyp << endl;
     return;
   }
   if (!outfile_coef) {
-    cout << "error writing file: " << file_coef << endl;
+    gemma::out() << "error writing file: " << file_coef << endl;
     return;
   }
 
@@ -616,7 +617,7 @@ void BSLMMDAP::DAP_CalcBF(const gsl_matrix *U, const gsl_matrix *UtX,
 
   // Compute BF factors.
   time_start = gemma_clock();
-  cout << "Calculating BF..." << endl;
+  gemma::out() << "Calculating BF..." << endl;
   for (size_t t = 0; t < ns_test; t++) {
     gsl_vector_view Xgamma_col = gsl_matrix_column(Xgamma, 0);
     gsl_vector_const_view X_col = gsl_matrix_const_column(UtX, t);
@@ -825,7 +826,7 @@ void BSLMMDAP::DAP_EstimateHyper(
     logm_save = logm;
     it++;
 
-    cout << "iteration = " << it << "; marginal likelihood = " << logm << endl;
+    gemma::out() << "iteration = " << it << "; marginal likelihood = " << logm << endl;
   }
 
   // Update h and rho that correspond to w_ab.

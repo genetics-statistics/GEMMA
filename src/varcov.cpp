@@ -42,6 +42,7 @@
 #include "mathfunc.h"
 #include "param.h"
 #include "varcov.h"
+#include "gemma_log.h"
 
 using namespace std;
 
@@ -82,7 +83,7 @@ void VARCOV::WriteCov(const int flag, const vector<SNPINFO> &snpInfo_sub,
   if (flag == 0) {
     outfile.open(file_cov.c_str(), ofstream::out);
     if (!outfile) {
-      cout << "error writing file: " << file_cov << endl;
+      gemma::out() << "error writing file: " << file_cov << endl;
       return;
     }
 
@@ -110,7 +111,7 @@ void VARCOV::WriteCov(const int flag, const vector<SNPINFO> &snpInfo_sub,
   } else {
     outfile.open(file_cov.c_str(), ofstream::app);
     if (!outfile) {
-      cout << "error writing file: " << file_cov << endl;
+      gemma::out() << "error writing file: " << file_cov << endl;
       return;
     }
 
@@ -250,7 +251,7 @@ void VARCOV::AnalyzeBimbam() {
   debug_msg("entering");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return;
   }
 
@@ -350,7 +351,7 @@ void VARCOV::AnalyzePlink() {
   string file_bed = file_bfile + ".bed";
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return;
   }
 
