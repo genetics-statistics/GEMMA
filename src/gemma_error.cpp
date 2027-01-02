@@ -19,7 +19,7 @@
 #include "gemma_error.h"
 
 #include <csignal>
-#include <iostream>
+#include "gemma_log.h"
 
 #include "debug.h"
 
@@ -34,8 +34,8 @@ void reset_error_state() { error_printed_ = false; }
 
 void stop(const std::string &text, int exit_code, bool debug_signal) {
   if (print_errors_ && !error_printed_.exchange(true)) {
-    std::cerr << text;
-    std::cerr.flush();
+    gemma::err() << text;
+    gemma::err().flush();
   }
   if (debug_signal && is_debug_mode())
     std::raise(SIGINT); // keep the stack trace for gdb

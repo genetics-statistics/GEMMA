@@ -416,7 +416,7 @@ void vcf_to_bimbam(PARAM &cPar) {
     cPar.vcf_log.push_back("VCF duplicate SNP IDs = " + with_commas(n_dup) +
                            " (rows kept in file order)");
   for (auto &s : cPar.vcf_log)
-    cout << "## " << s << endl;
+    gemma::out() << "## " << s << endl;
   if (n_multi)
     warning_msg(with_commas(n_multi) + " multi-allelic VCF records skipped; split them "
                 "first: bcftools norm -m- in.vcf.gz -Oz -o split.vcf.gz");

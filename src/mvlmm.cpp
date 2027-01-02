@@ -52,6 +52,7 @@
 #include "lmm.h"
 #include "mvlmm.h"
 #include "gemma_error.h"
+#include "gemma_log.h"
 
 using namespace std;
 
@@ -141,7 +142,7 @@ void MVLMM::WriteFiles() {
 
   ofstream outfile(file_str.c_str(), ofstream::out);
   if (!outfile) {
-    cout << "error writing file: " << file_str.c_str() << endl;
+    gemma::out() << "error writing file: " << file_str.c_str() << endl;
     return;
   }
 
@@ -535,7 +536,7 @@ void CalcSigma(const char func_name, const gsl_vector *eval,
                gsl_matrix *Sigma_uu, gsl_matrix *Sigma_ee) {
   if (func_name != 'R' && func_name != 'L' && func_name != 'r' &&
       func_name != 'l') {
-    cout << "func_name only takes 'R' or 'L': 'R' for log-restricted "
+    gemma::out() << "func_name only takes 'R' or 'L': 'R' for log-restricted "
          << "likelihood, 'L' for log-likelihood." << endl;
     return;
   }
@@ -650,7 +651,7 @@ double MphEM(const char func_name, const size_t max_iter, const double max_prec,
              gsl_matrix *V_e, gsl_matrix *B) {
   if (func_name != 'R' && func_name != 'L' && func_name != 'r' &&
       func_name != 'l') {
-    cout << "func_name only takes 'R' or 'L': 'R' for log-restricted "
+    gemma::out() << "func_name only takes 'R' or 'L': 'R' for log-restricted "
          << "likelihood, 'L' for log-likelihood." << endl;
     return 0.0;
   }
@@ -1138,7 +1139,7 @@ void Calc_xHiy(const gsl_matrix *Y, const gsl_matrix *xHi, gsl_vector *xHiy) {
 // 0<=i,j<d_size
 size_t GetIndex(const size_t i, const size_t j, const size_t d_size) {
   if (i >= d_size || j >= d_size) {
-    cout << "error in GetIndex." << endl;
+    gemma::out() << "error in GetIndex." << endl;
     return 0;
   }
 
@@ -2410,7 +2411,7 @@ void CalcDev(const char func_name, const gsl_vector *eval, const gsl_matrix *Qi,
              double &crt_c) {
   if (func_name != 'R' && func_name != 'L' && func_name != 'r' &&
       func_name != 'l') {
-    cout << "func_name only takes 'R' or 'L': 'R' for "
+    gemma::out() << "func_name only takes 'R' or 'L': 'R' for "
          << "log-restricted likelihood, 'L' for log-likelihood." << endl;
     return;
   }
@@ -2658,7 +2659,7 @@ double MphNR(const char func_name, const size_t max_iter, const double max_prec,
              double &crt_a, double &crt_b, double &crt_c) {
   if (func_name != 'R' && func_name != 'L' && func_name != 'r' &&
       func_name != 'l') {
-    cout << "func_name only takes 'R' or 'L': 'R' for log-restricted "
+    gemma::out() << "func_name only takes 'R' or 'L': 'R' for log-restricted "
          << "likelihood, 'L' for log-likelihood." << endl;
     return 0.0;
   }
@@ -3194,7 +3195,7 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   write(UtY, "UtY in AnalyzeBimbam");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return;
   }
 
@@ -3312,40 +3313,40 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   }
   logl_remle_H0 = logl_H0;
 
-  cout.setf(std::ios_base::fixed, std::ios_base::floatfield);
-  cout.precision(4);
+  gemma::out().setf(std::ios_base::fixed, std::ios_base::floatfield);
+  gemma::out().precision(4);
 
-  cout << "REMLE estimate for Vg in the null model: " << endl;
+  gemma::out() << "REMLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "REMLE estimate for Ve in the null model: " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "REMLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "REMLE estimate for Ve in the null model: " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "se(Ve): " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      c = GetIndex(i, j, d_size);
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "REMLE likelihood = " << logl_H0 << endl;
 
   logl_H0 = MphEM('L', em_iter, em_prec, eval, &X_sub.matrix, Y, U_hat, E_hat,
                   OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU, UltVehiE, V_g,
@@ -3380,37 +3381,37 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
   ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
-  cout << "MLE estimate for Vg in the null model: " << endl;
+  gemma::out() << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "MLE estimate for Ve in the null model: " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "MLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "MLE estimate for Ve in the null model: " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "se(Ve): " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      c = GetIndex(i, j, d_size);
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "MLE likelihood = " << logl_H0 << endl;
 
   vector<double> v_beta, v_Vg, v_Ve, v_Vbeta;
   for (size_t i = 0; i < d_size; i++) {
@@ -3528,7 +3529,7 @@ void MVLMM::AnalyzeBimbam(const gsl_matrix *U, const gsl_vector *eval,
   }
   if (filled > 0)
     batch_compute(filled);
-  cout << endl;
+  gemma::out() << endl;
 
   infile.close();
   infile.clear();
@@ -3575,7 +3576,7 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   string file_bed = file_bfile + ".bed";
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return;
   }
 
@@ -3686,31 +3687,31 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   }
   logl_remle_H0 = logl_H0;
 
-  cout.setf(std::ios_base::fixed, std::ios_base::floatfield);
-  cout.precision(4);
-  cout << "REMLE estimate for Vg in the null model: " << endl;
+  gemma::out().setf(std::ios_base::fixed, std::ios_base::floatfield);
+  gemma::out().precision(4);
+  gemma::out() << "REMLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "REMLE estimate for Ve in the null model: " << endl;
+  gemma::out() << "REMLE estimate for Ve in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Ve): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
@@ -3718,11 +3719,11 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
       if (is_strict_mode())
         enforce_msg(v >= 0,"se(Ve) is not valid");
 
-      cout << safe_sqrt(v) << "\t";
+      gemma::out() << safe_sqrt(v) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "REMLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "REMLE likelihood = " << logl_H0 << endl;
 
   logl_H0 = MphEM('L', em_iter, em_prec, eval, &X_sub.matrix, Y, U_hat, E_hat,
                   OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU, UltVehiE, V_g,
@@ -3757,40 +3758,40 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
   check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
   ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
-  cout << "MLE estimate for Vg in the null model: " << endl;
+  gemma::out() << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "MLE estimate for Ve in the null model: " << endl;
+  gemma::out() << "MLE estimate for Ve in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Ve): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
       auto v = gsl_matrix_get(Hessian, c + v_size, c + v_size);
       if (is_strict_mode())
         enforce_msg(v >= 0,"se(Ve) is not valid");
-      cout << safe_sqrt(v) << "\t";
+      gemma::out() << safe_sqrt(v) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "MLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "MLE likelihood = " << logl_H0 << endl;
 
   vector<double> v_beta, v_Vg, v_Ve, v_Vbeta;
   for (size_t i = 0; i < d_size; i++) {
@@ -3860,7 +3861,7 @@ void MVLMM::AnalyzePlink(const gsl_matrix *U, const gsl_vector *eval,
     rows.swap(blk.rows);
     batch_compute(blk.size());
   }
-  cout << endl;
+  gemma::out() << endl;
 
   infile.close();
   infile.clear();
@@ -3977,7 +3978,7 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   debug_msg("entering");
   igzstream infile(file_geno.c_str(), igzstream::in);
   if (!infile) {
-    cout << "error reading genotype file:" << file_geno << endl;
+    gemma::out() << "error reading genotype file:" << file_geno << endl;
     return;
   }
 
@@ -4096,40 +4097,40 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   }
   logl_remle_H0 = logl_H0;
 
-  cout.setf(std::ios_base::fixed, std::ios_base::floatfield);
-  cout.precision(4);
+  gemma::out().setf(std::ios_base::fixed, std::ios_base::floatfield);
+  gemma::out().precision(4);
 
-  cout << "REMLE estimate for Vg in the null model: " << endl;
+  gemma::out() << "REMLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "REMLE estimate for Ve in the null model: " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "REMLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "REMLE estimate for Ve in the null model: " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "se(Ve): " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      c = GetIndex(i, j, d_size);
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "REMLE likelihood = " << logl_H0 << endl;
 
   logl_H0 = MphEM('L', em_iter, em_prec, eval, &X_sub1.matrix, Y, U_hat, E_hat,
                   OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU, UltVehiE, V_g,
@@ -4164,37 +4165,37 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
   check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
   ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
-  cout << "MLE estimate for Vg in the null model: " << endl;
+  gemma::out() << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "MLE estimate for Ve in the null model: " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "MLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "MLE estimate for Ve in the null model: " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "se(Ve): " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      c = GetIndex(i, j, d_size);
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "MLE likelihood = " << logl_H0 << endl;
 
   vector<double> v_beta, v_Vg, v_Ve, v_Vbeta;
   for (size_t i = 0; i < d_size; i++) {
@@ -4380,7 +4381,7 @@ void MVLMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
     MPHSUMSTAT SNPs = {v_beta, p_wald, p_lrt, p_score, v_Vg, v_Ve, v_Vbeta};
     sumStat.push_back(SNPs);
   }
-  cout << endl;
+  gemma::out() << endl;
 
   infile.close();
   infile.clear();
@@ -4426,7 +4427,7 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   string file_bed = file_bfile + ".bed";
   ifstream infile(file_bed.c_str(), ios::binary);
   if (!infile) {
-    cout << "error reading bed file:" << file_bed << endl;
+    gemma::out() << "error reading bed file:" << file_bed << endl;
     return;
   }
 
@@ -4544,39 +4545,39 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   }
   logl_remle_H0 = logl_H0;
 
-  cout.setf(std::ios_base::fixed, std::ios_base::floatfield);
-  cout.precision(4);
-  cout << "REMLE estimate for Vg in the null model: " << endl;
+  gemma::out().setf(std::ios_base::fixed, std::ios_base::floatfield);
+  gemma::out().precision(4);
+  gemma::out() << "REMLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "REMLE estimate for Ve in the null model: " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "REMLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "REMLE estimate for Ve in the null model: " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "se(Ve): " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      c = GetIndex(i, j, d_size);
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "REMLE likelihood = " << logl_H0 << endl;
 
   logl_H0 = MphEM('L', em_iter, em_prec, eval, &X_sub1.matrix, Y, U_hat, E_hat,
                   OmegaU, OmegaE, UltVehiY, UltVehiBX, UltVehiU, UltVehiE, V_g,
@@ -4611,37 +4612,37 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
   check_mvlmm_null_fit(d_size, Vg_remle_null, Ve_remle_null, Vg_mle_null, Ve_mle_null);
   ErrorStage error_stage(MVLMM_SNP_STAGE, MVLMM_SNP_HINT); // until the end of the run
 
-  cout << "MLE estimate for Vg in the null model: " << endl;
+  gemma::out() << "MLE estimate for Vg in the null model: " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_g, i, j) << "\t";
+      gemma::out() << gsl_matrix_get(V_g, i, j) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "se(Vg): " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "MLE estimate for Ve in the null model: " << endl;
-  for (size_t i = 0; i < d_size; i++) {
-    for (size_t j = 0; j <= i; j++) {
-      cout << gsl_matrix_get(V_e, i, j) << "\t";
-    }
-    cout << endl;
-  }
-  cout << "se(Ve): " << endl;
+  gemma::out() << "se(Vg): " << endl;
   for (size_t i = 0; i < d_size; i++) {
     for (size_t j = 0; j <= i; j++) {
       c = GetIndex(i, j, d_size);
-      cout << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c, c)) << "\t";
     }
-    cout << endl;
+    gemma::out() << endl;
   }
-  cout << "MLE likelihood = " << logl_H0 << endl;
+  gemma::out() << "MLE estimate for Ve in the null model: " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      gemma::out() << gsl_matrix_get(V_e, i, j) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "se(Ve): " << endl;
+  for (size_t i = 0; i < d_size; i++) {
+    for (size_t j = 0; j <= i; j++) {
+      c = GetIndex(i, j, d_size);
+      gemma::out() << safe_sqrt(gsl_matrix_get(Hessian, c + v_size, c + v_size)) << "\t";
+    }
+    gemma::out() << endl;
+  }
+  gemma::out() << "MLE likelihood = " << logl_H0 << endl;
 
   vector<double> v_beta, v_Vg, v_Ve, v_Vbeta;
   for (size_t i = 0; i < d_size; i++) {
@@ -4858,7 +4859,7 @@ void MVLMM::AnalyzePlinkGXE(const gsl_matrix *U, const gsl_vector *eval,
     MPHSUMSTAT SNPs = {v_beta, p_wald, p_lrt, p_score, v_Vg, v_Ve, v_Vbeta};
     sumStat.push_back(SNPs);
   }
-  cout << endl;
+  gemma::out() << endl;
 
   infile.close();
   infile.clear();

@@ -305,7 +305,7 @@ bool isMatrixSymmetric(const gsl_matrix *G) {
       auto idx1 = y1*size+x1, idx2 = y2*size+x2;
       // printf("(%d,%d %f - %d,%d %f)",x1,y1,m[idx1],x2,y2,m[idx2]);
       if(m[idx1] != m[idx2]) {
-        cout << "Mismatch coordinates (" << c << "," << r << ")" << m[idx1] << ":" << m[idx2] << "!" << endl;
+        gemma::out() << "Mismatch coordinates (" << c << "," << r << ")" << m[idx1] << ":" << m[idx2] << "!" << endl;
         return false;
       }
     }
@@ -418,13 +418,13 @@ bool isMatrixIllConditioned(const gsl_vector *eigenvalues, double max_ratio) {
   auto absmax = get<2>(t);
   if (absmax/absmin1 > max_ratio) {
     #if !NDEBUG
-    cerr << "**** DEBUG: Ratio |eigenmax|/|eigenmin| suggests matrix is ill conditioned for double precision" << endl;
+    gemma::err() << "**** DEBUG: Ratio |eigenmax|/|eigenmin| suggests matrix is ill conditioned for double precision" << endl;
     auto t = minmax(eigenvalues);
     auto min = get<0>(t);
     auto min1 = get<1>(t);
     auto max = get<2>(t);
-    cerr << "**** DEBUG: Abs eigenvalues [Min " << absmin << ", " << absmin1 << " ... " << absmax << " Max] Ratio (" << absmax << "/" << absmin1 << ") = " << absmax/absmin1 << endl;
-    cerr << "**** DEBUG: Eigenvalues [Min " << min << ", " << min1 << " ... " << max << " Max]" << endl;
+    gemma::err() << "**** DEBUG: Abs eigenvalues [Min " << absmin << ", " << absmin1 << " ... " << absmax << " Max] Ratio (" << absmax << "/" << absmin1 << ") = " << absmax/absmin1 << endl;
+    gemma::err() << "**** DEBUG: Eigenvalues [Min " << min << ", " << min1 << " ... " << max << " Max]" << endl;
     #endif
     return true;
   }
@@ -566,7 +566,7 @@ double CalcHWE(const size_t n_hom1, const size_t n_hom2, const size_t n_ab) {
 
   double *het_probs = (double *)malloc((rare_copies + 1) * sizeof(double));
   if (het_probs == NULL)
-    cout << "Internal error: SNP-HWE: Unable to allocate array" << endl;
+    gemma::out() << "Internal error: SNP-HWE: Unable to allocate array" << endl;
 
   int i;
   for (i = 0; i <= rare_copies; i++)
