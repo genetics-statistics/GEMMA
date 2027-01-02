@@ -47,6 +47,7 @@
 #include "lmm.h" // LMM_BATCH_SIZE
 #include "fastblas.h"
 #include "gemma_error.h"
+#include "gemma_memfs.h"
 #include "gemma_log.h"
 
 using namespace std;
@@ -793,17 +794,17 @@ void PARAM::CheckParam(void) {
   // Check if files are compatible with each other, and if files exist.
   if (!file_bfile.empty()) {
     str = file_bfile + ".bim";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .bim file: " << str << endl;
       error = true;
     }
     str = file_bfile + ".bed";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .bed file: " << str << endl;
       error = true;
     }
     str = file_bfile + ".fam";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .fam file: " << str << endl;
       error = true;
     }
@@ -811,61 +812,61 @@ void PARAM::CheckParam(void) {
 
   if ((!file_geno.empty() || !file_gene.empty())) {
     str = file_pheno;
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open phenotype file: " << str << endl;
       error = true;
     }
   }
 
   str = file_geno;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open mean genotype file: " << str << endl;
     error = true;
   }
 
   str = file_gene;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open gene expression file: " << str << endl;
     error = true;
   }
 
   str = file_cat;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open category file: " << str << endl;
     error = true;
   }
 
   str = file_mcat;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open mcategory file: " << str << endl;
     error = true;
   }
 
   str = file_beta;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open beta file: " << str << endl;
     error = true;
   }
 
   str = file_cor;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open correlation file: " << str << endl;
     error = true;
   }
 
   if (!file_study.empty()) {
     str = file_study + ".Vq.txt";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .Vq.txt file: " << str << endl;
       error = true;
     }
     str = file_study + ".q.txt";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .q.txt file: " << str << endl;
       error = true;
     }
     str = file_study + ".size.txt";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .size.txt file: " << str << endl;
       error = true;
     }
@@ -873,37 +874,37 @@ void PARAM::CheckParam(void) {
 
   if (!file_ref.empty()) {
     str = file_ref + ".S.txt";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .S.txt file: " << str << endl;
       error = true;
     }
     str = file_ref + ".size.txt";
-    if (stat(str.c_str(), &fileInfo) == -1) {
+    if ((!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
       gemma::out() << "error! fail to open .size.txt file: " << str << endl;
       error = true;
     }
   }
 
   str = file_mstudy;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open mstudy file: " << str << endl;
     error = true;
   }
 
   str = file_mref;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open mref file: " << str << endl;
     error = true;
   }
 
   str = file_mgeno;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open mgeno file: " << str << endl;
     error = true;
   }
 
   str = file_mbfile;
-  if (!str.empty() && stat(str.c_str(), &fileInfo) == -1) {
+  if (!str.empty() && (!gemma::memfs_exists(str) && stat(str.c_str(), &fileInfo) == -1)) {
     gemma::out() << "error! fail to open mbfile file: " << str << endl;
     error = true;
   }
