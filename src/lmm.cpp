@@ -2196,7 +2196,7 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
       gsl_root_fsolver_set((gsl_root_fsolver*)s_f, &F, lambda_l, lambda_h);
 
       int status = GSL_FAILURE;
-      uint iter = 0;
+      unsigned int iter = 0;
       const auto max_iter = 100;
 
       do {
@@ -2221,7 +2221,7 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
         break;
       }
 
-      uint iter2 = 0;
+      unsigned int iter2 = 0;
       gsl_root_fdfsolver_set((gsl_root_fdfsolver*)s_fdf, &FDF, l);
       do {
         iter2++;
@@ -2246,7 +2246,7 @@ void CalcLambda(const char func_name, FUNC_PARAM &params, const double l_min,
         // the whole fit. Only reached where v0.98.5 returned nan.
         gsl_root_fsolver_set((gsl_root_fsolver*)s_f, &F, lambda_lh[i].first,
                              lambda_lh[i].second);
-        uint iter3 = 0;
+        unsigned int iter3 = 0;
         do {
           iter3++;
           status = gsl_root_fsolver_iterate((gsl_root_fsolver*)s_f);

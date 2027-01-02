@@ -51,7 +51,7 @@ static bool debug_check     = false; // check data/algorithms
 static bool debug_fpe_check = true;  // check floating point errors (intel hardware)
 static bool debug_strict    = false; // fail on error, more rigorous checks
 static bool debug_quiet     = false;
-static uint debug_issue     = 0;     // track github issues
+static unsigned int debug_issue     = 0;     // track github issues
 static bool debug_legacy    = false; // legacy mode
 
 // distinct warnings in the order first seen, with their counts
@@ -169,7 +169,7 @@ void debug_set_no_check_mode(bool setting) {debug_check = !setting; }
 void debug_set_no_fpe_check_mode(bool setting) {debug_fpe_check = !setting; }
 void debug_set_strict_mode(bool setting) { debug_strict = setting; }
 void debug_set_quiet_mode(bool setting) { debug_quiet = setting; }
-void debug_set_issue(uint issue) { debug_issue = issue; }
+void debug_set_issue(unsigned int issue) { debug_issue = issue; }
 void debug_set_legacy_mode(bool setting) { debug_legacy = setting; }
 
 bool is_debug_mode() { return debug_mode; };
@@ -229,7 +229,7 @@ size_t failed_snp_count() { return failed_snps; }
 bool is_fpe_check_mode() { return debug_fpe_check; };
 bool is_strict_mode() { return debug_strict; };
 bool is_quiet_mode() { return debug_quiet; };
-bool is_issue(uint issue) { return issue == debug_issue; };
+bool is_issue(unsigned int issue) { return issue == debug_issue; };
 bool is_legacy_mode() { return debug_legacy; };
 
 static std::string covariate_rank_note_str;
@@ -276,7 +276,11 @@ FATAL ERROR: GEMMA caused a floating point error which suggests machine boundari
 You can disable floating point tests with the -no-check switch (use at your own risk!)
 )" << endl;
   signal(signum, SIG_DFL);
+#ifdef _WIN32
+  raise(signum); // no kill() on Windows
+#else
   kill(getpid(), signum); // should force a core dump
+#endif
 }
 
 /*
@@ -559,7 +563,7 @@ void do_validate_K(const gsl_matrix *K, const char *__pretty_function, const cha
   if (is_check_mode()) {
     // debug_msg("Validating K");
     auto eigenvalues = getEigenValues(K);
-    const uint count_small = count_abs_small_values(eigenvalues,EIGEN_MINVALUE);
+    const unsigned int count_small = count_abs_small_values(eigenvalues,EIGEN_MINVALUE);
     if (count_small>1) {
       std::string msg = "K has ";
       msg += std::to_string(count_small);

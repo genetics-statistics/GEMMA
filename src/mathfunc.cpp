@@ -396,8 +396,8 @@ bool has_negative_values_but_one(const gsl_vector *v) {
   return false;
 }
 
-uint count_abs_small_values(const gsl_vector *v, double min) {
-  uint count = 0;
+unsigned int count_abs_small_values(const gsl_vector *v, double min) {
+  unsigned int count = 0;
   for (size_t i=0; i<v->size; i++) {
     if (std::abs(v->data[i]) < min) {
       count += 1;
