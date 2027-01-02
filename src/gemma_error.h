@@ -28,6 +28,7 @@
 
 #include <atomic>
 #include <exception>
+#include <limits>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -59,15 +60,32 @@ void reset_error_state();
 [[noreturn]] void stop(const std::string &text, int exit_code = 1,
                        bool debug_signal = false);
 
+// Print the text of a fatal error now, unless printing is off or an error was already
+// printed in this run (used by ParallelErrors::rethrow).
+void print_error_once(const std::string &text);
+
+// Inside ParallelErrors::run, gemma::stop does not print (the error is printed by
+// rethrow(), so the text printed is the one thrown). Per thread.
+struct DeferErrorPrint {
+  DeferErrorPrint();
+  ~DeferErrorPrint();
+};
+bool error_print_deferred();
+
 // Exceptions must not leave an OpenMP parallel region (the program would terminate).
-// Each worker runs its part through run(i, f); the first exception (lowest index i)
-// is kept, later iterations are skipped, and rethrow() raises it after the region.
+// Each worker runs its part through run(i, f). The result does not depend on thread
+// timing: after a failure at index k, only iterations with an index above the smallest
+// failing index so far are skipped; iterations below it still run, so the smallest
+// failing index always runs. rethrow() prints (as gemma::stop would have) and raises the
+// error of the smallest failing index, i.e. the error a serial run reports. Index -1
+// can be used for per-thread set-up: its failure skips every iteration.
 class ParallelErrors {
 public:
   template <class F> void run(long i, F &&f) {
-    if (failed_.load(std::memory_order_relaxed))
+    if (i > first_.load(std::memory_order_acquire))
       return;
     try {
+      DeferErrorPrint defer;
       f();
     } catch (...) {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -75,17 +93,27 @@ public:
         error_ = std::current_exception();
         index_ = i;
       }
-      failed_.store(true, std::memory_order_relaxed);
+      long cur = first_.load(std::memory_order_relaxed);
+      while (i < cur && !first_.compare_exchange_weak(cur, i, std::memory_order_acq_rel))
+        ;
     }
   }
-  bool failed() const { return failed_.load(std::memory_order_relaxed); }
+  bool failed() const {
+    return first_.load(std::memory_order_acquire) != std::numeric_limits<long>::max();
+  }
   void rethrow() {
-    if (error_)
+    if (!error_)
+      return;
+    try {
       std::rethrow_exception(error_);
+    } catch (const Error &e) {
+      print_error_once(e.what());
+      throw;
+    }
   }
 
 private:
-  std::atomic<bool> failed_{false};
+  std::atomic<long> first_{std::numeric_limits<long>::max()}; // smallest failing index
   std::mutex mutex_;
   std::exception_ptr error_;
   long index_ = 0;
