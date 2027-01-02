@@ -10,7 +10,8 @@ vignette: >
 ```{r setup, include = FALSE}
 # png, not svg: the genome-wide plots have ~10,000 points (svg: ~5 MB per plot);
 # cairo png when available, so no X11 display is needed
-if (capabilities("cairo")) options(bitmapType = "cairo")
+# (not on macOS: its cairo device needs XQuartz; the default there is quartz)
+if (Sys.info()[["sysname"]] != "Darwin" && capabilities("cairo")) options(bitmapType = "cairo")
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4,
                       dev = "png", dpi = 80)
 ```
