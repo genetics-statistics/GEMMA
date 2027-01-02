@@ -67,9 +67,10 @@ void run(const std::vector<std::string> &args, gemma::Results *res) {
   std::vector<char *> argv;
   for (auto &s : a)
     argv.push_back(const_cast<char *>(s.c_str()));
+  argv.push_back(nullptr); // as for main()
   GEMMA g;
   PARAM p;
-  g.Assign((int)argv.size(), argv.data(), p);
+  g.Assign((int)argv.size() - 1, argv.data(), p);
   mkdir(p.path_out.c_str(), 0700);
   p.results = res;
   p.CheckParam();

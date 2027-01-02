@@ -127,6 +127,7 @@ double safe_log(const double d) {
 static std::atomic<size_t> safe_sqrt_n_negative(0); // -threads workers (v05)
 
 size_t safe_sqrt_negative_count() { return safe_sqrt_n_negative; }
+void safe_sqrt_reset() { safe_sqrt_n_negative = 0; } // library layer (1.1)
 
 double safe_sqrt(const double d) {
   if (d < 0.0 && d >= -SAFE_SQRT_ROUNDOFF)

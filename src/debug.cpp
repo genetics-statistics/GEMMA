@@ -79,6 +79,15 @@ size_t warning_count() {
   return n;
 }
 
+std::vector<std::string> warning_messages() {
+  std::lock_guard<std::mutex> lock(warnings_mutex);
+  std::vector<std::string> v;
+  for (const auto &w : warnings_seen())
+    v.push_back(w.first + " (" + std::to_string(w.second) +
+                (w.second == 1 ? " time)" : " times)"));
+  return v;
+}
+
 // End-of-run summary. Log lines have no "=", so log readers that parse
 // "key = value" skip them.
 void write_warning_summary(std::ostream &out, bool log_format) {
@@ -225,6 +234,33 @@ bool is_legacy_mode() { return debug_legacy; };
 
 static std::string covariate_rank_note_str;
 void set_covariate_rank_note(const std::string &note) { covariate_rank_note_str = note; }
+
+// Library layer (1.1): the state of one run, back to its start values, so that the
+// next run in the same process starts as a fresh command line run.
+void debug_reset_run_state() {
+  debug_mode = false;
+  debug_data_mode = false;
+  debug_dump_path.clear();
+  debug_dump_mode = false;
+  debug_check = false;
+  debug_fpe_check = true;
+  debug_strict = false;
+  debug_quiet = false;
+  debug_issue = 0;
+  debug_legacy = false;
+  {
+    std::lock_guard<std::mutex> lock(warnings_mutex);
+    warnings_seen().clear();
+  }
+  parse_position_clear();
+  {
+    std::lock_guard<std::mutex> lock(gsl_snp_mutex);
+    gsl_snp_errors = 0;
+    gsl_snp_first.clear();
+    failed_snps = 0;
+  }
+  covariate_rank_note_str.clear();
+}
 const std::string &covariate_rank_note() { return covariate_rank_note_str; }
 
 #include <stdio.h>

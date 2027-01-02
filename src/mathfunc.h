@@ -51,6 +51,7 @@ double safe_log(const double d);
 const double SAFE_SQRT_ROUNDOFF = 1e-12;
 double safe_sqrt(const double d);
 size_t safe_sqrt_negative_count();
+void safe_sqrt_reset(); // library layer (1.1): before each in-process run
 
 double VectorVar(const gsl_vector *v);
 void CenterMatrix(gsl_matrix *G);

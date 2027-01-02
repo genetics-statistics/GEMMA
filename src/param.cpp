@@ -2236,6 +2236,10 @@ void PARAM::WriteVar(const string suffix) {
   return;
 }
 
+// Once per run (library layer 1.1: reset by param_reset_run_state)
+static bool cvt_checked = false;
+void param_reset_run_state() { cvt_checked = false; }
+
 // Library layer (1.1): a matrix or vector that would be written as <prefix>.<suffix>.txt
 static void collect_matrix(gemma::Results &r, const gsl_matrix *m, const string &suffix) {
   gemma::Matrix &o = r.matrices[suffix];
@@ -2522,7 +2526,6 @@ void PARAM::ProcessCvtPhen() {
 
   // Pre-flight check before the covariates are used (the first genotype pass solves
   // W'W): collinear columns are named here, before a "singular" failure (#306)
-  static bool cvt_checked = false;
   if (!cvt_checked && ni_test > 0) {
     cvt_checked = true;
     check_covariate_rank(*this);
