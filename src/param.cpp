@@ -148,6 +148,12 @@ PARAM::PARAM(void)
   // -vc with summary statistics): 0 and nan instead of uninitialised memory
   // (decision 4, 2026-12-16; ni_ref found by the pattern-init build, v04)
   vg_remle_null = ve_remle_null = vg_mle_null = ve_mle_null = nan("");
+  // BVSR (-bslmm 1/3 with -rmin 1 -rmax 1) fits no null linear mixed model: its
+  // null-model log lines print nan, and BSLMM::InitialMCMC starts from its fallbacks
+  // for "no null model" (h = 0.1; sigma_a2 without trace_G) instead of reading
+  // uninitialised memory (1.1; REPLY_gemma_v14_1 decision 6)
+  pve_null = pve_se_null = logl_mle_H0 = logl_remle_H0 = nan("");
+  trace_G = 0.0;
   ns_test = ns_total = 0;
   ni_study = ni_ref = ns_study = 0;
 }

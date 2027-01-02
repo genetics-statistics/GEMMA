@@ -462,7 +462,8 @@ void BSLMM::InitialMCMC(const gsl_matrix *UtX, const gsl_vector *Uty,
   if (cHyp.logp == 0) {
     cHyp.logp = -0.000001;
   }
-  if (cHyp.h == 0) {
+  // pve_null is nan when no null model was fitted (BVSR, rho fixed at 1; 1.1)
+  if (cHyp.h == 0 || std::isnan(cHyp.h)) {
     cHyp.h = 0.1;
   }
 

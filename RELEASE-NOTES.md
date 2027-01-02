@@ -11,7 +11,12 @@ Changes on master since v1.0.1. Result files are unchanged unless listed under
 
 ### Deliberate changes to output files
 
-(none yet)
+- BVSR (`-bslmm 1 -rmin 1 -rmax 1`, and probit `-bslmm 3 -rmin 1 -rmax 1`) starts its
+  chain from defined values, h = 0.1 and rho = 1, instead of uninitialised memory; the
+  `rho` column of `.hyp.txt` is 1 (it was `-nan` with some builds), and the null-model
+  lines of the log (log-likelihoods, pve, se(pve)) print `nan` because BVSR fits no null
+  model. BVSR chains therefore differ from those of earlier versions (v0.98.5 to 1.0.1
+  all read uninitialised memory here). See `test/golden/CHANGES.md`.
 
 ### New
 
