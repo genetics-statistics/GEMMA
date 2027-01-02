@@ -15,7 +15,19 @@ Changes on master since v1.0.1. Result files are unchanged unless listed under
 
 ### New
 
-(none yet)
+- R package `gemma` (`R-package/`, built with `make rpkg`): GEMMA's C++ code in R, with
+  R matrices and vectors (or PLINK and BIMBAM files) as input: `gemma_kinship()`
+  (`-gk`), `gemma_lmm()` (`-lmm 1-4`, LOCO), `gemma_bslmm()` (`-bslmm 1-3`, several
+  chains, coda output, Gelman-Rubin R-hat), `predict()` (`-predict`), plots; phenotype
+  and covariate files read by GEMMA's own reader. Results equal the command line's.
+  Installable from R-universe (built from the `r-package` branch, which CI updates from
+  master). Manual chapter "Using GEMMA from R".
+- Library layer for the R package (and a future Python module), with no change to the
+  command line: fatal errors throw `gemma::Error` (same messages and exit codes), all
+  messages go through one logging sink, inputs can be in memory, results can be
+  returned as data, and `gemma::run()` runs GEMMA in-process (`src/gemma_api.h`).
+- `make WITH_CBLAS_SHIM=1`: CBLAS from `src/cblas_shim.cpp` on top of the Fortran BLAS
+  (as the R package uses R's BLAS).
 
 ### Fixes
 

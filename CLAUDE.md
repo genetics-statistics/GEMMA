@@ -21,7 +21,18 @@ current handoff defines the scope and the stopping point of a session.
 3. **Version.** The next release is GEMMA 1.0.
 4. **README.** Remove the "development has moved to PanGEMMA" note. GEMMA is maintained here.
 5. **Scope of 1.0.** Bug fixes, speed, CI, documentation, plus: multithreading; VCF/BCF,
-   BGEN and PLINK 2 (pgen) input; built-in LOCO; thin R and Python wrappers.
+   BGEN and PLINK 2 (pgen) input; built-in LOCO. **R and Python** (2027-01-01, v14): for
+   1.1 an R package (`R-package/`) that compiles GEMMA's own C++ via Rcpp (not a
+   rewrite, not a wrapper around the binary), for smaller data (LMM and especially
+   BSLMM); library layer first (`src/gemma_api.h`); GitHub + R-universe first, CRAN
+   later; cite, do not reuse, CRAN `gemma2`. Python (pybind11) after the R package.
+   R package (2027-01-02, v14b): name `gemma`; functions `gemma_kinship()`,
+   `gemma_lmm()`, `gemma_bslmm()`, `predict()`, `gemma_geno()`; CI publishes the
+   self-contained package from master to the orphan branch `r-package`, which
+   R-universe builds; `R (>= 4.0)` only while a CI job on R 4.0 passes; authors as in
+   `R-package/DESCRIPTION` (2027-01-03: Xiang `aut, cre, cph`; Zenodo names `ctb`;
+   other copyright holders named in the `src/` headers `ctb, cph`; vendored code
+   `cph`, `inst/COPYRIGHTS`). The Python package needs a name other than `gemma` on PyPI.
 6. **Golden references** (2026-12-16): at most 20 MB gzipped in the repo. Association,
    BSLMM, VC and filtered log files in full; kinship and eigenvector matrices as a
    deterministic summary (dimensions, trace, sum, Frobenius norm, max |entry|, fixed
@@ -88,6 +99,8 @@ current handoff defines the scope and the stopping point of a session.
 | `src/mathfunc.cpp`, `lapack.cpp`, `fastblas.cpp` | Numerical helpers (`safe_sqrt`, BLAS/LAPACK wrappers, int32-safe blocked products) |
 | `src/debug.cpp/.h` | `enforce` macros, `ERROR:`/warning messages, end-of-run warning summary |
 | `src/gzstream.*` | gzip stream reading (LGPL, vendored) |
+| `src/gemma_api.*`, `gemma_error.*`, `gemma_log.*`, `gemma_memfs.*`, `gemma_results.h`, `cblas_shim.cpp` | Library layer (1.1): in-process runs, errors as `gemma::Error`, logging sink, in-memory inputs, results as data, CBLAS over a Fortran BLAS |
+| `R-package/` | R package (Rcpp glue `src/gemma_r.cpp`, R code, tests, vignette); `make rpkg` copies `src/` in and builds the tarball |
 | `contrib/` | Catch2 v2.13.10, pgenlib (plink-ng, LGPL-3), shunit2 |
 | `test/golden/` | Golden harness: `cases.tsv`, `expected/` (v0.98.5 references), `CHANGES.md` (deliberate changes), `compare.py`, `run.py`, thread/MCMC rules, `vcf_golden.py`, `pgen_golden.py`, `thread_identity.py` |
 | `test/regression/` | Python regression tests, one module per issue or feature (`make regression-check`) |

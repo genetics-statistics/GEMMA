@@ -25,6 +25,7 @@ book:
     - 04-input-file-formats.qmd
     - 05-running-gemma.qmd
     - 06-practical-guide.qmd
+    - 12-using-gemma-from-r.qmd
     - 07-reference-output-files.qmd
     - 08-correctness-testing.qmd
     - 09-questions-and-answers.qmd

@@ -1,0 +1,147 @@
+# Using GEMMA from R {#sec-r}
+
+The R package `gemma` (in the folder `R-package/` of the GEMMA source) compiles GEMMA's
+own C++ code into R. Genotypes, phenotypes, covariates and relatedness matrices are R
+matrices and vectors (or PLINK and BIMBAM files), and results are R data frames and
+`coda` objects. Every function builds GEMMA's command-line options and runs the same
+code, so the numbers are those of the `gemma` command line for the same data and
+options. The package is meant for data sets that fit in R's memory; for large data sets
+use the command line.
+
+## Installing
+
+The package needs R 4.0 or later. From R-universe, which builds the package from the
+GEMMA repository (binaries for Windows and macOS, source otherwise):
+
+```r
+install.packages("gemma", repos = c("https://genetics-statistics.r-universe.dev",
+                                    "https://cloud.r-project.org"))
+```
+
+Installing from source needs the GNU Scientific Library (GSL) with its development
+files and a C++ compiler:
+
+| System | GSL |
+|---|---|
+| Debian, Ubuntu | `sudo apt-get install libgsl-dev` |
+| Fedora, RHEL | `sudo dnf install gsl-devel` |
+| macOS (Homebrew) | `brew install gsl` |
+| conda | `conda install -c conda-forge gsl` |
+| Windows | included in Rtools |
+
+To build the source package from a GEMMA checkout and install it:
+
+```
+make rpkg
+cd build/rpkg
+R CMD INSTALL gemma_*.tar.gz
+```
+
+`make rpkg` copies GEMMA's sources into a copy of `R-package/` (`make rpkg-stage`) and
+runs `R CMD build`; the tarball is self-contained. The same self-contained package
+directory is published, for every change on master, to the branch `r-package` of the
+GEMMA repository, which R-universe builds. The package depends on the R packages Rcpp and coda. If
+`gsl-config` is not on the `PATH`, set `GSL_CONFIG` to its full path.
+
+The package computes with R's BLAS (the reference BLAS, OpenBLAS, MKL or Accelerate,
+whichever R uses), through a small CBLAS layer (`src/cblas_shim.cpp`).
+
+## Functions
+
+| Function | Command line | Result |
+|---|---|---|
+| `gemma_kinship(geno, type)` | `-gk 1` (`"centered"`), `-gk 2` (`"standardized"`) | n x n matrix |
+| `gemma_lmm(y, geno, K, covariates, test, loco)` | `-lmm 1` to `4`, `-loco all` | data frame with the columns of `.assoc.txt` |
+| `gemma_bslmm(y, geno, model, burnin, iter, chains, seed)` | `-bslmm 1` to `3` | hyperparameter draws (`coda::mcmc.list`), per-SNP effects, breeding values, R-hat |
+| `predict(fit, newgeno)` | `-predict 1`, `-predict 2` | predicted phenotypes |
+| `gemma_geno(path, format)` | `-bfile`, `-g` | genotypes read from files (PLINK 2 pgen: not yet) |
+
+Phenotypes (`y`) and covariates can be R vectors and matrices or paths of GEMMA
+phenotype and covariate files (`-p`, with the column chosen by `pheno_col` as `-n`;
+`-c`). Files are read by GEMMA's own reader, so the results are exactly those of the
+command line. R vectors are passed with the values R holds: if they were read from text
+with R (e.g. `read.table()`), R's number parser can differ from the C library's in the
+last bit, which can show in the last digits of poorly determined quantities such as
+`l_mle` (in the HS mouse and HLC examples, a few SNPs out of hundreds of thousands, by
+a few times 1e-6; p-values unaffected).
+
+Genotypes are a numeric matrix with one row per individual and one column per SNP
+(allele-1 dosages, as in BIMBAM mean genotype files; `NA` = missing; column names are SNP
+names), or `gemma_geno(path, "plink")` / `gemma_geno(path, "bimbam", anno = )`. Missing
+phenotypes (`NA`) leave the individual out, as on the command line. The SNP filters
+`maf`, `miss`, `r2` and `hwe` are the options `-maf`, `-miss`, `-r2` and `-hwe`. SNP
+positions and chromosomes (argument `snps`, a data frame with columns `chr` and `ps`)
+are needed for `loco = TRUE` and for Manhattan plots. GEMMA's warnings become R warnings
+and its errors R errors, with the command line's text.
+
+## Example
+
+```r
+library(gemma)
+data(bxd)                                   # BXD mice: 198 strains, 7320 SNPs
+y <- bxd$pheno[, 1]
+K <- gemma_kinship(bxd$geno, y = y)
+fit <- gemma_lmm(y, bxd$geno, K = K, covariates = bxd$covariates, test = "all",
+                 snps = bxd$snps)
+head(fit[order(fit$p_wald), ])
+attr(fit, "null")$pve_null                  # PVE of the null model
+plot(fit)                                   # Manhattan plot; type = "qq" for a QQ plot
+```
+
+`gemma_lmm()` corresponds to
+
+```
+gemma -g BXD_geno.txt.gz -p BXD_pheno.txt -a BXD_snps.txt -c BXD_covariates2.txt \
+      -k output/kinship.cXX.txt -lmm 4 -o lmm
+```
+
+and returns the rows of `output/lmm.assoc.txt` at full double precision. The null model
+of the log file (variance components, PVE and its standard error, likelihoods, covariate
+effects) is in `attr(fit, "null")`.
+
+BSLMM runs several chains (four by default) with seeds `seed`, `seed + 1`, ...; chain 1
+equals `gemma -bslmm 1 -seed <seed>` with the same `-w` and `-s`:
+
+```r
+bs <- gemma_bslmm(y, bxd$geno, burnin = 10000, iter = 100000, chains = 4, seed = 1)
+summary(bs)          # PVE, PGE, pi, number of SNPs: mean, median, 95% interval, R-hat
+plot(bs)             # traces and densities; type = "pip" for inclusion probabilities
+```
+
+The Gelman-Rubin R-hat compares the chains; values above about 1.05 mean the chains
+have not converged and need more iterations (the vignette shows both cases). BSLMM results are reproducible with
+the same seed, the same number of BLAS threads and the same BLAS library on the same
+CPU type (as on the command line).
+
+The vignette of the package (`vignette("gemma")`) analyses the HS mouse example with
+and without LOCO, fits BSLMM with four chains and estimates prediction accuracy by
+cross-validation.
+
+## Agreement with the command line
+
+The package tests compare R with the command line on GEMMA's example data, column by
+column, with the tolerance of GEMMA's golden tests (@sec-testing): relatedness matrices,
+LMM association tests with and without covariates and LOCO, and BSLMM chains, per-SNP
+summaries, breeding values and predictions with the same seed. Multiple threads
+(`threads = 2`) give results identical to one thread.
+
+Prediction can differ from a command-line workflow in the later digits: the command line
+passes the BSLMM estimates and the relatedness matrix from one step to the next through
+text files with 6-7 significant digits (`-epm`, `-ebv`, `-k`), while R passes them at
+full precision. With an ill-conditioned relatedness matrix (the HS mice include nearly
+identical animals) this rounding changes predictions by up to 8e-3 on the mouse example
+(largest absolute difference over 1,940 mice, phenotype standard deviation about 1);
+given identical inputs, R and the command line agree to 5e-6. The command line is not
+changed.
+
+## Notes
+
+- Runs inside one R session are serialised: GEMMA's code keeps some state in global
+  variables, which the package resets before each run.
+- A run cannot be interrupted from R; use small `iter` values to try out BSLMM.
+- The package is tested on Linux, macOS and Windows (R release), on Linux also with the
+  previous and development versions of R, and with R 4.0 (installation and examples).
+- Other analyses of the command line (multivariate LMM, variance components, GxE, ...)
+  are not yet available from R.
+- The CRAN package `gemma2` (Boehm 2020) is an independent R implementation of the EM
+  algorithm of the multivariate LMM; this package compiles GEMMA's own code instead.

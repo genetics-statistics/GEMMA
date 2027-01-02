@@ -166,6 +166,35 @@ GEMMA gives more information.
 For performance you may want to use the -no-check option. Also check
 the build optimization notes in [INSTALL.md](INSTALL.md).
 
+## Using GEMMA from R
+
+The R package in [R-package/](R-package/) compiles GEMMA's own C++ code into R:
+relatedness matrices, LMM association tests (with LOCO) and BSLMM, with R matrices and
+vectors (or PLINK and BIMBAM files) as input and data frames as output. Results equal
+those of the command line. Install it from R-universe:
+
+```r
+install.packages("gemma", repos = c("https://genetics-statistics.r-universe.dev",
+                                    "https://cloud.r-project.org"))
+```
+
+or build it from this repository (needs GSL, e.g. `libgsl-dev`, `brew install gsl`):
+
+```sh
+make rpkg                                   # builds build/rpkg/gemma_<version>.tar.gz
+R CMD INSTALL build/rpkg/gemma_*.tar.gz
+```
+
+```r
+library(gemma)
+data(bxd)
+K <- gemma_kinship(bxd$geno, y = bxd$pheno[, 1])
+fit <- gemma_lmm(bxd$pheno[, 1], bxd$geno, K = K, test = "all", snps = bxd$snps)
+bs <- gemma_bslmm(bxd$pheno[, 1], bxd$geno, chains = 4, seed = 1)
+```
+
+See the manual chapter "Using GEMMA from R" and `vignette("gemma")`.
+
 ## Help
 
 + [The GEMMA manual](https://genetics-statistics.github.io/GEMMA/manual/) (online, searchable;
