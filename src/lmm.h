@@ -58,6 +58,7 @@ public:
   string file_geno;
   string file_out;
   string path_out;
+  gemma::Results *results = nullptr; // library layer (1.1): no files when set
 
   string file_gene;
 
@@ -122,6 +123,7 @@ public:
                         const gsl_matrix *W, const gsl_vector *y,
                         const gsl_vector *env);
   void WriteFiles();
+  void CollectResults(); // library layer (1.1): WriteFiles into *results
 
   // Per-SNP tests (v05): one SNP, and a batch of SNPs in parallel (-threads) with the
   // results appended to sumStat in SNP order.

@@ -48,6 +48,7 @@ void PRDT::CopyFromParam(PARAM &cPar) {
   file_geno = cPar.file_geno;
   file_out = cPar.file_out;
   path_out = cPar.path_out;
+  results = cPar.results;
 
   indicator_pheno = cPar.indicator_pheno;
   indicator_cvt = cPar.indicator_cvt;
@@ -76,6 +77,14 @@ void PRDT::CopyToParam(PARAM &cPar) {
 
 void PRDT::WriteFiles(gsl_vector *y_prdt) {
   string file_str;
+  if (results) { // library layer (1.1): the values of <prefix>.prdt.txt
+    results->prdt.clear();
+    size_t c = 0;
+    for (size_t i = 0; i < indicator_idv.size(); i++)
+      results->prdt.push_back(indicator_idv[i] == 1 ? nan("")
+                                                    : gsl_vector_get(y_prdt, c++));
+    return;
+  }
   file_str = path_out + "/" + file_out;
   file_str += ".";
   file_str += "prdt";

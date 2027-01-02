@@ -42,6 +42,7 @@
 // <prefix>.loco.txt. Chromosomes without tested SNPs are reported and skipped (#145).
 
 #include <algorithm>
+#include <sstream>
 #include <cmath>
 #include <cstring>
 #include <ctime>
@@ -208,8 +209,14 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
   enforce(idv.size() == ni_test);
 
   string loco_file = cPar.path_out + "/" + cPar.file_out + ".loco.txt";
-  ofstream loco_out(loco_file.c_str());
-  enforce_msg(loco_out, ("cannot write " + loco_file).c_str());
+  // library layer (1.1): the table goes to cPar.results->loco_table instead
+  ofstream loco_file_out;
+  std::ostringstream loco_mem;
+  if (!cPar.results) {
+    loco_file_out.open(loco_file.c_str());
+    enforce_msg(loco_file_out, ("cannot write " + loco_file).c_str());
+  }
+  std::ostream &loco_out = cPar.results ? (std::ostream &)loco_mem : loco_file_out;
   loco_out << "chr\tn_test\tn_kin\tstatus\tl_remle\tl_mle\tlogl_remle_H0\tlogl_mle_H0"
            << "\tvg_remle\tve_remle\tpve\tse_pve" << endl;
 
@@ -308,7 +315,10 @@ void LocoAll(PARAM &cPar, const gsl_matrix *Y, const gsl_matrix *W) {
     time_UtX += cLmm.time_UtX;
     time_opt += cLmm.time_opt;
   }
-  loco_out.close();
+  if (cPar.results)
+    cPar.results->loco_table = loco_mem.str();
+  else
+    loco_file_out.close();
   checks_set_context("");
 
   // one *.assoc.txt in genotype-file order with the SNPs of the tested chromosomes
