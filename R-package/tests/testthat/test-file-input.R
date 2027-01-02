@@ -5,9 +5,9 @@ ext <- function(f) system.file("extdata", f, package = "gemma")
 test_that("phenotype and covariate files give the command-line results", {
   d <- small_bxd()
   K <- gemma_kinship(d$all$geno, y = ext("BXD_pheno.txt"),
-                     covariates = ext("BXD_covariates.txt"))
+                     covariates = ext("BXD_covariates2.txt"))
   fit <- gemma_lmm(ext("BXD_pheno.txt"), d$geno, K = K,
-                   covariates = ext("BXD_covariates.txt"), test = "all", maf = 0.1,
+                   covariates = ext("BXD_covariates2.txt"), test = "all", maf = 0.1,
                    snps = d$snps)
   ref <- read_ref("lmm4_bxd_cov_head300.assoc.txt")
   ref <- ref[ref$rs %in% fit$rs, ]
