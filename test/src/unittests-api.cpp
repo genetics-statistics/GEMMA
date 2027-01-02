@@ -10,6 +10,7 @@
 #include <limits>
 #include <random>
 #include <string>
+#include <unistd.h> // mkdtemp (macOS)
 #include <vector>
 
 #include "gemma_api.h"
