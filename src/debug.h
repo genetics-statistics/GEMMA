@@ -34,6 +34,11 @@
 #include "gsl/gsl_matrix.h"
 #include "gemma_log.h"
 
+// glibc's stringify macro; not defined by MinGW (R package on Windows)
+#ifndef __STRING
+#define __STRING(x) #x
+#endif
+
 void gemma_gsl_error_handler (const char * reason,
                               const char * file,
                               int line, int gsl_errno);
@@ -46,7 +51,7 @@ void debug_set_no_check_mode(bool setting);
 void debug_set_no_fpe_check_mode(bool setting);
 void debug_set_strict_mode(bool setting);
 void debug_set_quiet_mode(bool setting);
-void debug_set_issue(uint issue);
+void debug_set_issue(unsigned int issue);
 void debug_set_legacy_mode(bool setting);
 
 bool is_debug_mode();
@@ -57,7 +62,7 @@ bool is_check_mode();
 bool is_fpe_check_mode();
 bool is_strict_mode();
 bool is_quiet_mode();
-bool is_issue(uint issue);
+bool is_issue(unsigned int issue);
 bool is_legacy_mode();
 
 // Collinear covariates found by the pre-flight check ("column 2 is a linear combination

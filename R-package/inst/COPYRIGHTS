@@ -1,0 +1,28 @@
+Copyright notices of the code in this package
+=============================================
+
+The package compiles the C++ sources of GEMMA (src/), copied from the GEMMA
+repository (https://github.com/genetics-statistics/GEMMA) by `make rpkg`.
+
+GEMMA
+  Copyright (C) 2011-2027 Xiang Zhou
+  Copyright (C) 2017 Peter Carbonetto
+  Copyright (C) 2017-2026 Pjotr Prins
+  (as in the headers of the files in src/; the other contributors are listed in
+  the Authors@R field of DESCRIPTION).
+  Licence: GNU General Public License, version 3 (GPL-3).
+
+src/debug.cpp (macOS x86-64 only): a public-domain polyfill of feenableexcept
+(http://www-personal.umich.edu/~williams/archive/computation/fe-handling-example.c).
+
+src/gzstream.cpp, src/gzstream.h: gzstream, C++ iostream classes wrapping the
+zlib compression library (vendored, modified for GEMMA).
+  Copyright (C) 2001 Deepak Bandyopadhyay, Lutz Kettner
+  Licence: GNU Lesser General Public License, version 2.1 or (at your option)
+  any later version (LGPL-2.1-or-later), which allows distribution under the
+  GPL-3 as part of this package.
+
+GEMMA's `-license` output reproduces the copyright notices of LAPACK (The
+University of Tennessee, The University of California Berkeley, The University
+of Colorado Denver). LAPACK itself is not part of this package: it is linked
+from R's LAPACK/BLAS ($(LAPACK_LIBS) $(BLAS_LIBS)).

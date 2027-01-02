@@ -1,0 +1,110 @@
+# R package (R-package/, 1.1): build the self-contained source package with `make rpkg`
+# and run R CMD check --as-cran on Linux (R release, oldrel-1, devel and the minimum
+# version 4.0), macOS and Windows (release). Not a required check.
+name: R package
+
+on:
+  push:
+    branches: [master]
+    paths: ['src/**', 'R-package/**', 'Makefile', 'VERSION', '.github/workflows/r-package.yml']
+  pull_request:
+    paths: ['src/**', 'R-package/**', 'Makefile', 'VERSION', '.github/workflows/r-package.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  r-check:
+    name: R CMD check (${{ matrix.os }}, R ${{ matrix.r }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, r: release}
+          - {os: ubuntu-latest, r: oldrel-1}
+          - {os: ubuntu-latest, r: devel}
+          # the minimum version declared in DESCRIPTION (Depends: R (>= 4.0)): build,
+          # install and examples with the hard dependencies only (current testthat,
+          # knitr and rmarkdown need a newer R)
+          - {os: ubuntu-22.04, r: '4.0', minimal: true}
+          - {os: macos-latest, r: release}
+          - {os: windows-latest, r: release}
+    env:
+      _R_CHECK_FORCE_SUGGESTS_: "false"
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: GSL (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgsl-dev
+
+      - name: GSL (macOS)
+        if: runner.os == 'macOS'
+        run: brew install gsl
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+
+      - name: Stage the package directory (make rpkg-stage)
+        shell: bash
+        run: |
+          make rpkg-stage
+          if grep -rq XIANG_TO_FILL build/rpkg/gemma/DESCRIPTION build/rpkg/gemma/man; then
+            echo "::error::DESCRIPTION or man/gemma-package.Rd still has the placeholder maintainer e-mail"; exit 1
+          fi
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        if: ${{ !matrix.minimal }}
+        with:
+          working-directory: build/rpkg/gemma
+          extra-packages: any::rcmdcheck
+          needs: check
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        if: ${{ matrix.minimal }}
+        with:
+          working-directory: build/rpkg/gemma
+          dependencies: '"hard"'
+
+      - name: R CMD build
+        shell: bash
+        working-directory: build/rpkg
+        run: R CMD build --no-manual ${{ matrix.minimal && '--no-build-vignettes' || '' }} gemma
+
+      - name: R CMD check --as-cran
+        if: ${{ !matrix.minimal }}
+        shell: bash
+        working-directory: build/rpkg
+        run: |
+          R CMD check --as-cran --no-manual gemma_*.tar.gz
+          grep -q "Status: OK\|Status: [0-9]* NOTE" gemma.Rcheck/00check.log
+
+      - name: R CMD check (minimum R version; no tests or vignettes)
+        if: ${{ matrix.minimal }}
+        shell: bash
+        working-directory: build/rpkg
+        env:
+          _R_CHECK_FORCE_SUGGESTS_: "false"
+        run: |
+          R CMD check --no-manual --no-tests --ignore-vignettes gemma_*.tar.gz
+          grep -q "Status: OK\|Status: [0-9]* NOTE" gemma.Rcheck/00check.log
+
+      - name: Check log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r-check-${{ matrix.os }}-${{ matrix.r }}
+          path: build/rpkg/gemma.Rcheck/00*.log
+          if-no-files-found: ignore

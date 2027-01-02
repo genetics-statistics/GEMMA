@@ -1,0 +1,3 @@
+# No line-ending conversion: a Windows checkout otherwise gets CRLF in the shell scripts
+# (make rpkg-stage then fails) and in the example data.
+* -text

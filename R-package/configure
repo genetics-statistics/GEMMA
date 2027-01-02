@@ -1,0 +1,21 @@
+#!/bin/sh
+# Finds GSL with gsl-config (override with GSL_CONFIG=/path/to/gsl-config) and writes
+# src/Makevars from src/Makevars.in.
+GSL_CONFIG=${GSL_CONFIG:-gsl-config}
+if ! command -v "$GSL_CONFIG" >/dev/null 2>&1; then
+  echo "------------------------------------------------------------------"
+  echo "ERROR: gsl-config was not found: the GNU Scientific Library (GSL)"
+  echo "with its development files is required. Install it, e.g."
+  echo "  Debian/Ubuntu: sudo apt-get install libgsl-dev"
+  echo "  Fedora/RHEL:   sudo dnf install gsl-devel"
+  echo "  macOS:         brew install gsl"
+  echo "  conda:         conda install -c conda-forge gsl"
+  echo "or set GSL_CONFIG to the full path of gsl-config."
+  echo "------------------------------------------------------------------"
+  exit 1
+fi
+GSL_CFLAGS=`"$GSL_CONFIG" --cflags`
+GSL_LIBS=`"$GSL_CONFIG" --libs`
+echo "GSL `"$GSL_CONFIG" --version`: $GSL_CFLAGS / $GSL_LIBS"
+sed -e "s|@GSL_CFLAGS@|$GSL_CFLAGS|" -e "s|@GSL_LIBS@|$GSL_LIBS|" \
+  src/Makevars.in > src/Makevars

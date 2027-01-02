@@ -1,0 +1,258 @@
+---
+title: "GEMMA in R: linear mixed models and BSLMM on heterogeneous stock mice"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{GEMMA in R: linear mixed models and BSLMM on heterogeneous stock mice}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+# png, not svg: the genome-wide plots have ~10,000 points (svg: ~5 MB per plot);
+# cairo png when available, so no X11 display is needed
+# (not on macOS: its cairo device needs XQuartz; the default there is quartz)
+if (Sys.info()[["sysname"]] != "Darwin" && capabilities("cairo")) options(bitmapType = "cairo")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4,
+                      dev = "png", dpi = 80)
+```
+
+The `gemma` package runs the C++ code of [GEMMA](https://github.com/genetics-statistics/GEMMA)
+inside R. Inputs are R matrices and vectors (or PLINK, BIMBAM, phenotype and covariate
+files), results are data frames and `coda` objects, and the numbers are those of the
+`gemma` command line for the same data and options.
+
+This vignette analyses the heterogeneous stock (HS) mouse data of GEMMA's `example/`
+folder: 1940 mice, 12226 SNPs and several phenotypes. The analyses take from seconds
+(the linear mixed model) to about 40 minutes (four long BSLMM chains), so they were run
+once with the script `data-raw/vignette_results.R` of the package sources and their
+results are stored in the package; the code shown below is what the script runs. One
+short BSLMM analysis on the small `bxd` data set at the end runs live.
+
+```{r results}
+library(gemma)
+res <- readRDS(system.file("extdata", "vignette_hs.rds", package = "gemma"))
+res$gemma_version
+```
+
+## Data
+
+The genotype file is in BIMBAM mean-genotype format (one line per SNP: name, two alleles,
+then one allele-1 dosage per mouse). We read it into a matrix with one row per mouse and
+one column per SNP.
+
+```{r data, eval = FALSE}
+ex <- "path/to/GEMMA/example"
+read_bimbam <- function(file) {
+  s <- strsplit(readLines(gzfile(file)), "[ ,\t]+")
+  x <- vapply(s, function(v) suppressWarnings(as.numeric(v[-(1:3)])),
+              numeric(length(s[[1]]) - 3))
+  colnames(x) <- vapply(s, `[`, "", 1)
+  x
+}
+geno <- read_bimbam(file.path(ex, "mouse_hs1940.geno.txt.gz"))
+pheno <- as.matrix(read.table(file.path(ex, "mouse_hs1940.pheno.txt"), na.strings = "NA"))
+anno <- read.table(file.path(ex, "mouse_hs1940.anno.txt"),
+                   col.names = c("rs", "ps", "chr", "cM"), colClasses = c(chr = "character"))
+snps <- anno[match(colnames(geno), anno$rs), c("rs", "ps", "chr")]
+y <- pheno[, 1]
+```
+
+```{r data-out}
+res$data$dims          # dim(geno)
+res$data$y_summary     # summary(y)
+```
+
+The first phenotype is observed in `r res$data$n_obs` mice; GEMMA leaves out the mice
+with a missing phenotype, as on the command line.
+
+Phenotypes and covariates can also be given as file paths, e.g.
+`gemma_lmm(file.path(ex, "mouse_hs1940.pheno.txt"), geno, pheno_col = 1)`: GEMMA then
+reads them with its own parser, exactly as `gemma -p ... -n 1`. R vectors are passed
+with the values R holds; R's text parser can differ from the C library's in the last
+bit of a number, which can show up in the last digits of poorly determined quantities
+such as `l_mle`.
+
+## Relatedness matrix
+
+```{r kinship, eval = FALSE}
+K <- gemma_kinship(geno, "centered", y = y, snps = snps)
+```
+
+```{r kinship-out}
+res$data$K_dim        # dim(K)
+res$data$K_diag       # summary(diag(K))
+```
+
+## Linear mixed model association tests
+
+`gemma_lmm()` fits the null model once and then tests every SNP (Wald, likelihood ratio
+and score tests with `test = "all"`):
+
+```{r lmm, eval = FALSE}
+fit <- gemma_lmm(y, geno, K = K, test = "all", snps = snps)
+```
+
+```{r lmm-out}
+fit <- res$lmm
+fit
+```
+
+```{r manhattan, fig.cap = "Manhattan plot of the Wald test p-values."}
+plot(fit)
+```
+
+```{r qq, fig.width = 4, fig.height = 4, fig.cap = "QQ plot of the Wald test p-values."}
+plot(fit, type = "qq")
+```
+
+### Leave one chromosome out
+
+With `loco = TRUE`, each SNP is tested with a relatedness matrix computed from the SNPs
+on the other chromosomes (`gemma -loco all`), so that the SNP and the SNPs in LD with it
+are not part of the random effect:
+
+```{r loco, eval = FALSE}
+fit_loco <- gemma_lmm(y, geno, test = "all", loco = TRUE, snps = snps)
+```
+
+```{r loco-out}
+head(res$loco_null)                     # attr(fit_loco, "loco")
+m <- merge(fit[, c("rs", "p_wald")], res$p_loco, by = "rs", suffixes = c("", "_loco"))
+m[order(m$p_wald), ][1:5, ]
+```
+
+```{r loco-plot, fig.width = 4, fig.height = 4, fig.cap = "-log10 p-values with and without LOCO."}
+plot(-log10(m$p_wald), -log10(m$p_wald_loco), pch = 20,
+     xlab = "-log10 p (one relatedness matrix)", ylab = "-log10 p (LOCO)")
+abline(0, 1, col = "grey50")
+```
+
+## Bayesian sparse linear mixed model
+
+BSLMM (Zhou, Carbonetto and Stephens 2013) models the phenotype with a few SNPs of large
+effect plus a polygenic component. It estimates the proportion of phenotypic variance
+explained by all SNPs (PVE), the proportion of that explained by the sparse effects
+(PGE), and per-SNP posterior inclusion probabilities. We run four chains with different
+seeds (chain k uses seed + k - 1) and check their agreement with the Gelman-Rubin
+potential scale reduction factor (R-hat): values close to 1 (below about 1.05) mean that
+the chains agree, i.e. they have run long enough.
+
+```{r bslmm, eval = FALSE}
+bs <- gemma_bslmm(y, geno, burnin = 1e5, iter = 2e6, chains = 4, seed = 2027,
+                  snps = snps)
+summary(bs)
+```
+
+```{r bslmm-out}
+bs <- res$bslmm
+round(res$bslmm_hyper, 4)    # posterior summaries and R-hat, all draws
+res$seconds[grep("bslmm_chain", names(res$seconds))]   # seconds per chain
+summary(bs)$top              # SNPs with the highest posterior inclusion probability
+```
+
+All hyperparameters have R-hat below 1.05. (The stored object keeps every
+`r res$settings$store_thin`-th recorded draw to keep the package small; the table above
+and the R-hat values use all draws.)
+
+```{r trace, fig.height = 6, fig.cap = "Traces and posterior densities of PVE and PGE (one colour per chain)."}
+plot(bs, pars = c("pve", "pge"))
+```
+
+```{r pip, fig.cap = "Posterior inclusion probabilities along the genome."}
+plot(bs, type = "pip")
+```
+
+### What R-hat shows for chains that are too short
+
+This analysis runs live, on the 198 BXD mice of the `bxd` data set with four very short
+chains:
+
+```{r short-chain}
+data(bxd)
+short <- gemma_bslmm(bxd$pheno[, 1], bxd$geno, burnin = 100, iter = 1000, chains = 4,
+                     seed = 1, snps = bxd$snps)
+round(summary(short)$hyper[, c("mean", "2.5%", "97.5%", "Rhat")], 3)
+```
+
+R-hat values well above 1.05 mean that the chains have not converged to the same
+distribution: run longer chains (the defaults are `burnin = 1e5` and `iter = 1e6`)
+before interpreting the estimates.
+
+## Prediction by cross-validation
+
+`predict()` predicts phenotypes from a BSLMM fit (`gemma -predict`). We mask the observed
+phenotypes of one fold of mice at a time, fit BSLMM to the rest, and predict the masked
+mice; the correlation between predicted and observed values measures prediction accuracy.
+
+```{r cv, eval = FALSE}
+obs <- which(!is.na(y))
+set.seed(1)
+folds <- sample(rep(1:5, length.out = length(obs)))
+pred <- rep(NA_real_, length(y))
+for (k in 1:5) {
+  test <- obs[folds == k]
+  y_train <- y
+  y_train[test] <- NA
+  f <- gemma_bslmm(y_train, geno, burnin = 20000, iter = 200000, chains = 1,
+                   seed = 100 + k, snps = snps)
+  pred[test] <- predict(f)[test]
+}
+cor(pred[obs], y[obs])
+```
+
+```{r cv-out, fig.width = 4, fig.height = 4, fig.cap = "Predicted and observed phenotypes (5-fold cross-validation)."}
+cor(res$cv$pred, res$cv$y)
+plot(res$cv$pred, res$cv$y, pch = 20, xlab = "predicted", ylab = "observed")
+abline(0, 1, col = "grey50")
+```
+
+## R and the command line
+
+The functions build GEMMA's command-line options and run GEMMA's own code, so results
+equal those of the command line. For example, `gemma_lmm(y, geno, K = K, test = "all")`
+corresponds to
+
+```
+gemma -g mouse_hs1940.geno.txt.gz -p mouse_hs1940.pheno.txt -a mouse_hs1940.anno.txt \
+      -k output/kinship.cXX.txt -lmm 4 -o lmm
+```
+
+and `gemma_bslmm(y, geno, chains = 1, seed = 100, burnin = 1000, iter = 5000)` to
+`gemma ... -bslmm 1 -w 1000 -s 5000 -seed 100`. BSLMM results are reproducible with the
+same seed, the same number of BLAS threads and the same BLAS library on the same CPU
+type. The package uses R's BLAS.
+
+Prediction is one place where the two can differ in the later digits: the command line
+passes the BSLMM estimates and the relatedness matrix from one step to the next through
+text files with 6-7 significant digits, while R passes them at full precision. When the
+relatedness matrix is ill-conditioned (the HS mice include pairs of nearly identical
+animals), the rounding of the text files changes the predictions by up to 8e-3 (largest
+absolute difference over the 1,940 mice, for a phenotype with standard deviation about 1;
+10% of the phenotypes masked); with identical inputs, R and the command line agree to
+5e-6.
+
+Run times on one CPU thread (seconds, wall clock; Intel Xeon Platinum 8268, R 4.4.2),
+measured with the R package and the command line built with the same compiler and BLAS
+(`inst/extdata/timing_hs.csv`):
+
+```{r timing, echo = FALSE}
+tf <- system.file("extdata", "timing_hs.csv", package = "gemma")
+if (nzchar(tf)) {
+  tm <- utils::read.csv(tf)
+  w <- stats::reshape(tm, idvar = "case", timevar = "interface", direction = "wide")
+  names(w) <- sub("seconds.", "", names(w), fixed = TRUE)
+  options(knitr.kable.NA = "")
+  knitr::kable(w[, c("case", "CLI", "R")], row.names = FALSE)
+}
+```
+
+The R times include converting the genotype matrix to GEMMA's input format in memory;
+with `gemma_geno()` GEMMA reads the files directly.
+
+## References
+
+Zhou X, Stephens M (2012). Genome-wide efficient mixed-model analysis for association
+studies. *Nature Genetics* 44:821-824.
+
+Zhou X, Carbonetto P, Stephens M (2013). Polygenic modeling with Bayesian sparse linear
+mixed models. *PLoS Genetics* 9:e1003264.

@@ -65,7 +65,7 @@ void ProgressBar(string str, double p, double total, double ratio) {
   assert(p>=0);
   if (total <= 0.0) return;
   const double progress = (100.0 * p / total);
-  const uint barsize = (int)(progress / 2.0); // characters
+  const unsigned int barsize = (int)(progress / 2.0); // characters
   // cout << barsize << endl;
   // cout << str << " ";
   // cout << p << "/" << total << endl;
@@ -94,7 +94,7 @@ typedef vector<const char *> token_list;
 // Splits line in place (it is modified) and returns pointers into it, valid while line
 // is. v0.98.5 returned strndup copies that were never freed: about 30 bytes per
 // genotype in -gk runs (3.3 GB for n = 1000, p = 100,000; fixed in v05).
-token_list tokenize_whitespace(string &line, uint num, const char *infilen) {
+token_list tokenize_whitespace(string &line, unsigned int num, const char *infilen) {
   token_list v;
   v.reserve(num);
   auto token = strtok_safe2(&line[0], " ,\t",infilen);
@@ -1987,7 +1987,7 @@ bool BimbamKin(const string file_geno, const set<string> ksnps,
     auto tokens = tokenize_whitespace(line,ni_total+3,infilen);
     if (test_nind) {
       // ascertain the number of genotype fields match
-      uint token_num = tokens.size();
+      unsigned int token_num = tokens.size();
       if (token_num != ni_total+3) {
         gemma::err() << line << endl;
         gemma::err() << token_num-3 << " != " << ni_total << endl;
@@ -2400,7 +2400,7 @@ bool ReadFile_geno(const string &file_geno, vector<int> &indicator_idv,
     geno_mean = 0;
     n_miss = 0;
     gsl_vector_set_zero(genotype_miss);
-    for (uint j = 0; j < ni_total; ++j) {
+    for (unsigned int j = 0; j < ni_total; ++j) {
       ch_ptr = strtok_safe2(NULL, " ,\t",infilen);
       if (indicator_idv[j] == 0) {
         continue;

@@ -18,3 +18,7 @@ test/golden/output/
 __pycache__/
 src/version.h
 test/bench/output/
+build/rpkg/
+R-package/src/Makevars
+R-package/src/*.o
+R-package/src/*.so
