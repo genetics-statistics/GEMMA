@@ -19,7 +19,10 @@ Changes on master since v1.0.1. Result files are unchanged unless listed under
 
 ### Fixes
 
-(none yet)
+- With `-threads` above 1, a fatal error in a per-SNP or per-line loop (LMM, mvLMM,
+  LOCO, the first pass over BIMBAM/PLINK genotypes) now reports the error of the first
+  failing SNP, as a single-threaded run does. Before, the message printed depended on
+  which thread failed first.
 
 ## ChangeLog v1.0.1
 
