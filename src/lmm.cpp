@@ -1682,7 +1682,7 @@ void LMM::AnalyzeGene(const gsl_matrix *U, const gsl_vector *eval,
   safe_get_line(infile, line);
 
   for (size_t t = 0; t < ng_total; t++) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     if (t % d_pace == 0 || t == ng_total - 1) {
       ProgressBar("Performing Analysis", t, ng_total - 1);
     }
@@ -2502,7 +2502,7 @@ void LMM::AnalyzeBimbamGXE(const gsl_matrix *U, const gsl_vector *eval,
 
   // Start reading genotypes and analyze.
   for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     if (t % d_pace == 0 || t == (ns_total - 1)) {
       ProgressBar("Reading SNPs", t, ns_total - 1);
     }

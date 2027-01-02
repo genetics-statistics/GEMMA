@@ -309,7 +309,7 @@ bool ReadFile_snps_header(const string &file_snps, set<string> &setSnps) {
 
   // Read header.
   HEADER header;
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_io(line, header);
 
   if (header.rs_col == 0 && (header.chr_col == 0 || header.pos_col == 0)) {
@@ -1512,7 +1512,7 @@ bool Bimbam_ReadOneSNP(const size_t inc, const vector<int> &indicator_idv,
   bool flag = false;
 
   for (size_t i = 0; i < inc; i++) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
   }
 
   if (!safeGetline(infile, line).eof()) {
@@ -2387,7 +2387,7 @@ bool ReadFile_geno(const string &file_geno, vector<int> &indicator_idv,
 
   auto infilen = file_geno.c_str();
   for (size_t i = 0; i < ns_total; ++i) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     if (indicator_snp[i] == 0) {
       continue;
     }
@@ -3156,7 +3156,7 @@ bool ReadFile_cat(const string &file_cat, map<string, size_t> &mapRS2cat,
 
   // Read header.
   HEADER header;
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_io(line, header);
 
   // Use the header to count the number of categories.
@@ -3306,7 +3306,7 @@ bool BimbamKinUncentered(const string &file_geno, const set<string> ksnps,
 
   size_t ns_test = 0;
   for (size_t t = 0; t < indicator_snp.size(); ++t) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     if (t % display_pace == 0 || t == (indicator_snp.size() - 1)) {
       ProgressBar("Reading SNPs", t, indicator_snp.size() - 1);
     }
@@ -3803,7 +3803,7 @@ bool ReadFile_wsnp(const string &file_wcat, const size_t n_vc,
 
   // Read header.
   HEADER header;
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_io(line, header);
 
   while (!safeGetline(infile, line).eof()) {
@@ -3895,7 +3895,7 @@ void ReadFile_beta(const string &file_beta,
 
   // Read header.
   HEADER header;
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_io(line, header);
 
   if (header.n_col == 0) {
@@ -4078,7 +4078,7 @@ void ReadFile_beta(const string &file_beta, const map<string, double> &mapRS2wA,
 
   // Read header.
   HEADER header;
-  safeGetline(infile, line).eof();
+  safeGetline(infile, line);
   ReadHeader_io(line, header);
 
   if (header.n_col == 0) {
@@ -4386,7 +4386,7 @@ void ReadFile_vector(const string &file_vec, gsl_vector *vec) {
   char *ch_ptr;
 
   for (size_t i = 0; i < vec->size; i++) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",file_vec.c_str());
     gsl_vector_set(vec, i, atof(ch_ptr));
   }
@@ -4409,7 +4409,7 @@ void ReadFile_matrix(const string &file_mat, gsl_matrix *mat) {
   char *ch_ptr;
 
   for (size_t i = 0; i < mat->size1; i++) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",file_mat.c_str());
     for (size_t j = 0; j < mat->size2; j++) {
       enforce(ch_ptr);
@@ -4437,7 +4437,7 @@ void ReadFile_matrix(const string &file_mat, gsl_matrix *mat1,
   char *ch_ptr;
 
   for (size_t i = 0; i < mat1->size1; i++) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",file_mat.c_str());
     for (size_t j = 0; j < mat1->size2; j++) {
       enforce(ch_ptr);
@@ -4447,7 +4447,7 @@ void ReadFile_matrix(const string &file_mat, gsl_matrix *mat1,
   }
 
   for (size_t i = 0; i < mat2->size1; i++) {
-    safeGetline(infile, line).eof();
+    safeGetline(infile, line);
     ch_ptr = strtok_safe2((char *)line.c_str(), " ,\t",file_mat.c_str());
     for (size_t j = 0; j < mat2->size2; j++) {
       enforce(ch_ptr);
